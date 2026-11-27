@@ -33,11 +33,36 @@
   Keep the direct FFprobe JSON reader and verify audio conversion, MP4 encoding,
   cancellation and cleanup of partial output.
 
-- [ ] **Karaoke key and tempo changes** — use [SoundTouch.Net](https://github.com/owoudenberg/soundtouch.net)
-  to shift pitch in semitones and adjust tempo independently. Process decoded
-  PCM through SoundTouch.Net, then encode the result with the existing audio
-  pipeline. Keep karaoke graphics in sync when tempo changes and review
-  LGPL-2.1-or-later distribution requirements.
+- [ ] **Change Tempo for Audio+G** — add a companion to
+  [Change Audio Key](user/audio-gain.md#change-audio-key) under Audio Tools.
+  Accept loose audio/CDG pairs and single-track karaoke ZIPs. Apply FFmpeg
+  `atempo` to change speed while preserving pitch. Keep the source audio codec
+  and container where the bundled runtime can re-encode them. Show any
+  explicitly chosen fallback format in the preview before encoding.
+
+  1. **Plan the CDG schedule before encoding.** Scale command times by the
+     inverse of the requested tempo. Keep drawing commands intact and in
+     order. CDG plays at 300 24-byte packets per second. Within the scaled
+     CDG duration, assign each command the earliest free slot in its allowed
+     timing window. A missed window proves that no order-preserving schedule
+     fits at that tolerance. Fill unassigned slots with blank timing packets.
+  2. **Preview the timing impact.** Compute the smallest worst-case command
+     shift per track. Show it alongside the input and output formats and paths.
+     Validate a sync tolerance with representative tracks and lyric playback
+     before choosing the default. Block that track if the requested tempo
+     exceeds the tolerance, explain why, and let the user choose a smaller
+     speed increase.
+  3. **Stage, verify, and publish together.** Recheck approved inputs and
+     conflicts before applying. Verify the decoded audio duration against the
+     requested tempo and check the CDG schedule against the output timeline,
+     accounting for the original audio-to-graphics offset. Publish a new pair
+     or rebuilt ZIP through recoverable file transactions. Keep the source
+     files and leave both output members unpublished when a track fails.
+  4. **Verify the operation.** Cover speedups and slowdowns, sparse and dense
+     command runs, impossible schedules, timing quantization, codec retention,
+     ZIPs, cancellation, and interrupted publication. Check representative
+     exports in ordinary CDG players. Decide CLI, MCP, and recipe exposure
+     explicitly when wiring the operation.
 
 - [ ] **Stem extraction** — separate a song locally into vocal and instrumental
   WAV files for lyric timing and backing tracks. Preserve the original audio
