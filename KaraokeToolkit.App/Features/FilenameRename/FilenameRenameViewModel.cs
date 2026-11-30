@@ -16,16 +16,19 @@ internal sealed record FilenameRenameSubmission(FilenameRenameRequest Request, F
 
 public sealed record FilenameRenamePreviewRow(FilenameRenameItem Item)
 {
+    public PreviewChoice? Approval { get; init; }
     public string SourceName => Path.GetFileName(Item.Source);
     public string? DestinationName => Path.GetFileName(Item.Destination);
-    public string IssueHeading => $"{(Item.IsConflict ? "Conflict" : "Skipped")} · {SourceName}";
-    public override string ToString() => Item.IsConflict || Item.Destination == null
-        ? $"{IssueHeading}. {Item.Issue}"
+    public bool HasZipChanges => Item.ZipMembers.Any(member => member.Source != member.Destination);
+    public string CurrentZipNames => string.Join('\n', Item.ZipMembers.Where(member => member.Source != member.Destination).Select(member => member.Source));
+    public string NewZipNames => string.Join('\n', Item.ZipMembers.Where(member => member.Source != member.Destination).Select(member => member.Destination));
+    public override string ToString() => Item.Destination == null
+        ? $"{SourceName}. {Item.Issue}"
         : $"{SourceName} to {DestinationName}";
 }
 
 public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs, bool recurse,
-    IReadOnlyList<string> patterns) : ViewModelBase
+    IReadOnlyList<string> patterns) : SelectablePreviewViewModel
 {
     private const string DefaultPattern = KaraokeFilenamePattern.DiscIdTrackArtistTitle;
     private const string DiscTrackTitleArtist = "%DISC%-%TRACK% %TITLE% - %ARTIST%";
@@ -47,6 +50,8 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
     public partial bool UppercaseDisc { get; set; } = true;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApply))]
     public partial bool IncludeSubfolders { get; set; } = recurse;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApply))]
+    public partial bool RenameZipMembers { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApply), nameof(CanPreview))]
     public partial bool IsBusy { get; private set; }
     [ObservableProperty]
@@ -60,11 +65,12 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
 
     public bool CanPreview => !IsBusy;
     public bool HasIssues => Issues.Count > 0;
-    public bool CanApply => !IsBusy && preview is { Plan.CanApply: true } && preview.Request == Request;
+    public override bool CanApply => !IsBusy && preview?.Request == Request && Selection.SelectedCount > 0;
     internal bool HasEdits => SourcePattern != DefaultPattern || DestinationPattern != DefaultPattern ||
-        RemoveDiscWhitespace != FilenameRenameRequest.DefaultRemoveDiscWhitespace || !UppercaseDisc || IncludeSubfolders != initialRecurse;
+        RemoveDiscWhitespace != FilenameRenameRequest.DefaultRemoveDiscWhitespace || !UppercaseDisc || IncludeSubfolders != initialRecurse ||
+        RenameZipMembers || Selection.HasExclusions;
     private FilenameRenameRequest Request => new(inputs, SourcePattern, DestinationPattern,
-        RemoveDiscWhitespace, IncludeSubfolders, UppercaseDisc);
+        RemoveDiscWhitespace, IncludeSubfolders, UppercaseDisc, RenameZipMembers);
     internal Task PendingPreview { get; private set; } = Task.CompletedTask;
 
     partial void OnSourcePatternChanged(string value) => UpdatePreview();
@@ -72,6 +78,7 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
     partial void OnRemoveDiscWhitespaceChanged(bool value) => UpdatePreview();
     partial void OnUppercaseDiscChanged(bool value) => UpdatePreview();
     partial void OnIncludeSubfoldersChanged(bool value) => UpdatePreview();
+    partial void OnRenameZipMembersChanged(bool value) => UpdatePreview();
 
     private void UpdatePreview()
     {
@@ -109,28 +116,23 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
             {
                 var plan = FilenameRenameService.PlanPreview(request, snapshot, cancellation);
                 var changes = new List<FilenameRenamePreviewRow>();
-                var conflicts = new List<FilenameRenamePreviewRow>();
                 var skipped = new List<FilenameRenamePreviewRow>();
                 foreach (var item in plan.Items)
                 {
                     cancellation.ThrowIfCancellationRequested();
                     var row = new FilenameRenamePreviewRow(item);
-                    if (item.IsConflict) conflicts.Add(row);
-                    else if (item.Destination == null) skipped.Add(row);
+                    if (item.Destination == null) skipped.Add(row);
                     else changes.Add(row);
                 }
-                int conflictCount = conflicts.Count;
-                conflicts.AddRange(skipped);
-                return (plan, changes, issues: conflicts, conflicts: conflictCount);
+                return (plan, changes, skipped);
             }, cancellation);
             cancellation.ThrowIfCancellationRequested();
             preview = new(request, result.plan);
-            Changes = result.changes;
-            Issues = result.issues;
-            int ready = Changes.Count;
-            int skipped = Issues.Count - result.conflicts;
-            Status = $"{ready} ready · {skipped} skipped · {result.conflicts} {(result.conflicts == 1 ? "conflict" : "conflicts")}";
-            StatusSeverity = result.conflicts > 0 ? StatusKind.Failure : ready == 0 || skipped > 0 ? StatusKind.Warning : StatusKind.Success;
+            Selection.SetChoices(result.changes.Select(row => FilenameRenameService.ApprovalGroup(row.Item.Source)));
+            Changes = result.changes.Select(row => row with { Approval = Selection.Choice(FilenameRenameService.ApprovalGroup(row.Item.Source)) }).ToArray();
+            Issues = result.skipped;
+            Status = $"{Changes.Count} ready · {Issues.Count} skipped";
+            StatusSeverity = Changes.Count == 0 || HasIssues ? StatusKind.Warning : StatusKind.Success;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException or FormatException)
@@ -139,6 +141,7 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
             {
                 Changes = [];
                 Issues = [];
+                Selection.SetChoices([]);
                 Status = error.Message;
                 StatusSeverity = StatusKind.Failure;
             }
@@ -154,5 +157,8 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
         }
     }
 
-    internal FilenameRenameSubmission? BuildSubmission() => CanApply ? preview : null;
+    internal FilenameRenameSubmission? BuildSubmission() => CanApply && preview is { } approved
+        ? approved with { Plan = new(approved.Plan.Items.Where(item => item.Destination == null ||
+            Selection.Includes(FilenameRenameService.ApprovalGroup(item.Source))).ToArray()) }
+        : null;
 }

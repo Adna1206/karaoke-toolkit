@@ -7,7 +7,7 @@ namespace KaraokeToolkit.Core.FileOperations;
 public enum FolderFlattenScope { OneLayer, AllLayers }
 
 /// <summary>Flattens one directory layer or moves all descendant files into selected roots.</summary>
-public sealed class FlattenFolderLayer(RecoveryStore? recovery = null)
+public sealed partial class FlattenFolderLayer(RecoveryStore? recovery = null)
 {
     private readonly RecoveryStore recovery = recovery ?? new();
     public Task<ConversionResult> PreviewAsync(IEnumerable<string> folders, FolderFlattenScope scope, CancellationToken token = default)
@@ -28,28 +28,8 @@ public sealed class FlattenFolderLayer(RecoveryStore? recovery = null)
     {
         if (!Enum.IsDefined(scope)) throw new ArgumentOutOfRangeException(nameof(scope));
 
-        string[] selected = folders.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)))
-            .Distinct(Paths).ToArray();
-        if (selected.Length == 0) throw new ArgumentException("Select at least one folder.");
-        foreach (string folder in selected)
-        {
-            if (!Directory.Exists(folder)) throw new DirectoryNotFoundException("Selected folder is missing: " + folder);
-            if (Paths.Equals(folder, Path.TrimEndingDirectorySeparator(Path.GetPathRoot(folder)!)))
-                throw new ArgumentException("Select a folder inside a drive or volume, not the volume root: " + folder);
-            RunSession.CheckPlainPath(folder);
-            if (folder.Split(Path.DirectorySeparatorChar).Any(InputSelection.IsExcludedFolder))
-                throw new IOException("Recovery and Damaged folders cannot be flattened: " + folder);
-        }
-
-        // A nested selection is already covered when its parent is selected. Processing it
-        // separately after a move would depend on selection order and could flatten twice.
-        StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        string[] roots = selected.Where(folder => !selected.Any(parent => !Paths.Equals(parent, folder) &&
-            folder.StartsWith(parent.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, comparison)))
-            .Order(Paths).ToArray();
-        foreach (string root in roots)
-            if (recovery.Find(root, true).Count > 0)
-                throw new IOException("Recover the interrupted conversion before flattening: " + root);
+        var roots = SelectedRoots(folders);
+        CheckRecovery(roots, token);
 
         var work = new List<(string Root, string Child, string[] Entries, bool Protected)>();
         foreach (string root in roots)
@@ -110,4 +90,32 @@ public sealed class FlattenFolderLayer(RecoveryStore? recovery = null)
     }
 
     private static bool IsLinked(string path) => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+
+    private static string[] SelectedRoots(IEnumerable<string> folders)
+    {
+        string[] selected = folders.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).Distinct(Paths).ToArray();
+        if (selected.Length == 0) throw new ArgumentException("Select at least one folder.");
+        foreach (string folder in selected)
+        {
+            if (!Directory.Exists(folder)) throw new DirectoryNotFoundException("Selected folder is missing: " + folder);
+            if (Paths.Equals(folder, Path.TrimEndingDirectorySeparator(Path.GetPathRoot(folder)!)))
+                throw new ArgumentException("Select a folder inside a drive or volume, not the volume root: " + folder);
+            RunSession.CheckPlainPath(folder);
+            if (folder.Split(Path.DirectorySeparatorChar).Any(InputSelection.IsExcludedFolder))
+                throw new IOException("Recovery and Damaged folders cannot be flattened: " + folder);
+        }
+        // Nested selections are covered by their selected ancestor.
+        return selected.Where(folder => !selected.Any(parent => !Paths.Equals(parent, folder) &&
+            WorkflowSession.IsWithin(parent, folder))).Order(Paths).ToArray();
+    }
+
+    private void CheckRecovery(IEnumerable<string> roots, CancellationToken token)
+    {
+        foreach (string root in roots)
+        {
+            token.ThrowIfCancellationRequested();
+            if (recovery.Find(root, true).Count > 0)
+                throw new IOException("Recover interrupted work before flattening: " + root);
+        }
+    }
 }

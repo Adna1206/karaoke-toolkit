@@ -44,6 +44,6 @@ public sealed partial class AudioGainPreviewView : UserControl
 
     private void Apply_Click(object? sender, RoutedEventArgs args)
     {
-        if (Model.CanApply) decision.TrySetResult(Model.Plan);
+        if (Model.BuildPlan() is { } plan) decision.TrySetResult(plan);
     }
 }

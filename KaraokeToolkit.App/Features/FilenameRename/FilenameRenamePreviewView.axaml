@@ -7,9 +7,9 @@
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
   </UserControl.Styles>
-  <shared:OperationPreviewLayout Title="Rename by Filename Pattern" PreviewTitle="Filename preview" SettingsWidth="365"
+  <shared:OperationPreviewLayout Title="Rename by Filename Pattern" PreviewTitle="Filename preview" IssuesTitle="Skipped items" SettingsWidth="365"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
-                                 Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}">
+                                 Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <shared:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="10">
         <StackPanel Spacing="4">
@@ -30,13 +30,18 @@
         <CheckBox Content="Uppercase Disc ID" IsChecked="{Binding UppercaseDisc}"/>
         <CheckBox Content="Remove spaces from Disc ID" IsChecked="{Binding RemoveDiscWhitespace}"/>
         <CheckBox Content="Include subfolders" IsChecked="{Binding IncludeSubfolders}"/>
+        <StackPanel Spacing="4">
+          <CheckBox Content="Rename audio and CDG inside ZIPs" IsChecked="{Binding RenameZipMembers}"/>
+          <TextBlock Text="Rebuilds ZIPs that contain one audio file and one CDG file."
+                     FontSize="{DynamicResource SmallTextSize}" Opacity="0.8" TextWrapping="Wrap"/>
+        </StackPanel>
       </StackPanel>
     </shared:OperationPreviewLayout.SettingsContent>
     <shared:OperationPreviewLayout.PreviewActions>
       <Button Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanPreview}"/>
     </shared:OperationPreviewLayout.PreviewActions>
     <shared:OperationPreviewLayout.PreviewContent>
-      <shared:TableView>
+      <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding CanPreview}">
         <shared:TableView.Header>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
             <TextBlock Text="Current name"/>
@@ -48,9 +53,14 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:FilenameRenamePreviewRow">
                 <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                    <TextBlock Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Source}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding DestinationName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Destination}"/>
+                  <Grid ColumnDefinitions="32,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                    <CheckBox Classes="approval" IsChecked="{Binding Approval.Included, Mode=TwoWay}" AutomationProperties.Name="{Binding SourceName}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Source}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding DestinationName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Destination}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="12,3,0,0" Text="{Binding CurrentZipNames}" IsVisible="{Binding HasZipChanges}"
+                               FontSize="{DynamicResource SmallTextSize}" Opacity="0.8" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Margin="12,3,0,0" Text="{Binding NewZipNames}" IsVisible="{Binding HasZipChanges}"
+                               FontSize="{DynamicResource SmallTextSize}" Opacity="0.8" TextWrapping="Wrap"/>
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -68,13 +78,13 @@
           </Grid>
         </shared:TableView.Header>
         <shared:TableView.Rows>
-          <ListBox Classes="tableItems" ItemsSource="{Binding Issues}" AutomationProperties.Name="Skipped items and conflicts">
+          <ListBox Classes="tableItems" ItemsSource="{Binding Issues}" AutomationProperties.Name="Skipped items">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:FilenameRenamePreviewRow">
                 <Border Classes="tableRow">
                   <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
-                    <TextBlock Text="{Binding IssueHeading}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Source}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Item.Issue}" ToolTip.Tip="{Binding Item.Destination}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Source}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Item.Issue}" TextWrapping="Wrap"/>
                   </Grid>
                 </Border>
               </DataTemplate>

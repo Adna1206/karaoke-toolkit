@@ -40,6 +40,12 @@ public enum TrackGroupingPreviewStage
 
 public static partial class TrackGroupingPlanner
 {
+    public static string ApprovalGroup(TrackGroupingItem item)
+    {
+        string name = item.IsDirectory ? Path.GetFileName(item.Source) : Path.GetFileNameWithoutExtension(item.Source);
+        return (item.IsDirectory ? "folder:" : "file:") + Path.Combine(Path.GetDirectoryName(item.Source)!, name.ToUpperInvariant());
+    }
+
     private static readonly StringComparer Paths = InputSelection.Paths;
     private const int MaximumDigits = 9;
 

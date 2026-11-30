@@ -171,6 +171,10 @@ public sealed class RecoveryStore
 
     private static string? MoveRecoveryProblem(WorkflowData workflow)
     {
+        if (workflow.ActiveMoveGroup is int index && workflow.Moves![index] is { ZipRewrite: { } rewrite } group &&
+            !RecoveryFingerprint.IsContentVerified(rewrite.Verification) &&
+            File.Exists(Path.Combine(ZipRenamePublication.Workspace(group), "recovery.json")))
+            return "Interrupted ZIP publication has no content fingerprints. Keep the workspace for manual recovery.";
         if (workflow.VerificationMode == RecoveryVerificationMode.None ||
             workflow.CopyGrouping && !RecoveryFingerprint.IsContentVerified(workflow.VerificationMode))
             return "This run has insufficient fingerprints for automatic recovery. Keep the journal for manual review.";

@@ -1,5 +1,6 @@
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.App.Features.AlphabeticalGrouping;
+using KaraokeToolkit.App.Features.Flattening;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.App.Features.Settings;
@@ -386,6 +387,8 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             ValidateBeforeConversion = store.LoadValidateBeforeConversion();
             IgnoreLeadingTheForFileOrganization = store.LoadIgnoreLeadingTheForFileOrganization();
             var favouriteIds = store.LoadFavouriteOperations().ToHashSet(StringComparer.Ordinal);
+            if (favouriteIds.Contains(OperationCatalog.Get(Action.FlattenAllLayers).Identifier))
+                favouriteIds.Add(OperationCatalog.Get(Action.FlattenOneLayer).Identifier);
             foreach (var operation in Operations) operation.IsFavourite = operation.Available && favouriteIds.Contains(operation.Id);
         }
         catch (Exception e) { Status = "Could not load options: " + e.Message; }
@@ -578,7 +581,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
                     return;
             }
             if (SelectedOperation.IsOrganizer) await ReviewAlphabeticalGroupingAsync();
-            else await RunFileOperationAsync();
+            else await ReviewFlatteningAsync();
             return;
         }
         try
@@ -838,7 +841,8 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             await ExecuteAsync(null, retryRequests.ToArray());
     }
 
-    private async Task RunFileOperationAsync(RecoveryJob? job = null, AlphabeticalGroupingSubmission? alphabetical = null)
+    private async Task RunFileOperationAsync(RecoveryJob? job = null, AlphabeticalGroupingSubmission? alphabetical = null,
+        FlattenSubmission? flatten = null)
     {
         var run = BeginRun(job == null ? SelectedOperation?.Label ?? "File Operation" : "Recovery — " + job.Action,
             job == null ? "Preparing file moves…" : "Checking interrupted file moves…", isIndeterminate: true);
@@ -874,7 +878,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
                 ? await new AlphabeticalOrganizer(recovery).ApplyPreviewAsync(CurrentInputs, alphabetical.Scope, alphabetical.Plan,
                     run.Progress, run.Token, alphabetical.IgnoreLeadingThe, MoveRecoveryVerification, SaveResumableRun, CheckTiming,
                     alphabetical.TrackIdSeparator)
-                : await new FlattenFolderLayer(recovery).RunAsync(CurrentInputs, run.Progress, run.Token, SelectedOperation!.FlattenScope!.Value,
+                : await new FlattenFolderLayer(recovery).ApplyPreviewAsync(flatten!.Plan, flatten.SelectedGroups, run.Progress, run.Token,
                     MoveRecoveryVerification, SaveResumableRun, CheckTiming);
             run.StopProgress();
             LastReport = CompletionReport.FromConversion(RunTitle, result) with { ReportType = "File Organization Report" };

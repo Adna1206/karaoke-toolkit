@@ -1,5 +1,6 @@
 using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.App.Features.AlphabeticalGrouping;
+using KaraokeToolkit.App.Features.Flattening;
 using KaraokeToolkit.App.Features.Settings;
 using KaraokeToolkit.App.Features.Main.Dialogs;
 using KaraokeToolkit.App.Features.Reports;
@@ -85,6 +86,11 @@ public partial class MainWindow : Window
         model.ConfigureFilenameRenameAsync = viewModel =>
         {
             var preview = new FilenameRenamePreviewView(viewModel, ConfirmPreviewBackAsync);
+            return ShowPreviewAsync(preview, preview.ReviewAsync, preview.CancelPreview);
+        };
+        model.ConfigureFlatteningAsync = viewModel =>
+        {
+            var preview = new FlattenPreviewView(viewModel, ConfirmPreviewBackAsync);
             return ShowPreviewAsync(preview, preview.ReviewAsync, preview.CancelPreview);
         };
         model.ResolveConflictAsync = (conflict, token) => OutputConflictDialog.ShowAsync(this, conflict, token);

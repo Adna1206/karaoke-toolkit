@@ -42,12 +42,13 @@ internal sealed class MoveCheckpointLog : IDisposable
                     ? !data.CopyGrouping || data.ActiveMoveGroup != next || group.CopyPrepared
                     : data.ActiveMoveGroup != null)) throw InvalidRecord();
                 bool startingCopy = data.CopyGrouping && !record.CopyPrepared;
+                var verification = group.ZipRewrite?.Verification ?? data.VerificationMode;
                 for (int i = 0; i < hashes.Length; i++)
                 {
                     var move = group.Items[i];
                     string hash = hashes[i];
                     if (hash == null || ((startingCopy || move.Hash.Length != 0) && move.Hash != hash) ||
-                        (!startingCopy && move.Target != null && !RecoveryFingerprint.IsValid(hash, data.VerificationMode))) throw InvalidRecord();
+                        (!startingCopy && move.Target != null && !RecoveryFingerprint.IsValid(hash, verification))) throw InvalidRecord();
                     group.Items[i] = move with { Hash = hash };
                 }
                 data.ActiveMoveGroup = next;

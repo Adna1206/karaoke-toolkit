@@ -71,6 +71,8 @@ internal sealed class WorkflowMoveGroup
     public WorkflowMove[] Items { get; set; } = [];
     public bool CopyPrepared { get; set; }
     public string? SkipReason { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ZipRewrite? ZipRewrite { get; set; }
     public List<ConversionFileResult>? Results { get; set; }
 }
 
@@ -85,6 +87,7 @@ internal sealed class WorkflowSession : IDisposable
     private readonly FileStream lease;
     private readonly WorkflowSession? previous;
     private readonly MoveCheckpointLog? moveLog;
+    private const int ZipRenameWorkflowVersion = 4;
 
     internal WorkflowSession(RecoveryStore store, WorkflowData data)
     {
@@ -99,7 +102,7 @@ internal sealed class WorkflowSession : IDisposable
         {
             if (UsesMoveLog(data))
             {
-                data.Version = MoveCheckpointLog.WorkflowVersion;
+                data.Version = MovePlanVersion(data);
                 moveLog = MoveCheckpointLog.Create(Journal);
             }
             DurableJson.Write(Journal, Data);
@@ -133,6 +136,10 @@ internal sealed class WorkflowSession : IDisposable
 
     private static bool UsesMoveLog(WorkflowData data) => data.Kind is RecoveryKind.TrackGrouping or RecoveryKind.FileMoves;
 
+    // Older builds must refuse plans that require rewriting a ZIP during recovery.
+    private static int MovePlanVersion(WorkflowData data) => data.Moves?.Any(group => group.ZipRewrite != null) == true
+        ? ZipRenameWorkflowVersion : MoveCheckpointLog.WorkflowVersion;
+
     private static WorkflowData Read(string journal, out int committedLength)
     {
         string directory = Path.GetDirectoryName(Path.GetFullPath(journal))!;
@@ -141,7 +148,7 @@ internal sealed class WorkflowSession : IDisposable
         RunSession.CheckPlainPath(journal);
         var data = JsonSerializer.Deserialize<WorkflowData>(File.ReadAllText(journal), DurableJson.Settings) ?? throw new IOException("Empty workflow journal.");
         bool standaloneGroups = UsesMoveLog(data);
-        if (standaloneGroups && data.Version != MoveCheckpointLog.WorkflowVersion)
+        if (standaloneGroups && data.Version != MovePlanVersion(data))
             throw new IOException("This file grouping or move uses an unsupported journal format. Resume it with the version that created it.");
         if ((!standaloneGroups && data.Version != 2) || !Enum.IsDefined(data.VerificationMode) || !Enum.IsDefined(data.CheckTiming) ||
             data.Kind is not (RecoveryKind.Recipe or RecoveryKind.Tagging or RecoveryKind.TrackGrouping or RecoveryKind.FileMoves or RecoveryKind.AudioGain) || data.Roots is not { Length: > 0 } ||
@@ -150,7 +157,8 @@ internal sealed class WorkflowSession : IDisposable
         data.Expected = new(data.Expected, InputSelection.Paths);
         committedLength = standaloneGroups && !data.Finished ? MoveCheckpointLog.Replay(journal, data) : 0;
         if (data.SkipUnavailableMoveGroups && !(data.Kind == RecoveryKind.TrackGrouping || data.Kind == RecoveryKind.FileMoves &&
-            data.OperationId is OperationIdValue.OrganizeFiles or OperationIdValue.OrganizeFolders or OperationIdValue.RenameByPattern))
+            data.OperationId is OperationIdValue.OrganizeFiles or OperationIdValue.OrganizeFolders or OperationIdValue.RenameByPattern
+                or OperationIdValue.FlattenOneLayer or OperationIdValue.FlattenAllLayers))
             throw new IOException("Only approved file plans can skip unavailable move groups.");
         foreach (string root in data.Roots)
         {
@@ -176,6 +184,11 @@ internal sealed class WorkflowSession : IDisposable
             foreach (var file in plan.Result?.Files ?? []) foreach (string output in file.Outputs) Check(output);
         }
         var moveGroups = data.Moves ?? [];
+        var zipGroups = moveGroups.Where(group => group.ZipRewrite != null).ToArray();
+        if (zipGroups.Length > 0 && (data.Kind != RecoveryKind.FileMoves || data.OperationId != OperationIdValue.RenameByPattern ||
+            zipGroups.Any(group => !ZipRenamePublication.IsValid(group)) ||
+            zipGroups.Select(group => group.ZipRewrite!.WorkspaceId).Distinct().Count() != zipGroups.Length))
+            throw new IOException("Invalid ZIP rename checkpoint.");
         for (int index = 0; index < moveGroups.Count; index++)
         {
             var group = moveGroups[index];
@@ -202,7 +215,7 @@ internal sealed class WorkflowSession : IDisposable
         if (perItem && (data.Kind is not (RecoveryKind.TrackGrouping or RecoveryKind.FileMoves) || data.Moves == null))
             throw new IOException("Item check timing is only valid for standalone move plans.");
         bool ValidFingerprint(WorkflowMoveGroup group, WorkflowMove move) =>
-            RecoveryFingerprint.IsValid(move.Hash, data.VerificationMode) ||
+            RecoveryFingerprint.IsValid(move.Hash, group.ZipRewrite?.Verification ?? data.VerificationMode) ||
             data.SkipUnavailableMoveGroups && move.Hash == "" && !group.CopyPrepared &&
             group.Results?.All(result => result.Status != ConversionStatus.Succeeded) == true ||
             perItem && move.Hash == "" && !group.CopyPrepared &&

@@ -120,8 +120,7 @@ public sealed class AlphabeticalOrganizer(RecoveryStore? recovery = null)
         WorkflowMoves.CheckApprovedRecovery(recovery, ready.SelectMany(row =>
             new[] { Path.GetDirectoryName(row.Source)!, Path.GetDirectoryName(row.Outputs[0])! }), token);
         progress?.Report(new(0, 0, approved.Files.Count, 0, "Preparing recovery for file moves…", "00:00:00") { IsIndeterminate = true });
-        var groups = approved.Files.GroupBy(row => Path.GetDirectoryName(row.Source), Paths).SelectMany(folder =>
-            folder.GroupBy(row => IsKaraokePairMember(row.Source) ? Path.GetFileNameWithoutExtension(row.Source) : row.Source, Paths))
+        var groups = approved.Files.GroupBy(row => ApprovalGroup(row.Source, scope), Paths)
             .Select(group =>
             {
                 token.ThrowIfCancellationRequested();
@@ -340,4 +339,8 @@ public sealed class AlphabeticalOrganizer(RecoveryStore? recovery = null)
     private static bool IsKaraokePairMember(string path) =>
         Path.GetExtension(path).Equals(".cdg", StringComparison.OrdinalIgnoreCase) ||
         KaraokeArchive.AudioExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    public static string ApprovalGroup(string path, AlphabeticalOrganizeScope scope) =>
+        scope == AlphabeticalOrganizeScope.Files && IsKaraokePairMember(path)
+            ? "pair:" + Path.ChangeExtension(path, null) : "item:" + path;
 }

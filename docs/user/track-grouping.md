@@ -48,6 +48,10 @@ at their planned path are skipped.
 
 Review the live destination tree before applying. Use **Expand all** and
 **Collapse all** beside **Refresh** to open or close every branch.
+Use a destination folder's checkbox to check or clear every item inside it,
+including items in collapsed subfolders. A dash means only some items are
+checked. Use the header checkbox for the whole tree or a file's checkbox for
+an individual item. Related audio and CDG files stay selected together.
 When there are skipped items or conflicts, drag the divider above their panel
 to resize it. Drag it to the bottom to hide the panel and back up to reopen it.
 Resolve conflicts shown in the preview before applying. Applying uses the

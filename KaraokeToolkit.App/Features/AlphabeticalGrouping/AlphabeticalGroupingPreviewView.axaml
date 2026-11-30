@@ -4,7 +4,7 @@
              x:DataType="vm:AlphabeticalGroupingViewModel">
   <shared:OperationPreviewLayout Title="Group by Alphabet" PreviewTitle="Destination preview"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
-                                 Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}">
+                                 Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <shared:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="8">
         <TextBlock Text="Group"/>
@@ -35,31 +35,13 @@
       </StackPanel>
     </shared:OperationPreviewLayout.SettingsContent>
     <shared:OperationPreviewLayout.PreviewActions>
-      <Button Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanPreview}"/>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="{Binding TreeExpansionLabel}" Command="{Binding ToggleTreeExpansionCommand}"/>
+        <Button Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanPreview}"/>
+      </StackPanel>
     </shared:OperationPreviewLayout.PreviewActions>
     <shared:OperationPreviewLayout.PreviewContent>
-      <shared:TableView>
-        <shared:TableView.Header>
-          <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-            <TextBlock Text="Current name"/>
-            <TextBlock Grid.Column="1" Text="Destination"/>
-          </Grid>
-        </shared:TableView.Header>
-        <shared:TableView.Rows>
-          <ListBox Classes="tableItems" ItemsSource="{Binding Moves}" AutomationProperties.Name="Current and proposed paths">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:AlphabeticalPreviewRow">
-                <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                    <TextBlock Text="{Binding SourceName}" ToolTip.Tip="{Binding File.Source}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Grid.Column="1" Text="{Binding TargetName}" ToolTip.Tip="{Binding Target}" TextTrimming="CharacterEllipsis"/>
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </shared:TableView.Rows>
-      </shared:TableView>
+      <shared:DestinationPreviewTable Nodes="{Binding Tree}" Selection="{Binding Selection}" IsEnabled="{Binding CanPreview}"/>
     </shared:OperationPreviewLayout.PreviewContent>
     <shared:OperationPreviewLayout.IssuesContent>
       <shared:TableView>
@@ -72,7 +54,7 @@
         <shared:TableView.Rows>
           <ListBox Classes="tableItems" ItemsSource="{Binding Issues}" AutomationProperties.Name="Skipped items and conflicts">
             <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:AlphabeticalPreviewRow">
+              <DataTemplate x:DataType="vm:AlphabeticalPreviewIssue">
                 <Border Classes="tableRow">
                   <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
                     <TextBlock Text="{Binding SourceName}" ToolTip.Tip="{Binding File.Source}" TextTrimming="CharacterEllipsis"/>

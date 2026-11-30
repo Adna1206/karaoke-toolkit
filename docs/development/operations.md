@@ -91,10 +91,12 @@ See [Change Audio Key](../user/audio-gain.md#change-audio-key).
 ## Rename by Filename Pattern
 
 `RenameByPattern` uses a typed `FilenameRenameRequest` and an approved
-`FilenameRenamePlan`. The desktop preview and the recheck before publication
-use the same Core planner. It records same-folder renames in the existing
-file-move journal. New rename runs start in Desktop. CLI, MCP and recipes have
-no direct execution entry point for this operation.
+`FilenameRenamePlan`. The desktop preview and publication use Core to validate
+ZIP member mappings when the per-run option is enabled. The file-move journal
+saves the approved path mappings and the owning group records a completion
+receipt before discarding the ZIP transaction's backups. New rename runs start
+in Desktop. CLI, MCP and recipes have no direct execution entry point for this
+operation.
 See [Rename by Filename Pattern](../user/file-workflow-features.md#rename-by-filename-pattern).
 
 ## Group by Alphabet
@@ -104,6 +106,15 @@ approved preview is rechecked by Core before it saves a move plan. The
 `OrganizeFiles` and `OrganizeFolders` identities continue to describe the
 separate scopes. CLI and MCP use `group-by-alphabet-files` and
 `group-by-alphabet-folders` as the preferred names.
+
+## Flatten Folders
+
+Desktop presents one **Flatten Folders** entry. It plans the chosen positive
+depth or all levels before applying, and saves only the approved moves and
+eligible empty-folder cleanup. Fixed depths above one and the all-levels mode
+use `FlattenAllLayers` in recovery because the saved plan contains the final
+paths. CLI, MCP, and recipes retain `FlattenOneLayer` and `FlattenAllLayers`
+with their existing scopes.
 
 ## Persistence and disc ripping
 

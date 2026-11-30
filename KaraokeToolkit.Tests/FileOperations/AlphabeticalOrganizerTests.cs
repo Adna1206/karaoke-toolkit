@@ -1,5 +1,6 @@
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.App.Features.Main;
+using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Settings;
 
@@ -28,14 +29,15 @@ public class AlphabeticalOrganizerTests
             await preview.RefreshAsync();
             File.WriteAllText(Path.Combine(first, "The Example.txt"), "article");
             preview.IgnoreLeadingThe = true;
-            Assert.DoesNotContain(preview.Moves, row => row.SourceName == "The Example.txt");
+            Assert.DoesNotContain(Leaves(preview.Tree), row => row.Label == "The Example.txt");
             await preview.RefreshAsync();
-            Assert.Contains(preview.Moves, row => row.SourceName == "The Example.txt" && row.TargetName == Path.Combine("E", "The Example.txt"));
+            Assert.Contains(Leaves(preview.Tree), row => row.Label == "The Example.txt" &&
+                row.Tooltip.Contains(Path.Combine(first, "E", "The Example.txt"), StringComparison.Ordinal));
             preview.ScopeIndex = (int)AlphabeticalOrganizeScope.Folders;
             Assert.Null(preview.BuildSubmission());
             await preview.PendingPreview;
             Assert.NotNull(preview.BuildSubmission());
-            Assert.Equal(3, preview.Moves.Count);
+            Assert.Equal(3, Leaves(preview.Tree).Count());
             Assert.True(Directory.Exists(Path.Combine(first, "Bravo")));
             return preview.BuildSubmission();
         };
@@ -241,7 +243,7 @@ public class AlphabeticalOrganizerTests
         model.ConfigureAlphabeticalGroupingAsync = async preview =>
         {
             await preview.RefreshAsync();
-            Assert.All(preview.Moves, row => Assert.StartsWith($"A{Path.DirectorySeparatorChar}", row.TargetName));
+            Assert.Equal("A", Assert.Single(preview.Tree).Detail);
             preview.SkipLeadingTrackId = true;
             preview.TrackIdSeparator = "";
             await preview.PendingPreview;
@@ -250,14 +252,14 @@ public class AlphabeticalOrganizerTests
 
             preview.TrackIdSeparator = ". ";
             await preview.PendingPreview;
-            Assert.All(preview.Moves, row => Assert.StartsWith($"F{Path.DirectorySeparatorChar}", row.TargetName));
+            Assert.Equal("F", Assert.Single(preview.Tree).Detail);
             preview.SkipLeadingTrackId = false;
             await preview.PendingPreview;
-            Assert.All(preview.Moves, row => Assert.StartsWith($"A{Path.DirectorySeparatorChar}", row.TargetName));
+            Assert.Equal("A", Assert.Single(preview.Tree).Detail);
             preview.SkipLeadingTrackId = true;
             await preview.PendingPreview;
             Assert.Equal(". ", preview.TrackIdSeparator);
-            Assert.Equal(2, preview.Moves.Count);
+            Assert.Equal(2, Assert.Single(preview.Tree).Children.Count);
             return preview.BuildSubmission();
         };
         await model.StartCommand.ExecuteAsync(null);
@@ -267,4 +269,7 @@ public class AlphabeticalOrganizerTests
         Assert.False(File.Exists(audio));
         Assert.False(File.Exists(graphics));
     }
+
+    private static IEnumerable<DestinationPreviewNode> Leaves(IEnumerable<DestinationPreviewNode> nodes) =>
+        nodes.SelectMany(node => node.Children.Count == 0 ? [node] : Leaves(node.Children));
 }

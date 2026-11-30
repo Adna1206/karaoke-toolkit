@@ -102,19 +102,41 @@ public class TaggingViewModelTests
         {
             if (args.PropertyName == nameof(TaggingViewModel.CanApply)) applyChanges++;
         };
-        row.Included = false;
+        row.Approval!.Included = false;
         Assert.False(model.CanApply);
         Assert.Null(model.BuildRequest()); Assert.Contains("Select at least", model.Status);
-        row.Included = true;
+        row.Approval.Included = true;
         Assert.True(model.CanApply);
         Assert.Equal(2, applyChanges);
-        Assert.True(model.DeselectAllCommand.CanExecute(null));
-        model.DeselectAllCommand.Execute(null);
-        Assert.False(row.Included);
+        model.Selection.ToggleAllCommand.Execute(null);
+        Assert.False(row.Approval.Included);
         Assert.False(model.CanApply);
-        model.SelectAllCommand.Execute(null);
-        Assert.True(row.Included);
+        model.Selection.ToggleAllCommand.Execute(null);
+        Assert.True(row.Approval.Included);
         Assert.True(model.CanApply);
+    }
+
+    [Fact]
+    public async Task TaggingSubmitsApprovedRowsAndKeepsIssueReasons()
+    {
+        string first = await KaraokeTaggingTests.CreateMedia(".wav");
+        string folder = Path.GetDirectoryName(first)!;
+        string second = Path.Combine(folder, "ABC-02 - Artist - Second.wav");
+        string unmatched = Path.Combine(folder, "Unmatched.wav");
+        File.Copy(first, second);
+        File.Copy(first, unmatched);
+        var model = new TaggingViewModel([folder], false, [FilenameTagPattern.Default], FilenameTagPattern.Default);
+        await model.PreviewAsync();
+
+        Assert.True(model.Selection.AllIncluded);
+        Assert.Equal(2, model.Rows.Count);
+        Assert.Equal(unmatched, Assert.Single(model.Issues).Path);
+        Assert.Single(model.Rows, row => row.Path == second).Approval!.Included = false;
+        Assert.Null(model.Selection.AllIncluded);
+
+        var request = model.BuildRequest()!;
+        Assert.Equal(first, Assert.Single(request.Files, item => item.CanApply).Path);
+        Assert.Equal(unmatched, Assert.Single(request.Files, item => !item.CanApply).Path);
     }
 
     [Fact]

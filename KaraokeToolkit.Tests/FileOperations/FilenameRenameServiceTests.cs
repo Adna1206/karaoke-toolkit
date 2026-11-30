@@ -92,7 +92,11 @@ public class FilenameRenameServiceTests
         string occupied = Write(folder, After + ".flac", "unrelated audio");
         var current = await service.PreviewAsync(request);
         Assert.False(current.CanApply);
-        Assert.All(current.Items, item => Assert.True(item.IsConflict));
+        Assert.All(current.Items, item =>
+        {
+            Assert.Null(item.Destination);
+            Assert.Contains("destination name is already in use", item.Issue);
+        });
         var result = await service.ApplyAsync(request, approved, RecoveryVerificationMode.Sha256, true);
         Assert.Equal(2, result.Skipped);
         Assert.Equal("audio", File.ReadAllText(audio));
@@ -102,7 +106,7 @@ public class FilenameRenameServiceTests
     }
 
     [Fact]
-    public async Task DuplicateDestinationsAreBlockedAndMissingFieldsAreExplained()
+    public async Task DuplicateDestinationsAreSkippedAndMissingFieldsAreExplained()
     {
         string folder = TestMediaFixture.NewFolder();
         Write(folder, "ABC-01 - Artist - Title.zip", "first");
@@ -112,7 +116,11 @@ public class FilenameRenameServiceTests
 
         var duplicate = await service.PreviewAsync(request);
         Assert.False(duplicate.CanApply);
-        Assert.All(duplicate.Items, item => Assert.True(item.IsConflict));
+        Assert.All(duplicate.Items, item =>
+        {
+            Assert.Null(item.Destination);
+            Assert.Contains("Multiple inputs", item.Issue);
+        });
 
         var missing = await service.PreviewAsync(request with
         {
@@ -121,6 +129,38 @@ public class FilenameRenameServiceTests
         });
         Assert.False(missing.CanApply);
         Assert.All(missing.Items, item => Assert.Contains("does not supply %TRACK%", item.Issue));
+    }
+
+    [Fact]
+    public async Task AppliesReadyRenamesAndReportsTheReasonForEverySkippedGroupMember()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string audio = Write(folder, "ABC-01 - Artist - Occupied.mp3", "audio");
+        string graphics = Write(folder, "ABC-01 - Artist - Occupied.cdg", "graphics");
+        string occupied = Write(folder, "Occupied.mp3", "original destination");
+        string first = Write(folder, "ABC-02 - Artist - Duplicate.zip", "first");
+        string second = Write(folder, "ABC-03 - Artist - Duplicate.zip", "second");
+        string ready = Write(folder, "ABC-04 - Artist - Ready.zip", "ready");
+        var service = new FilenameRenameService(new RecoveryStore(TestMediaFixture.NewFolder()));
+        var request = new FilenameRenameRequest([audio, first, second, ready], KaraokeFilenamePattern.DiscIdTrackArtistTitle, "%TITLE%");
+
+        var preview = await service.PreviewAsync(request);
+        Assert.True(preview.CanApply);
+        Assert.Equal(ready, Assert.Single(preview.Items, item => item.Destination != null).Source);
+        var result = await service.ApplyAsync(request, preview, RecoveryVerificationMode.MetadataOnly, true);
+
+        Assert.Equal(1, result.Succeeded);
+        Assert.Equal(4, result.Skipped);
+        Assert.Contains(result.Files, item => item.Source == audio && item.Message!.Contains("destination name is already in use"));
+        Assert.Contains(result.Files, item => item.Source == graphics && item.Message!.Contains("destination name is already in use"));
+        Assert.All(result.Files.Where(item => item.Source == first || item.Source == second),
+            item => Assert.Contains("Multiple inputs", item.Message));
+        Assert.All(new[] { audio, graphics, first, second }, path => Assert.True(File.Exists(path)));
+        Assert.Equal("original destination", File.ReadAllText(occupied));
+        Assert.False(File.Exists(Path.Combine(folder, "Occupied.cdg")));
+        Assert.False(File.Exists(Path.Combine(folder, "Duplicate.zip")));
+        Assert.Equal("ready", File.ReadAllText(Path.Combine(folder, "Ready.zip")));
+        Assert.False(File.Exists(ready));
     }
 
     [Fact]

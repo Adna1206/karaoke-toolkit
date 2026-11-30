@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -18,22 +17,20 @@ public sealed record TaggingRequest(string Pattern, IReadOnlyList<TaggingPreview
 /// <summary>Editable preview; source fingerprints remain attached when users correct parsed fields.</summary>
 public partial class TaggingRow(TaggingPreview preview) : ObservableObject
 {
+    public PreviewChoice? Approval { get; init; }
     public TaggingPreview Preview { get; } = preview;
     public string Name => System.IO.Path.GetFileName(Preview.Path);
     public string Path => Preview.Path;
-    public bool CanEdit => Preview.CanApply;
     public string Existing => Preview.Error ?? $"Current: {Preview.Existing?.Album ?? "—"} / {Preview.Existing?.Track?.ToString() ?? "—"} / {Preview.Existing?.Artist ?? "—"} / {Preview.Existing?.Title ?? "—"}";
-    [ObservableProperty] private bool included = preview.CanApply;
     [ObservableProperty] private string album = preview.Tags?.Album ?? "";
     [ObservableProperty] private string track = preview.Tags?.Track?.ToString(CultureInfo.InvariantCulture) ?? "";
     [ObservableProperty] private string artist = preview.Tags?.Artist ?? "";
     [ObservableProperty] private string title = preview.Tags?.Title ?? "";
-    internal bool HasEdits => Included != Preview.CanApply || Album != (Preview.Tags?.Album ?? "")
+    internal bool HasEdits => Approval?.Included == false || Album != (Preview.Tags?.Album ?? "")
         || Track != (Preview.Tags?.Track?.ToString(CultureInfo.InvariantCulture) ?? "")
         || Artist != (Preview.Tags?.Artist ?? "") || Title != (Preview.Tags?.Title ?? "");
     public TaggingPreview ToPreview()
     {
-        if (!Included || !CanEdit) return Preview with { Tags = null, Error = Preview.Error ?? "Excluded in preview." };
         uint? number = null;
         if (!string.IsNullOrWhiteSpace(Track))
         {
@@ -46,22 +43,22 @@ public partial class TaggingRow(TaggingPreview preview) : ObservableObject
     }
 }
 
-public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse, IReadOnlyList<string> patterns, string initialPattern) : ViewModelBase
+public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse, IReadOnlyList<string> patterns, string initialPattern) : SelectablePreviewViewModel
 {
     private readonly KaraokeTaggingService service = new();
     private readonly string originalPattern = initialPattern;
     private readonly PreviewWork<IReadOnlyList<TaggingPreview>> work = new();
     private Action<string, int, int>? reportProgress;
     private string? previewPattern;
-    private bool changingSelection;
     public IReadOnlyList<string> Patterns { get; } = patterns;
     [ObservableProperty] public partial IReadOnlyList<TaggingRow> Rows { get; private set; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasIssues))]
+    public partial IReadOnlyList<TaggingRow> Issues { get; private set; } = [];
     internal Task PendingPreview { get; private set; } = Task.CompletedTask;
     public PreviewProgress PreviewProgress { get; } = new();
     internal string RecoveryNotice { get; set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApply))] private string pattern = initialPattern;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApply)), NotifyPropertyChangedFor(nameof(CanPreview)), NotifyCanExecuteChangedFor(nameof(PreviewCommand))]
-    [NotifyCanExecuteChangedFor(nameof(SelectAllCommand)), NotifyCanExecuteChangedFor(nameof(DeselectAllCommand))]
     private bool busy;
     [ObservableProperty] private StatusKind statusSeverity;
     [ObservableProperty] private string status = "Preview the filename tags before applying them.";
@@ -69,7 +66,8 @@ public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse
     [ObservableProperty] private bool clearComments = true;
     [ObservableProperty] private bool clearOtherDescriptiveTags = true;
     public bool CanPreview => !Busy;
-    public bool CanApply => !Busy && previewPattern == Pattern && Rows.Any(r => r.CanEdit && r.Included);
+    public override bool CanApply => !Busy && previewPattern == Pattern && Selection.SelectedCount > 0;
+    public bool HasIssues => Issues.Count > 0;
     internal bool HasEdits => Pattern != originalPattern || FillEmptyOnly || !ClearComments
         || !ClearOtherDescriptiveTags || Rows.Any(row => row.HasEdits);
 
@@ -109,24 +107,23 @@ public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse
             var sources = await scan;
             var result = await Task.Run(() =>
             {
-                var rows = new List<TaggingRow>(sources.Count);
-                int ready = 0;
+                var ready = new List<TaggingPreview>();
+                var issues = new List<TaggingRow>();
                 foreach (var preview in KaraokeTaggingService.PlanPreview(sources, pattern))
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    var row = new TaggingRow(preview);
-                    row.PropertyChanged += OnRowPropertyChanged;
-                    rows.Add(row);
-                    if (row.CanEdit) ready++;
+                    if (preview.CanApply) ready.Add(preview);
+                    else issues.Add(new(preview));
                 }
-                return (rows, ready);
+                return (ready, issues);
             }, cancellation);
             cancellation.ThrowIfCancellationRequested();
-            ReplaceRows(result.rows);
+            Selection.SetChoices(result.ready.Select(row => row.Path));
+            Rows = result.ready.Select(row => new TaggingRow(row) { Approval = Selection.Choice(row.Path) }).ToArray();
+            Issues = result.issues;
             previewPattern = pattern;
-            int needsAttention = Rows.Count - result.ready;
-            StatusSeverity = result.ready == 0 || needsAttention > 0 ? StatusKind.Warning : StatusKind.Success;
-            Status = $"{result.ready} ready; {needsAttention} need attention. Review all fields, especially names containing your separators.";
+            StatusSeverity = Rows.Count == 0 || HasIssues ? StatusKind.Warning : StatusKind.Success;
+            Status = $"{Rows.Count} ready · {Issues.Count} skipped";
             if (RecoveryNotice.Length > 0)
             {
                 Status = $"{RecoveryNotice} {Status}";
@@ -138,7 +135,9 @@ public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse
         {
             if (!cancellation.IsCancellationRequested)
             {
-                ReplaceRows([]);
+                Rows = [];
+                Issues = [];
+                Selection.SetChoices([]);
                 StatusSeverity = StatusKind.Failure;
                 Status = error.Message;
             }
@@ -150,49 +149,7 @@ public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse
                 if (cancellation.IsCancellationRequested) Status = "Preview cancelled.";
                 PreviewProgress.Finish();
                 Busy = false;
-                NotifyPreviewChanged();
             }
-        }
-    }
-
-    private void ReplaceRows(IReadOnlyList<TaggingRow> rows)
-    {
-        foreach (var row in Rows) row.PropertyChanged -= OnRowPropertyChanged;
-        Rows = rows;
-    }
-
-    private void NotifyPreviewChanged()
-    {
-        OnPropertyChanged(nameof(CanApply));
-        SelectAllCommand.NotifyCanExecuteChanged();
-        DeselectAllCommand.NotifyCanExecuteChanged();
-    }
-    private void OnRowPropertyChanged(object? sender, PropertyChangedEventArgs args)
-    {
-        if (!changingSelection && args.PropertyName == nameof(TaggingRow.Included))
-            OnPropertyChanged(nameof(CanApply));
-    }
-
-    private bool CanChangeSelection => !Busy && Rows.Any(row => row.CanEdit);
-
-    [RelayCommand(CanExecute = nameof(CanChangeSelection))]
-    private void SelectAll() => SetIncluded(true);
-
-    [RelayCommand(CanExecute = nameof(CanChangeSelection))]
-    private void DeselectAll() => SetIncluded(false);
-
-    private void SetIncluded(bool included)
-    {
-        changingSelection = true;
-        try
-        {
-            foreach (var row in Rows.Where(row => row.CanEdit))
-                row.Included = included;
-        }
-        finally
-        {
-            changingSelection = false;
-            OnPropertyChanged(nameof(CanApply));
         }
     }
 
@@ -208,7 +165,8 @@ public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse
         }
         try
         {
-            var files = Rows.Select(r => r.ToPreview()).ToArray();
+            var files = Rows.Where(row => row.Approval!.Included).Select(row => row.ToPreview())
+                .Concat(Issues.Select(row => row.Preview)).ToArray();
             return new(Pattern, files, new(FillEmptyOnly, ClearComments, ClearOtherDescriptiveTags));
         }
         catch (FormatException error) { StatusSeverity = StatusKind.Warning; Status = error.Message; return null; }

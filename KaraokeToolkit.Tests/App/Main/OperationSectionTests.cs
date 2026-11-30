@@ -33,10 +33,12 @@ public class OperationSectionTests
             audioTools.Operations.Select(operation => operation.Definition.Operation!.Value));
         Assert.Equal(new[]
         {
-            OperationId.GroupByTrackId, OperationId.OrganizeFiles, OperationId.FlattenOneLayer, OperationId.FlattenAllLayers
+            OperationId.GroupByTrackId, OperationId.OrganizeFiles, OperationId.FlattenOneLayer
         }, organization.Operations.Select(operation => operation.Definition.Operation!.Value));
         Assert.Equal("Group by Alphabet", Assert.Single(organization.Operations, operation => operation.IsOrganizer).Label);
         Assert.Contains(OperationDefinitions.All, definition => definition.Operation == OperationId.OrganizeFolders && definition.CanUseInRecipes);
+        Assert.Equal("Flatten Folders", Assert.Single(organization.Operations, operation => operation.IsFlatten).Label);
+        Assert.Contains(OperationDefinitions.All, definition => definition.Operation == OperationId.FlattenAllLayers && definition.CanUseInRecipes);
         Assert.Equal(3, model.OperationSections.Single(section => section.Section == OperationSection.ValidationAndReports).Operations.Count);
     }
 

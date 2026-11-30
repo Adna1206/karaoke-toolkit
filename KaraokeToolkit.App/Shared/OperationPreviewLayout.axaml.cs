@@ -12,6 +12,8 @@ public sealed partial class OperationPreviewLayout : UserControl
         AvaloniaProperty.Register<OperationPreviewLayout, string>(nameof(Title), "");
     public static readonly StyledProperty<string> PreviewTitleProperty =
         AvaloniaProperty.Register<OperationPreviewLayout, string>(nameof(PreviewTitle), "");
+    public static readonly StyledProperty<string> IssuesTitleProperty =
+        AvaloniaProperty.Register<OperationPreviewLayout, string>(nameof(IssuesTitle), "Skipped items and conflicts");
     public static readonly StyledProperty<GridLength> SettingsWidthProperty =
         AvaloniaProperty.Register<OperationPreviewLayout, GridLength>(nameof(SettingsWidth), new GridLength(310));
     public static readonly StyledProperty<Control?> HeaderContentProperty =
@@ -34,9 +36,12 @@ public sealed partial class OperationPreviewLayout : UserControl
         AvaloniaProperty.Register<OperationPreviewLayout, StatusKind>(nameof(StatusSeverity));
     public static readonly StyledProperty<PreviewProgress?> ProgressProperty =
         AvaloniaProperty.Register<OperationPreviewLayout, PreviewProgress?>(nameof(Progress));
+    public static readonly StyledProperty<PreviewSelection?> SelectionProperty =
+        AvaloniaProperty.Register<OperationPreviewLayout, PreviewSelection?>(nameof(Selection));
 
     public string Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
     public string PreviewTitle { get => GetValue(PreviewTitleProperty); set => SetValue(PreviewTitleProperty, value); }
+    public string IssuesTitle { get => GetValue(IssuesTitleProperty); set => SetValue(IssuesTitleProperty, value); }
     public GridLength SettingsWidth { get => GetValue(SettingsWidthProperty); set => SetValue(SettingsWidthProperty, value); }
     public Control? HeaderContent { get => GetValue(HeaderContentProperty); set => SetValue(HeaderContentProperty, value); }
     public Control? SettingsContent { get => GetValue(SettingsContentProperty); set => SetValue(SettingsContentProperty, value); }
@@ -48,6 +53,7 @@ public sealed partial class OperationPreviewLayout : UserControl
     public string Status { get => GetValue(StatusProperty); set => SetValue(StatusProperty, value); }
     public StatusKind StatusSeverity { get => GetValue(StatusSeverityProperty); set => SetValue(StatusSeverityProperty, value); }
     public PreviewProgress? Progress { get => GetValue(ProgressProperty); set => SetValue(ProgressProperty, value); }
+    public PreviewSelection? Selection { get => GetValue(SelectionProperty); set => SetValue(SelectionProperty, value); }
 
     public OperationPreviewLayout() => InitializeComponent();
 

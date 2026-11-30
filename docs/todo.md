@@ -7,13 +7,15 @@
   For a partially successful batch, reverse only completed changes. Defer
   redo, longer history, and undo for conversions, tagging, and whole recipes.
 
-- [ ] **Investigate file grouping and move startup time** — compare full-batch
-  fingerprinting with fingerprinting and checkpointing each group just before
-  moving or copying it. Measure time to the first item and total runtime for
-  track grouping, alphabetical grouping, flattening, and pattern-based renaming.
-  Keep batch-wide path and conflict checks up front. Evaluate how each approach
-  detects changes to waiting files and recovers an interrupted audio/CDG pair.
-  See [crash recovery](user/crash-recovery.md).
+- [ ] **Benchmark file-operation startup on a production library** — compare
+  **Before the batch starts** and **When each item starts** using the same
+  inputs and verification mode. Measure time to the first item and total runtime
+  for track grouping moves and copies, alphabetical grouping, flattening, and
+  pattern-based renaming. Both check timings and append-only checkpoints are
+  implemented. The initial synthetic benchmarks are recorded in the
+  [handoff](handoff.md#same-volume-move-performance). See
+  [recovery settings](user/crash-recovery.md#recovery-settings) for how the two
+  timings detect changes to files waiting to be processed.
 
 - [ ] **Reorder Favourites** — let users drag operations and recipes into their
   preferred order or use keyboard-accessible **Move up** and **Move down**
@@ -27,11 +29,6 @@
   registration, existing single-item and folder-background commands, and default
   file associations. Verify with multiple ZIPs, including paths with spaces.
   See [Windows Explorer integration](user/file-workflow-features.md#windows-explorer).
-
-- [ ] **FFMpegCore migration** — upgrade the .NET wrapper from 5.5.0 to 6.0.0.
-  Adapt the remaining wrapper calls and process handling to the new APIs.
-  Keep the direct FFprobe JSON reader and verify audio conversion, MP4 encoding,
-  cancellation and cleanup of partial output.
 
 - [ ] **Change Tempo for Audio+G** — add a companion to
   [Change Audio Key](user/audio-gain.md#change-audio-key) under Audio Tools.
@@ -93,9 +90,11 @@
   before distributing binaries for those platforms. See
   [distribution licensing](distribution/distribution-licensing.md#remaining-ffmpeg-work).
 
-- [ ] **Smaller Windows FFmpeg build (optional)** — measure potential savings
-  from an LGPL build configured for Toolkit's required codecs, filters and
-  formats. Verify conversion workflows before replacing the current bundle.
+- [ ] **Smaller Windows FFmpeg build (optional)** — compare a custom LGPL build
+  configured for Toolkit's required codecs, filters and formats with the pinned
+  Conda-forge LGPL runtime. Measure package size and verify conversion workflows
+  before considering a replacement. See the
+  [Windows replacement build scope](distribution/distribution-licensing.md#windows-replacement-build-scope).
 
 - [ ] **Verify in-app Velopack updates** — test downloading and applying a newer
   GitHub release from an installed build. Check that updates are blocked during
@@ -143,6 +142,19 @@
 
 - [ ] **Extend desktop processing previews** — show selected source groups,
   planned outputs, existing-file conflicts and originals scheduled for deletion
-  for more conversion and file-management workflows. Build on the existing
-  [CLI dry runs](user/cli.md#recipes-previews-and-quarantine) and the desktop
-  previews for tagging and track grouping.
+  for more conversion and file-management workflows. Reuse the shared layout
+  used by alphabetical grouping, track grouping, filename renaming and the audio
+  gain and key tools. Use [CLI dry runs](user/cli.md#recipes-previews-and-quarantine)
+  as a reference for conversion output planning.
+
+- [ ] **Optional preview for Repack ZIP for Compatibility** — reuse the shared
+  desktop preview layout and keep direct repacking available. Show which ZIPs
+  will be replaced, which will produce a `(repacked)` copy, and any destination
+  conflicts. Add a per-run **Match audio and CDG names to the ZIP** option, off
+  by default. With it enabled, read only ZIP directory metadata in the preview
+  and show the proposed member paths. For a ZIP with exactly one audio file and
+  one CDG, give both members the original ZIP's base name, retaining their
+  extensions and internal folders. Leave extra entries alone. Repack archives
+  with ambiguous or incomplete pairs using their existing names and report a
+  warning in the activity log. Defer decompression and payload verification to
+  the repack run. See [Repack ZIP for Compatibility](user/file-workflow-features.md#repack-zip-for-compatibility).

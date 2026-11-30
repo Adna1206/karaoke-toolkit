@@ -5,7 +5,7 @@
         x:DataType="vm:TrackGroupingViewModel">
   <shared:OperationPreviewLayout Title="Group by Track ID" PreviewTitle="Destination preview"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
-                                 Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}">
+                                 Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <shared:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="6">
         <TextBlock Text="Selected folders"/>
@@ -76,27 +76,7 @@
       </StackPanel>
     </shared:OperationPreviewLayout.PreviewActions>
     <shared:OperationPreviewLayout.PreviewContent>
-      <shared:TableView>
-        <shared:TableView.Header>
-          <TextBlock Text="Folders and files"/>
-        </shared:TableView.Header>
-        <shared:TableView.Rows>
-          <TreeView Classes="tableItems" ItemsSource="{Binding Tree}" AutomationProperties.Name="Destination preview">
-            <TreeView.Styles>
-              <Style Selector="TreeViewItem">
-                <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}"/>
-              </Style>
-            </TreeView.Styles>
-            <TreeView.ItemTemplate>
-              <TreeDataTemplate x:DataType="vm:TrackGroupingNode" ItemsSource="{Binding Children}">
-                <Border Classes="tableRow treeRow">
-                  <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Detail}" TextTrimming="CharacterEllipsis"/>
-                </Border>
-              </TreeDataTemplate>
-            </TreeView.ItemTemplate>
-          </TreeView>
-        </shared:TableView.Rows>
-      </shared:TableView>
+      <shared:DestinationPreviewTable Nodes="{Binding Tree}" Selection="{Binding Selection}"/>
     </shared:OperationPreviewLayout.PreviewContent>
     <shared:OperationPreviewLayout.IssuesContent>
       <shared:TableView>

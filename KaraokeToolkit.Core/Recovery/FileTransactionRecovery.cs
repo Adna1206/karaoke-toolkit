@@ -28,7 +28,7 @@ internal static class FileTransactionRecovery
     /// <returns>Verified published paths, or null for interrupted staging or a rolled-back group.</returns>
     /// <remarks>Retains the workspace for owner receipts and subsequent cleanup. Repeated recovery is supported;
     /// edited files or unsafe journal paths block recovery rather than being overwritten.</remarks>
-    internal static IReadOnlyList<string>? Recover(string workspace)
+    internal static IReadOnlyList<string>? Recover(string workspace, Action<TransactionJournal>? validate = null)
     {
         RunSession.CheckPlainPath(workspace);
         string folder = Path.GetDirectoryName(workspace)!;
@@ -38,6 +38,7 @@ internal static class FileTransactionRecovery
             return null; // Interrupted staging: originals were never moved.
         RunSession.CheckPlainPath(path);
         var journal = JsonSerializer.Deserialize<TransactionJournal>(File.ReadAllText(path)) ?? throw new IOException("Empty transaction journal.");
+        validate?.Invoke(journal);
         if (!RecoveryFingerprint.IsContentVerified(RecoveryFingerprint.Parse(journal.VerificationMode)))
             throw new IOException("Interrupted publication has no content fingerprints. Keep the workspace for manual recovery: " + workspace);
         if (journal.Version != 1 || journal.Outputs == null || journal.Backups == null || journal.Outputs.Length == 0 ||

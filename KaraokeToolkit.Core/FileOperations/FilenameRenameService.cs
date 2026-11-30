@@ -7,16 +7,21 @@ using KaraokeToolkit.Core.Recovery;
 namespace KaraokeToolkit.Core.FileOperations;
 
 public sealed record FilenameRenameRequest(IReadOnlyList<string> Inputs, string SourcePattern, string DestinationPattern,
-    bool RemoveDiscWhitespace = FilenameRenameRequest.DefaultRemoveDiscWhitespace, bool Recurse = false, bool UppercaseDisc = true)
+    bool RemoveDiscWhitespace = FilenameRenameRequest.DefaultRemoveDiscWhitespace, bool Recurse = false, bool UppercaseDisc = true,
+    bool RenameZipMembers = false)
 {
     public const bool DefaultRemoveDiscWhitespace = true;
 }
 
-public sealed record FilenameRenameItem(string Source, string? Destination, string Group, string? Issue = null, bool IsConflict = false);
+public sealed record FilenameRenameItem(string Source, string? Destination, string Group, string? Issue = null)
+{
+    public IReadOnlyList<ZipMemberRename> ZipMembers { get; init; } = [];
+    internal string? ZipSourceMetadata { get; init; }
+}
 
 public sealed record FilenameRenamePlan(IReadOnlyList<FilenameRenameItem> Items)
 {
-    public bool CanApply => Items.Any(item => item.Destination != null) && !Items.Any(item => item.IsConflict);
+    public bool CanApply => Items.Any(item => item.Destination != null);
 }
 
 /// <summary>Plans same-folder filename changes and publishes the approved names through move recovery.</summary>
@@ -32,8 +37,11 @@ public sealed class FilenameRenameService(RecoveryStore? recovery = null)
     public Task<ConversionResult> ApplyAsync(FilenameRenameRequest request, FilenameRenamePlan approved,
         RecoveryVerificationMode verification, bool saveResumableRun,
         IProgress<ConversionProgress>? progress = null, CancellationToken token = default,
-        FileCheckTiming timing = OperationCapabilities.DefaultFileMoveCheckTiming) =>
-        Task.Run(() => Apply(request, approved, verification, saveResumableRun, progress, token, timing), token);
+        FileCheckTiming timing = OperationCapabilities.DefaultFileMoveCheckTiming,
+        RecoveryVerificationMode writeVerification = OperationCapabilities.DefaultFileWriteRecoveryVerification,
+        ConversionOptions? options = null) =>
+        Task.Run(() => Apply(request, approved, verification, saveResumableRun, progress, token, timing,
+            writeVerification, options ?? new()), token);
 
     public sealed class PreviewSnapshot
     {
@@ -154,14 +162,39 @@ public sealed class FilenameRenameService(RecoveryStore? recovery = null)
             token.ThrowIfCancellationRequested();
             items.AddRange(PlanGroup(folder, group, sourcePattern, destinationPattern, request, checkLiveDestination: snapshot == null));
         }
-        var duplicateTargets = items.Where(item => item.Destination != null)
+        var occupiedGroups = items.Where(item => item.Destination != null && item.Issue != null)
+            .Select(item => item.Group).ToHashSet(InputSelection.Paths);
+        var duplicateGroups = items.Where(item => item.Destination != null)
             .GroupBy(item => GroupKey(item.Destination!), Names)
             .Where(group => group.Select(item => item.Group).Distinct(InputSelection.Paths).Skip(1).Any() ||
                 group.Select(item => item.Destination).Distinct(Names).Count() != group.Count())
-            .Select(group => group.Key).ToHashSet(Names);
-        return new(items.Select(item => item.Destination != null && duplicateTargets.Contains(GroupKey(item.Destination))
-            ? item with { Issue = "Multiple inputs would use the same destination name.", IsConflict = true }
-            : item).ToArray());
+            .SelectMany(group => group.Select(item => item.Group)).ToHashSet(InputSelection.Paths);
+        return new(items.Select(item =>
+        {
+            token.ThrowIfCancellationRequested();
+            if (item.Destination == null) return item;
+            if (occupiedGroups.Contains(item.Group))
+                return item with { Destination = null, Issue = item.Issue ?? "A companion's destination name is already in use." };
+            if (duplicateGroups.Contains(item.Group))
+                return item with { Destination = null, Issue = "Multiple inputs would use the same destination name." };
+            return request.RenameZipMembers && IsZip(item.Source) ? PlanZip(item, token) : item;
+        }).ToArray());
+    }
+
+    private static FilenameRenameItem PlanZip(FilenameRenameItem item, CancellationToken token)
+    {
+        try
+        {
+            string before = RecoveryFingerprint.Hash(item.Source, RecoveryVerificationMode.MetadataOnly);
+            var members = ZipFilenameRename.PlanAsync(item.Source, item.Destination!, token).GetAwaiter().GetResult();
+            if (RecoveryFingerprint.Hash(item.Source, RecoveryVerificationMode.MetadataOnly) != before)
+                throw new IOException("The ZIP changed during preview. Refresh and try again.");
+            return item with { ZipMembers = Array.AsReadOnly(members), ZipSourceMetadata = before };
+        }
+        catch (Exception error) when (ZipRenamePublication.IsItemError(error))
+        {
+            return item with { Destination = null, Issue = "ZIP member rename unavailable. " + error.Message };
+        }
     }
 
     private static FilenameRenameItem[] PlanGroup(FolderScan folder, RenameGroup group,
@@ -195,7 +228,7 @@ public sealed class FilenameRenameService(RecoveryStore? recovery = null)
                 bool collision = occupied ||
                     IsPairMember(path) && folder.PairedStems.Contains(GroupKey(target)) && !Names.Equals(GroupKey(path), GroupKey(target));
                 return new FilenameRenameItem(path, target, first,
-                    collision ? "The destination name is already in use." : null, collision);
+                    collision ? "The destination name is already in use." : null);
             }).ToArray();
         }
         catch (Exception error) when (error is FormatException or ArgumentException or IOException or UnauthorizedAccessException
@@ -207,11 +240,13 @@ public sealed class FilenameRenameService(RecoveryStore? recovery = null)
 
     private ConversionResult Apply(FilenameRenameRequest request, FilenameRenamePlan approved,
         RecoveryVerificationMode verification, bool saveResumableRun, IProgress<ConversionProgress>? progress,
-        CancellationToken token, FileCheckTiming timing)
+        CancellationToken token, FileCheckTiming timing, RecoveryVerificationMode writeVerification, ConversionOptions options)
     {
-        if (!Enum.IsDefined(verification)) throw new ArgumentException("Unknown recovery verification mode.");
+        if (!Enum.IsDefined(verification) || !Enum.IsDefined(writeVerification)) throw new ArgumentException("Unknown recovery verification mode.");
+        if (request.RenameZipMembers && (!Enum.IsDefined(options.ZipAlgorithm) || !Enum.IsDefined(options.ZipCompression)))
+            throw new ArgumentException("Unknown ZIP compression setting.");
         timing = WorkflowMoves.TimingForStandalone(timing);
-        if (!approved.CanApply) throw new InvalidOperationException("There are no applicable renames, or a destination conflict blocks the batch.");
+        if (!approved.CanApply) throw new InvalidOperationException("There are no applicable renames.");
 
         var selected = request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).ToArray();
         var ready = approved.Items.Where(item => item.Destination != null).ToArray();
@@ -223,6 +258,9 @@ public sealed class FilenameRenameService(RecoveryStore? recovery = null)
             !InputSelection.Paths.Equals(Path.GetDirectoryName(item.Source), Path.GetDirectoryName(item.Group)) ||
             StringComparer.Ordinal.Equals(item.Source, item.Destination) ||
             !Names.Equals(Path.GetExtension(item.Source), Path.GetExtension(item.Destination)) ||
+            (request.RenameZipMembers && IsZip(item.Source)) != (item.ZipSourceMetadata != null) ||
+            item.ZipSourceMetadata != null && (!InputSelection.Paths.Equals(item.Source, item.Group) ||
+                !ZipFilenameRename.IsValid(item.ZipMembers.ToArray(), item.Destination!)) ||
             !sources.Add(item.Source) || !targets.Add(item.Destination!)))
             throw new ArgumentException("The approved rename plan contains an invalid source or destination.");
         WorkflowMoves.CheckApprovedRecovery(recovery, ready.Select(item => Path.GetDirectoryName(item.Source)!), token);
@@ -233,7 +271,14 @@ public sealed class FilenameRenameService(RecoveryStore? recovery = null)
         var moves = ready.GroupBy(item => item.Group, InputSelection.Paths).Select(group =>
         {
             token.ThrowIfCancellationRequested();
-            return WorkflowMoves.ApprovedGroup(group.Select(item => new WorkflowMove(item.Source, item.Destination, "")), verification, timing);
+            var mode = group.First().ZipSourceMetadata == null ? verification : writeVerification;
+            var moveGroup = WorkflowMoves.ApprovedGroup(group.Select(item => new WorkflowMove(item.Source, item.Destination, "")), mode, timing);
+            if (group.First() is { ZipSourceMetadata: { } metadata } zip)
+            {
+                if (moveGroup.Items.Length != 1) throw new ArgumentException("A ZIP rename requires its own group.");
+                moveGroup.ZipRewrite = new(Guid.NewGuid(), zip.ZipMembers.ToArray(), metadata, writeVerification, options.ZipAlgorithm, options.ZipCompression);
+            }
+            return moveGroup;
         }).ToList();
 
         var result = WorkflowMoves.RunApproved(recovery, OperationId.RenameByPattern, moves,
@@ -242,9 +287,14 @@ public sealed class FilenameRenameService(RecoveryStore? recovery = null)
     }
 
     private static bool IsSupported(string path) => Extensions.Contains(Path.GetExtension(path), Names);
+    internal static bool IsZip(string path) => Names.Equals(Path.GetExtension(path), ".zip");
 
     internal static bool IsPairMember(string path) =>
         Names.Equals(Path.GetExtension(path), ".cdg") || KaraokeArchive.AudioExtensions.Contains(Path.GetExtension(path), Names);
+
+    public static string ApprovalGroup(string source) => IsPairMember(source)
+        ? "pair:" + Path.Combine(Path.GetDirectoryName(source)!, Path.GetFileNameWithoutExtension(source).ToUpperInvariant())
+        : "file:" + source;
 
     private static string GroupKey(string path) => IsPairMember(path) ? "pair:" + Path.ChangeExtension(path, null) : "file:" + path;
 }

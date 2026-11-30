@@ -59,9 +59,15 @@ group and finishes publication using the saved paths. It does not rescan the
 input selection. Desktop, CLI and MCP can resume these jobs. Plan revalidation
 happens before the first item is published. The default captures source
 fingerprints as each group begins. Standalone flattening and alphabetical
-organization also save their move plans for recovery. Rename by Filename Pattern saves its approved
-same-folder paths and can finish a partially renamed audio/CDG pair. Recipe
-steps save their plan in the recipe journal.
+organization also save their move plans for recovery. The desktop flatten plan
+saves the chosen final paths and planned empty-folder removals. Recovery checks
+emptiness again before any pending removal. Rename by Filename Pattern saves its approved
+same-folder paths and can finish a partially renamed audio/CDG pair. With
+**Rename audio and CDG inside ZIPs** enabled, the plan also saves member paths.
+The run stages and verifies each rebuilt ZIP, then uses a file transaction to
+publish the new ZIP and retire the original together. Recovery settles that
+transaction before continuing the saved rename plan. Recipe steps save their
+plan in the recipe journal.
 
 Standalone moves, renames, and Track ID grouping copies write the full plan
 once before processing. They flush a small record when a group starts and when
@@ -106,8 +112,8 @@ review. The setting is saved with the run. Recipes still resume as a workflow.
 
 | Setting | Default | Covers |
 | --- | --- | --- |
-| **Same-drive moves and renames** | **Metadata only** | Group by Alphabet, Group by Track ID in Move mode, flattening, and Rename by Filename Pattern. |
-| **Copies and file writes** | **xxHash128** | Group by Track ID in Copy mode, media conversions, ZIP repacking, and tagging publication. |
+| **Same-drive moves and renames** | **Metadata only** | Group by Alphabet, Group by Track ID in Move mode, flattening, and filename-only renames. |
+| **Copies and file writes** | **xxHash128** | Group by Track ID in Copy mode, media conversions, ZIP repacking, ZIP member renames, and tagging publication. |
 
 Each setting offers **xxHash128**, **SHA-256**, **Metadata only**, and
 **No verification**. Metadata checks compare file size and last-write time.

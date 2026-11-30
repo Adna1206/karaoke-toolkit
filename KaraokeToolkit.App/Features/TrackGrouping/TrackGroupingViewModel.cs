@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.FileOperations;
@@ -18,26 +17,10 @@ public sealed record TrackGroupingPreviewIssue(string Source, string Reason)
 {
     public string SourceName => Path.GetFileName(Path.TrimEndingDirectorySeparator(Source));
 }
-public sealed partial class TrackGroupingNode(string label, string detail, IReadOnlyList<TrackGroupingNode> children) : ObservableObject
-{
-    public string Label { get; } = label;
-    public string Detail { get; } = detail;
-    public IReadOnlyList<TrackGroupingNode> Children { get; } = children;
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-
-    internal void SetExpanded(bool expanded)
-    {
-        IsExpanded = expanded && Children.Count > 0;
-        foreach (var child in Children)
-            child.SetExpanded(expanded);
-    }
-}
-
-public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs) : ViewModelBase
+public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs) : DestinationPreviewViewModel
 {
     private readonly PreviewWork<TrackGroupingPlanner.InputScan> work = new();
     private TrackGroupingSubmission? submission;
-    private bool expandedAll;
     private bool destinationSelected;
 
     [ObservableProperty] public partial string? OutputFolder { get; set; } = DefaultOutput(inputs, wholeFolders: false);
@@ -65,8 +48,6 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
     [ObservableProperty] public partial StatusKind StatusSeverity { get; set; }
     [ObservableProperty] public partial string Status { get; set; } = "";
     public PreviewProgress PreviewProgress { get; } = new();
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ToggleTreeExpansionCommand))]
-    public partial IReadOnlyList<TrackGroupingNode> Tree { get; set; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasIssues))]
     public partial IReadOnlyList<TrackGroupingPreviewIssue> Issues { get; set; } = [];
 
@@ -99,26 +80,9 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
     public bool UsesCustomRangeSeparator => RangeSeparatorStyle == 2;
     public string ApplyLabel => Move ? "Move items" : "Copy items";
     public bool HasIssues => Issues.Count > 0;
-    public bool CanApply => submission != null;
-    internal bool HasEdits { get; private set; }
-    public string TreeExpansionLabel => expandedAll ? "Collapse all" : "Expand all";
-    private bool CanToggleTreeExpansion => Tree.Any(node => node.Children.Count > 0);
-
-    partial void OnTreeChanged(IReadOnlyList<TrackGroupingNode> value)
-    {
-        expandedAll = false;
-        OnPropertyChanged(nameof(TreeExpansionLabel));
-    }
-
-    [RelayCommand(CanExecute = nameof(CanToggleTreeExpansion))]
-    private void ToggleTreeExpansion()
-    {
-        expandedAll = !expandedAll;
-        foreach (var node in Tree)
-            node.SetExpanded(expandedAll);
-        OnPropertyChanged(nameof(TreeExpansionLabel));
-    }
-
+    public override bool CanApply => submission != null && Selection.SelectedCount > 0;
+    private bool hasEdits;
+    internal bool HasEdits => hasEdits || Selection.HasExclusions;
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
@@ -127,12 +91,16 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
             nameof(MaxParentLevels) or nameof(SkipSingleChildParents) or nameof(RangeSize) or nameof(RangeStart) or
             nameof(RangeSeparatorStyle) or nameof(CustomRangeSeparator) or nameof(IdSeparatorStyle) or nameof(MinimumIdDigits) or nameof(Move))
         {
-            if (e.PropertyName != nameof(OutputFolder) || work.HasStarted) HasEdits = true;
+            if (e.PropertyName != nameof(OutputFolder) || work.HasStarted) hasEdits = true;
             if (work.CanUpdate) _ = PreviewAsync(debounce: true);
         }
     }
 
-    internal TrackGroupingSubmission? GetSubmission() => submission;
+    internal TrackGroupingSubmission? GetSubmission() => CanApply && submission is { } approved
+        ? approved with { Plan = approved.Plan with
+        {
+            Items = approved.Plan.Items.Where(item => Selection.Includes(TrackGroupingPlanner.ApprovalGroup(item))).ToArray()
+        } } : null;
 
     internal void StopPreview()
     {
@@ -177,15 +145,15 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
                         _ => "Preparing preview"
                     }, completed, total));
                 report("Preparing preview", 0, 0);
-                var rows = plan.Items.Select(item => (item, relativePath: Path.GetRelativePath(destination, item.Destination))).ToArray();
-                var tree = BuildTree(rows, token);
+                var tree = DestinationPreview.Build(plan.Items.Select(item => new DestinationPreviewItem(item.Source,
+                    item.Destination, destination, item.IsDirectory, TrackGroupingPlanner.ApprovalGroup(item))), token);
                 var issues = plan.Issues.Select(issue => new TrackGroupingPreviewIssue(issue.Source,
                     $"{(issue.IsConflict ? "Conflict" : "Skipped")} · {issue.Message}")).ToArray();
                 return (plan, tree, issues, conflict: plan.Issues.Any(issue => issue.IsConflict));
             }, token);
             token.ThrowIfCancellationRequested();
 
-            Tree = preview.tree;
+            SetTree(preview.tree, preview.plan.Items.Select(TrackGroupingPlanner.ApprovalGroup));
             Issues = preview.issues;
             bool conflict = preview.conflict;
             if (checkedDestination && preview.plan.Items.Count > 0 && !conflict)
@@ -204,7 +172,7 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
         {
             if (!token.IsCancellationRequested)
             {
-                Tree = [];
+                SetTree([], []);
                 Issues = [];
                 StatusSeverity = StatusKind.Failure;
                 Status = error.Message;
@@ -236,29 +204,4 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
     private static int ReadInteger(decimal? value, string label, int minimum = 0) =>
         value is { } number && number >= minimum && number <= int.MaxValue && decimal.Truncate(number) == number
             ? (int)number : throw new ArgumentException($"Enter a whole number for {label}.");
-
-    private static IReadOnlyList<TrackGroupingNode> BuildTree(
-        IEnumerable<(TrackGroupingItem Item, string RelativePath)> rows, CancellationToken token)
-    {
-        var entries = rows.Select(row => (row.Item, Parts: row.RelativePath.Split(Path.DirectorySeparatorChar))).ToArray();
-        return BuildLevel(entries, 0);
-
-        IReadOnlyList<TrackGroupingNode> BuildLevel(IEnumerable<(TrackGroupingItem Item, string[] Parts)> level, int index)
-        {
-            token.ThrowIfCancellationRequested();
-            var groups = level.GroupBy(row => row.Parts[index], OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
-                .OrderBy(group => group.Key, StringComparer.Ordinal);
-            var nodes = new List<TrackGroupingNode>();
-            foreach (var group in groups)
-            {
-                token.ThrowIfCancellationRequested();
-                var descendants = group.Where(row => row.Parts.Length > index + 1).ToArray();
-                if (descendants.Length > 0)
-                    nodes.Add(new($"{group.Key} ({descendants.Length})", group.Key, BuildLevel(descendants, index + 1)));
-                foreach (var leaf in group.Where(row => row.Parts.Length == index + 1))
-                    nodes.Add(new(leaf.Item.IsDirectory ? $"{leaf.Parts[index]} (whole folder)" : leaf.Parts[index], leaf.Item.Source, []));
-            }
-            return nodes;
-        }
-    }
 }

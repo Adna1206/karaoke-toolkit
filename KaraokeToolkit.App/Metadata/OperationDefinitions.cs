@@ -125,13 +125,23 @@ public static class OperationDefinitions
             OperationSection.ValidationAndReports, OperationInputKind.FilesAndFolders, true),
     ]);
     public static IReadOnlyList<OperationDefinition> Desktop { get; } = Array.AsReadOnly(All
-        .Where(operation => operation.Operation != OperationId.OrganizeFolders)
-        .Select(operation => operation.Operation == OperationId.OrganizeFiles ? operation with
+        .Where(operation => operation.Operation is not (OperationId.OrganizeFolders or OperationId.FlattenAllLayers))
+        .Select(operation => operation.Operation switch
         {
-            Label = "Group by Alphabet",
-            ShortDescription = "Group files or folders into A–Z and # folders.",
-            Description = "Choose files or immediate subfolders and preview their alphabetical destinations before moving them."
-        } : operation).ToArray());
+            OperationId.OrganizeFiles => operation with
+            {
+                Label = "Group by Alphabet",
+                ShortDescription = "Group files or folders into A–Z and # folders.",
+                Description = "Choose files or immediate subfolders and preview their alphabetical destinations before moving them."
+            },
+            OperationId.FlattenOneLayer => operation with
+            {
+                Label = "Flatten Folders",
+                ShortDescription = "Move items from subfolders into each selected folder.",
+                Description = "Choose a depth or all levels, then preview the moves and empty folder removals."
+            },
+            _ => operation
+        }).ToArray());
 
     public static IReadOnlyList<OperationSection> Sections { get; } = Array.AsReadOnly<OperationSection>([
         OperationSection.Favourites,

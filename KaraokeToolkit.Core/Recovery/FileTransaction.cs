@@ -21,19 +21,20 @@ internal sealed class FileTransaction : IDisposable
         get;
     }
     internal RecoveryVerificationMode VerificationMode { get; }
-    internal FileTransaction(string folder, RecoveryVerificationMode verificationMode = RecoveryVerificationMode.Sha256)
+    internal FileTransaction(string folder, RecoveryVerificationMode verificationMode = RecoveryVerificationMode.Sha256, Guid? workspaceId = null)
     {
         if (!Enum.IsDefined(verificationMode)) throw new ArgumentOutOfRangeException(nameof(verificationMode));
         VerificationMode = verificationMode;
         this.folder = Path.GetFullPath(folder);
         RunSession.CheckPlainPath(this.folder);
         folderLease = AcquireLease(this.folder);
-        Workspace = Path.Combine(this.folder, ".karaoke-job-" + Guid.NewGuid().ToString("N"));
+        Workspace = Path.Combine(this.folder, ".karaoke-job-" + (workspaceId ?? Guid.NewGuid()).ToString("N"));
         try
         {
             foreach (string previous in Directory.GetDirectories(this.folder, ".karaoke-job-*"))
                 if (File.Exists(Path.Combine(previous, "recovery.json")))
                     throw new IOException("Recovery required before writing to this folder. Retained files: " + previous);
+            if (RunSession.CheckPlainEntry(Workspace) != null) throw new IOException("Transaction workspace already exists: " + Workspace);
             Directory.CreateDirectory(Workspace);
             RunSession.Current.Value?.Attach(Workspace);
             WorkflowSession.Current.Value?.Attach(Workspace);
@@ -52,11 +53,12 @@ internal sealed class FileTransaction : IDisposable
     internal static string Hash(string path) => RecoveryFingerprint.Hash(path);
     /// <summary>Copies an input into staging and records its verified hash for publication checks.</summary>
     /// <returns>The staged path; the original remains unchanged.</returns>
-    internal async Task<string> CopyInputAsync(string path, CancellationToken token, string? expectedFingerprint = null)
+    internal async Task<string> CopyInputAsync(string path, CancellationToken token, string? expectedFingerprint = null,
+        string? stagedName = null)
     {
         if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
             throw new IOException("Symbolic-link inputs are not supported: " + path);
-        string destination = Path.Combine(Workspace, Path.GetFileName(path));
+        string destination = Path.Combine(Workspace, stagedName ?? Path.GetFileName(path));
         string hash = await FileStaging.CopyInputAsync(path, destination, VerificationMode, token);
         if (expectedFingerprint != null && hash != expectedFingerprint)
             throw new IOException("Conversion input changed since the batch started: " + path);
@@ -90,7 +92,7 @@ internal sealed class FileTransaction : IDisposable
     /// Durable owner receipts precede cleanup; this is not a power-loss-atomic filesystem operation.</remarks>
     /// <returns>Published destination paths.</returns>
     internal IReadOnlyList<string> Commit(IReadOnlyList<string> outputs, IReadOnlyList<string> removeSources,
-        OverwritePolicy policy, CancellationToken token)
+        OverwritePolicy policy, CancellationToken token, Action<IReadOnlyList<string>>? onPublished = null)
     {
         if (policy == OverwritePolicy.Ask)
             throw new InvalidOperationException("Resolve the overwrite decision before committing.");
@@ -131,7 +133,7 @@ internal sealed class FileTransaction : IDisposable
         token.ThrowIfCancellationRequested();
         string backups = Path.Combine(Workspace, "backups");
         Directory.CreateDirectory(backups);
-        var oldFiles = targets.Concat(removeSources).Distinct(StringComparer.OrdinalIgnoreCase).Where(File.Exists).ToArray();
+        var oldFiles = removeSources.Concat(targets).Distinct(StringComparer.OrdinalIgnoreCase).Where(File.Exists).ToArray();
         var journal = new TransactionJournal
         {
             VerificationMode = VerificationMode.ToString(),
@@ -160,6 +162,7 @@ internal sealed class FileTransaction : IDisposable
             // A durable receipt precedes deletion of the journal and backups in Dispose.
             RunSession.Current.Value?.Committed(targets);
             WorkflowSession.Current.Value?.Published(targets, removeSources);
+            onPublished?.Invoke(targets);
             publicationResolved = true;
             return targets;
         }

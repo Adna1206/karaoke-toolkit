@@ -142,6 +142,22 @@ split archives, corrupt members and members of 4 GiB or larger are rejected. Rep
 does not repair corrupt audio/CDG content or guarantee compatibility with every player.
 Cancellation, failed-item retry and crash recovery use the standard conversion workflow.
 
+## Selecting items in operation previews
+
+The previews for filename renaming, alphabetical grouping, Track ID grouping,
+tagging, audio gain and key changes start with all ready items checked. Clear a
+row to leave it out of the run. The checkbox in the table header clears all
+ready rows when they are all checked and selects all when none or some are
+checked. A dash shows a partial selection. The status bar shows the selected
+count when any ready rows are unchecked. The apply button needs at least one
+checked item.
+
+Grouping and renaming select related files together, so a loose audio/CDG pair
+stays together. In the alphabetical and Track ID destination trees, a folder's
+checkbox selects or clears its entire branch, including collapsed items.
+Skipped items have a separate table with their reasons. Refresh keeps your
+choices for items still in the preview and checks newly found items by default.
+
 ## Group files and folders
 
 Choose **Organization → Group by Alphabet** and select a mode in the
@@ -161,7 +177,10 @@ on the text following the ID. The move keeps the original filename.
 Changing a grouping option updates the preview after a short pause.
 You can keep editing while the previous results are visible. **Move items**
 becomes available when the latest preview is ready. Use **Refresh** to rescan
-the inputs. Review the destination and issue tables before choosing **Move items**.
+the inputs. Review the destination tree and skipped items before choosing
+**Move items**. Select a letter folder to include or exclude all its items.
+If the move spans multiple parent folders, the tree shows each destination
+root separately. Hover over an item to see its full source and destination paths.
 Drag the divider above the skipped items to resize or hide that pane.
 The run uses the approved list. A source that disappeared or a destination
 that became occupied keeps the affected group in place, including a matching
@@ -176,7 +195,7 @@ and a **Destination pattern** that describes the new names. Both fields accept
 built-in patterns and custom text. The preview updates after you pause editing
 the settings on the left, including **Include subfolders**. Use **Refresh** to
 rescan the inputs. Hover over a name in the preview table to see its full path.
-Drag the divider above **Skipped items and conflicts** down to shrink or hide it,
+Drag the divider above **Skipped items** down to shrink or hide it,
 and back up to see it again. Select **Rename Files** when the preview is ready.
 
 For example, to rename `ABC 20-02 Song Title - Song Artist.mp3`:
@@ -190,31 +209,43 @@ For example, to rename `ABC 20-02 Song Title - Song Artist.mp3`:
 The track keeps its original digits, and the destination must use fields that
 the source provides. Matching audio and CDG files are renamed together, even
 when only one of the pair is selected. File contents and extensions are
-preserved. Unmatched names are shown as skipped. Resolve occupied or duplicate
-destinations shown in the preview before applying. The run uses the approved
-list and skips a group if its source disappears or a destination becomes
-occupied. Interrupted
+preserved. The **Skipped items** pane shows why an item will stay in place,
+including unmatched names, occupied destinations, and multiple inputs targeting
+the same name. If either member's destination is blocked, the whole pair stays
+in place. **Rename Files** runs the ready items and records skip reasons in the
+activity log and report. The run rechecks the approved paths and skips a group
+if its source disappears or a destination becomes occupied. Interrupted
 renames use [file move recovery](crash-recovery.md). Start a new rename in Desktop.
 
-## Flatten One Folder Level
+**Rename audio and CDG inside ZIPs** starts off for each run. Turn it on to
+give both members the new ZIP's base name while keeping their extensions and
+internal folders. The preview shows changed member paths below the ZIP name.
+The operation rebuilds and verifies the archive, preserving member payloads
+and the names of extras such as artwork. It skips ZIPs with multiple tracks,
+an incomplete pair, or unsupported archive contents. When the option is off,
+the operation renames the ZIP file directly.
 
-Select one or more folders and choose **Organization → Flatten One Folder Level**. For each
-selected folder, the operation moves the immediate contents of its child folders into
-the selected folder, then removes child folders that became empty. A deeper folder is
-moved intact, so one run removes only one layer. Files already in the selected folder
-are untouched. Nested selections covered by a selected parent are processed only once.
+## Flatten Folders
 
-An existing file or folder with the same name blocks that item; the source remains in
-its child folder, and the child is not removed. `Damaged`, recovery folders and linked
-folders are left in place. The operation reports individual moves and skips. Cancelling
-keeps moves already completed and leaves the remaining source folders in place.
+Select one or more folders and choose **Organization → Flatten Folders**.
+**Levels to flatten** defaults to `1`. For `Root/A/B/C/song.zip`, one level
+moves `B` intact into `Root`, two levels move `C` intact into `Root`, and three
+levels move `song.zip` into `Root`. **All levels** brings descendant files
+directly into each selected root. Items already in those roots stay in place.
+Nested selections covered by a selected ancestor are processed once.
 
-**Flatten All Folder Levels** visits every descendant folder, moves its files directly
-into the selected root, and removes empty folders from the bottom up. Selecting `A/B`
-places files from `A/B/C/D` into `A/B`; it never moves them into `A`. Files already in
-the selected root remain in place. The same collision and protected-folder rules apply,
-so folders containing blocked items are retained. The recursion option in Settings does
-not change either flattening operation; choose the operation for the depth you want.
+Expand the **Source** column to see the moves and their **Destination**.
+Ready moves start checked. Clear an item or a source branch to leave it in
+place. Matching loose audio and CDG files share a checkbox choice. The preview
+updates **Folders to remove** as you change the selection. A partially selected
+root retains unrelated empty folders. The run checks each planned removal again
+and removes the folder only if it is empty.
+
+The **Skipped items** table explains occupied names, duplicate destinations,
+and protected or linked items. The run uses the approved final paths and
+rechecks for changes. Cancelling leaves completed moves in place. The desktop
+depth control determines how far to flatten. The existing one-level and
+all-levels operations remain available in the CLI, MCP, and recipes.
 
 ## Experimental disc ripping
 

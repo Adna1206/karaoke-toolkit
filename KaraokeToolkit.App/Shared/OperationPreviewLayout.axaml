@@ -35,7 +35,7 @@
                           Content="{Binding #Layout.PreviewContent}"/>
         <GridSplitter Grid.Row="2" IsVisible="{Binding #Layout.HasIssues}" Height="14"
                       ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" HorizontalAlignment="Stretch"
-                      AutomationProperties.Name="Resize skipped items and conflicts panel">
+                      AutomationProperties.Name="{Binding #Layout.IssuesTitle, StringFormat='Resize {0} panel'}">
           <GridSplitter.Template>
             <ControlTemplate>
               <Border Background="Transparent">
@@ -47,7 +47,7 @@
         </GridSplitter>
         <Border Grid.Row="3" IsVisible="{Binding #Layout.HasIssues}" ClipToBounds="True" SizeChanged="IssuesPane_SizeChanged">
           <Grid x:Name="IssuesBody" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="6">
-            <TextBlock Classes="heading3" Text="Skipped items and conflicts"/>
+            <TextBlock Classes="heading3" Text="{Binding #Layout.IssuesTitle}"/>
             <ContentPresenter Grid.Row="1" Content="{Binding #Layout.IssuesContent}"/>
           </Grid>
         </Border>
@@ -55,9 +55,11 @@
     </Grid>
     <Border Grid.Row="3" Classes="windowFooter dialog">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.StatusProgressGap}" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.StatusProgressGap}" VerticalAlignment="Center">
           <shared:StatusBar Message="{Binding #Layout.Status}" Kind="{Binding #Layout.StatusSeverity}" VerticalAlignment="Center"/>
-          <ProgressBar Grid.Column="1" Width="{x:Static shared:WindowSpacing.StatusProgressWidth}" VerticalAlignment="Center"
+          <TextBlock Grid.Column="1" Text="{Binding #Layout.Selection.SelectionSummary}" IsVisible="{Binding #Layout.Selection.HasExclusions}"
+                     FontSize="{DynamicResource SmallTextSize}" VerticalAlignment="Center"/>
+          <ProgressBar Grid.Column="2" Width="{x:Static shared:WindowSpacing.StatusProgressWidth}" VerticalAlignment="Center"
                        IsVisible="{Binding #Layout.Progress.IsVisible}" IsIndeterminate="{Binding #Layout.Progress.IsIndeterminate}"
                        Value="{Binding #Layout.Progress.Percent, Mode=OneWay}"/>
         </Grid>

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using KaraokeToolkit.App.Features.Main;
 using KaraokeToolkit.App.Features.FilenameRename;
 using KaraokeToolkit.Core.Naming;
@@ -7,7 +8,39 @@ namespace KaraokeToolkit.Tests.App.Main;
 public class FilenameRenameWorkflowTests
 {
     [Fact]
-    public async Task PreviewSeparatesProposedNamesFromConflictsAndSkippedItems()
+    public async Task ZipMemberToggleRefreshesThePreviewAndStartsOffForEachRun()
+    {
+        string source = Path.Combine(TestMediaFixture.NewFolder(), "ABC-02 - Artist - Song.zip");
+        using (var zip = ZipFile.Open(source, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("audio/song.mp3");
+            zip.CreateEntry("graphics/song.cdg");
+        }
+        var preview = new FilenameRenameViewModel([source], false, KaraokeFilenamePattern.Presets)
+        {
+            DestinationPattern = "%TITLE% - %ARTIST%"
+        };
+        await preview.RefreshAsync();
+        Assert.False(preview.RenameZipMembers);
+        Assert.False(Assert.Single(preview.Changes).HasZipChanges);
+
+        preview.RenameZipMembers = true;
+        Assert.Null(preview.BuildSubmission());
+        await preview.PendingPreview;
+        Assert.True(preview.BuildSubmission()!.Request.RenameZipMembers);
+        var row = Assert.Single(preview.Changes);
+        Assert.True(row.HasZipChanges);
+        Assert.Equal("audio/song.mp3\ngraphics/song.cdg", row.CurrentZipNames);
+        Assert.Equal("audio/Song - Artist.mp3\ngraphics/Song - Artist.cdg", row.NewZipNames);
+
+        preview.RenameZipMembers = false;
+        await preview.PendingPreview;
+        Assert.False(Assert.Single(preview.Changes).HasZipChanges);
+        Assert.False(new FilenameRenameViewModel([source], false, KaraokeFilenamePattern.Presets).RenameZipMembers);
+    }
+
+    [Fact]
+    public async Task PreviewShowsOccupiedDestinationsAsSkippedAndRefreshesTheFolderScan()
     {
         string folder = TestMediaFixture.NewFolder();
         string ready = Write("ABC 20-02 Song - Artist.zip");
@@ -26,10 +59,15 @@ public class FilenameRenameWorkflowTests
         Assert.Equal("ABC 20-02 Song - Artist.zip", change.SourceName);
         Assert.Equal("ABC20-02 - Artist - Song.zip", change.DestinationName);
         Assert.Collection(preview.Issues,
-            row => Assert.Equal("Conflict · ABC 20-03 Other Song - Artist.zip", row.IssueHeading),
-            row => Assert.Equal("Skipped · Unrecognized.zip", row.IssueHeading));
+            row =>
+            {
+                Assert.Equal("ABC 20-03 Other Song - Artist.zip", row.SourceName);
+                Assert.Contains("destination name is already in use", row.Item.Issue);
+            },
+            row => Assert.Equal("Unrecognized.zip", row.SourceName));
         Assert.True(preview.HasIssues);
-        Assert.False(preview.CanApply);
+        Assert.True(preview.CanApply);
+        Assert.Equal("1 ready · 2 skipped", preview.Status);
 
         File.Delete(occupied);
         preview.RemoveDiscWhitespace = false;
@@ -42,8 +80,8 @@ public class FilenameRenameWorkflowTests
 
         preview.RemoveDiscWhitespace = true;
         await preview.PendingPreview;
-        Assert.Contains(preview.Issues, row => row.Item.IsConflict);
-        Assert.False(preview.CanApply);
+        Assert.Contains(preview.Issues, row => row.Item.Source == conflict && row.Item.Issue!.Contains("already in use"));
+        Assert.True(preview.CanApply);
         await preview.RefreshAsync();
         Assert.Equal(2, preview.Changes.Count);
         Assert.Single(preview.Issues);

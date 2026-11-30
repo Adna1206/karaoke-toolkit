@@ -63,10 +63,7 @@ internal static class TrackGroupingExecution
                     throw new IOException("Recover interrupted work before grouping items in: " + root);
 
         progress?.Report(new(0, 0, plan.Items.Count, 0, "Preparing recovery for grouped items…", "00:00:00") { IsIndeterminate = true });
-        var groups = plan.Items.GroupBy(i => Path.GetDirectoryName(i.Source), InputSelection.Paths)
-            .SelectMany(directory => directory.GroupBy(i => i.IsDirectory
-                ? "folder:" + Path.GetFileName(i.Source)
-                : "file:" + Path.GetFileNameWithoutExtension(i.Source), StringComparer.OrdinalIgnoreCase))
+        var groups = plan.Items.GroupBy(TrackGroupingPlanner.ApprovalGroup, InputSelection.Paths)
             .Select(g =>
             {
                 token.ThrowIfCancellationRequested();

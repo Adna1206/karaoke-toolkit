@@ -5,8 +5,9 @@ click Start. The main workspace previews filename-derived tags, shows current va
 and lets you correct fields or exclude rows before **Apply Tags**. Changing the
 pattern recalculates the proposed tags from the last scan after you pause typing.
 Use **Refresh** to read the files and their current tags again.
-Use **Select all** or **Deselect all**
-to update which editable rows are included. Folder recursion uses the existing preference.
+Use the table's header checkbox to select or clear all editable rows. See
+[selecting items in operation previews](file-workflow-features.md#selecting-items-in-operation-previews).
+Folder recursion uses the existing preference.
 The preview animates its progress bar while scanning inputs, then shows how many
 files it has checked once the file count is known. **Back** returns to the
 selected operation and inputs. Confirm before leaving a preview with edits.

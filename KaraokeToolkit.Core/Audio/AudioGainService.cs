@@ -27,6 +27,20 @@ public sealed class AudioGainPlan
     internal AudioKeyOptions? Key { get; }
     internal AudioGainItem[] Items { get; }
     public IReadOnlyList<AudioGainRow> Rows { get; }
+
+    public AudioGainPlan SelectSources(IReadOnlySet<string> sources)
+    {
+        var selectedItems = new List<AudioGainItem>();
+        var selectedRows = new List<AudioGainRow>();
+        for (int i = 0; i < Rows.Count; i++)
+        {
+            var row = Rows[i];
+            if (AudioGainService.CanApply(row) && !sources.Contains(row.Source)) continue;
+            selectedItems.Add(Items[i]);
+            selectedRows.Add(row);
+        }
+        return new(Folder, Policy, Options, Key, selectedItems.ToArray(), selectedRows.ToArray());
+    }
 }
 
 public sealed class AudioGainService(RecoveryStore? recovery = null)

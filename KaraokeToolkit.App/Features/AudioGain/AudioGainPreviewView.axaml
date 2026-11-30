@@ -2,7 +2,8 @@
              xmlns:vm="using:KaraokeToolkit.App.Features.AudioGain" xmlns:shared="using:KaraokeToolkit.App.Shared"
              x:Class="KaraokeToolkit.App.Features.AudioGain.AudioGainPreviewView" x:DataType="vm:AudioGainViewModel">
   <shared:OperationPreviewLayout Title="{Binding Title}" PreviewTitle="{Binding PreviewTitle}" SettingsWidth="240"
-                                 Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}" Progress="{Binding PreviewProgress}">
+                                 Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}" Progress="{Binding PreviewProgress}"
+                                 HasIssues="{Binding HasIssues}" IssuesTitle="Skipped items" Selection="{Binding Selection}">
     <shared:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="12">
         <StackPanel Spacing="5" IsVisible="{Binding !IsKeyChange}">
@@ -48,9 +49,9 @@
       <Button Content="Refresh" Command="{Binding ScanCommand}"/>
     </shared:OperationPreviewLayout.PreviewActions>
     <shared:OperationPreviewLayout.PreviewContent>
-      <shared:TableView>
+      <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding CanScan}">
         <shared:TableView.Header>
-          <Grid ColumnDefinitions="2*,93,93,73,2*" ColumnSpacing="6">
+          <Grid ColumnDefinitions="2*,93,93,73,2*" ColumnSpacing="12">
             <TextBlock Text="File"/>
             <TextBlock Grid.Column="1" Text="{Binding CurrentLabel}"/>
             <TextBlock Grid.Column="2" Text="{Binding EstimatedLabel}"/>
@@ -63,12 +64,13 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:GainPreviewRow">
                 <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="2*,93,93,73,2*" ColumnSpacing="6" ToolTip.Tip="{Binding Row.Source}">
-                    <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Current}"/>
-                    <TextBlock Grid.Column="2" Text="{Binding Estimated}"/>
-                    <TextBlock Grid.Column="3" Text="{Binding Change}"/>
-                    <TextBlock Grid.Column="4" Text="{Binding Row.Message}" TextWrapping="Wrap"/>
+                  <Grid ColumnDefinitions="32,2*,93,93,73,2*" ColumnSpacing="12" ToolTip.Tip="{Binding Row.Source}">
+                    <CheckBox Classes="approval" IsChecked="{Binding Approval.Included, Mode=TwoWay}" AutomationProperties.Name="{Binding FileName}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Current}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Estimated}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="4" Text="{Binding Change}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="5" Text="{Binding Row.Message}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -77,6 +79,30 @@
         </shared:TableView.Rows>
       </shared:TableView>
     </shared:OperationPreviewLayout.PreviewContent>
+    <shared:OperationPreviewLayout.IssuesContent>
+      <shared:TableView>
+        <shared:TableView.Header>
+          <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+            <TextBlock Text="File"/>
+            <TextBlock Grid.Column="1" Text="Reason"/>
+          </Grid>
+        </shared:TableView.Header>
+        <shared:TableView.Rows>
+          <ListBox Classes="tableItems" ItemsSource="{Binding Issues}" AutomationProperties.Name="Skipped items">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:GainPreviewRow">
+                <Border Classes="tableRow">
+                  <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+                    <TextBlock Text="{Binding FileName}" ToolTip.Tip="{Binding Row.Source}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Row.Message}" TextWrapping="Wrap"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </shared:TableView.Rows>
+      </shared:TableView>
+    </shared:OperationPreviewLayout.IssuesContent>
     <shared:OperationPreviewLayout.FooterActions>
       <StackPanel Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
         <Button Content="Back" Click="Back_Click" MinWidth="90"/>

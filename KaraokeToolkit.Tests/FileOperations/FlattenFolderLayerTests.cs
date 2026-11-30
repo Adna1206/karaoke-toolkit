@@ -77,9 +77,16 @@ public class FlattenFolderLayerTests
         File.WriteAllText(Path.Combine(second, "Two", "other.zip"), "archive");
 
         var model = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "options.xmls"));
-        model.SelectedOperation = model.Operations.Single(operation => operation.FlattenScope == FolderFlattenScope.OneLayer);
+        model.SelectedOperation = model.Operations.Single(operation => operation.IsFlatten);
         Assert.False(model.CanChooseFiles);
         model.SetInputs([first, second]);
+        model.ConfigureFlatteningAsync = async preview =>
+        {
+            Assert.Equal(1m, preview.Levels);
+            await preview.RefreshAsync();
+            Assert.False(File.Exists(Path.Combine(first, "song.mp3")));
+            return preview.BuildSubmission();
+        };
         await model.StartCommand.ExecuteAsync(null);
 
         Assert.Equal("File Organization Report", model.LastReport!.ReportType);
@@ -164,9 +171,15 @@ public class FlattenFolderLayerTests
         File.WriteAllText(Path.Combine(second, "One", "Two", "other.zip"), "archive");
 
         var model = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "options.xmls"));
-        model.SelectedOperation = model.Operations.Single(operation => operation.FlattenScope == FolderFlattenScope.AllLayers);
+        model.SelectedOperation = model.Operations.Single(operation => operation.IsFlatten);
         Assert.False(model.CanChooseFiles);
         model.SetInputs([root, deep, second]);
+        model.ConfigureFlatteningAsync = async preview =>
+        {
+            preview.AllLevels = true;
+            await preview.RefreshAsync();
+            return preview.BuildSubmission();
+        };
         bool? processingViewDuringRecovery = null;
         model.PropertyChanged += (_, e) =>
         {

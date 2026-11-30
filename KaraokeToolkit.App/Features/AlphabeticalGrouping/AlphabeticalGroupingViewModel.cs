@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Data.Converters;
@@ -15,15 +16,14 @@ namespace KaraokeToolkit.App.Features.AlphabeticalGrouping;
 internal sealed record AlphabeticalGroupingSubmission(AlphabeticalOrganizeScope Scope, bool IgnoreLeadingThe,
     string? TrackIdSeparator, ConversionResult Plan);
 
-public sealed record AlphabeticalPreviewRow(ConversionFileResult File)
+public sealed record AlphabeticalPreviewIssue(ConversionFileResult File)
 {
     public string SourceName => Path.GetFileName(File.Source);
     public string Target => File.Outputs[0];
-    public string TargetName => Path.GetRelativePath(Path.GetDirectoryName(File.Source)!, Target);
 }
 
 public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> inputs, bool ignoreLeadingThe,
-    AlphabeticalOrganizer organizer) : ViewModelBase
+    AlphabeticalOrganizer organizer) : DestinationPreviewViewModel
 {
     private const string DefaultTrackIdSeparator = " - ";
     private readonly bool initialIgnoreLeadingThe = ignoreLeadingThe;
@@ -45,10 +45,8 @@ public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> 
     public partial string? TrackIdSeparator { get; set; } = DefaultTrackIdSeparator;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApply), nameof(CanPreview))]
     public partial bool IsBusy { get; private set; }
-    [ObservableProperty]
-    public partial IReadOnlyList<AlphabeticalPreviewRow> Moves { get; private set; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasIssues))]
-    public partial IReadOnlyList<AlphabeticalPreviewRow> Issues { get; private set; } = [];
+    public partial IReadOnlyList<AlphabeticalPreviewIssue> Issues { get; private set; } = [];
     [ObservableProperty]
     public partial string Status { get; private set; } = "Refresh to review the destination paths.";
     [ObservableProperty]
@@ -58,8 +56,8 @@ public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> 
     public bool ShowTrackIdSeparator => OrganizeFiles && SkipLeadingTrackId;
     public bool HasIssues => Issues.Count > 0;
     public bool CanPreview => !IsBusy;
-    public bool CanApply => !IsBusy && preview != null && Moves.Count > 0;
-    internal bool HasEdits => !OrganizeFiles || IgnoreLeadingThe != initialIgnoreLeadingThe || SkipLeadingTrackId;
+    public override bool CanApply => !IsBusy && preview != null && Selection.SelectedCount > 0;
+    internal bool HasEdits => !OrganizeFiles || IgnoreLeadingThe != initialIgnoreLeadingThe || SkipLeadingTrackId || Selection.HasExclusions;
     internal Task PendingPreview { get; private set; } = Task.CompletedTask;
 
     partial void OnScopeIndexChanged(int value) => UpdatePreview();
@@ -106,28 +104,32 @@ public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> 
             var result = await Task.Run(() =>
             {
                 var plan = snapshot.Plan(scope, ignoreArticle, separator, cancellation);
-                var moves = new List<AlphabeticalPreviewRow>();
-                var issues = new List<AlphabeticalPreviewRow>();
+                var moves = new List<DestinationPreviewItem>();
+                var issues = new List<AlphabeticalPreviewIssue>();
                 foreach (var file in plan.Files)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    (file.Status == ConversionStatus.Succeeded ? moves : issues).Add(new(file));
+                    if (file.Status == ConversionStatus.Succeeded)
+                        moves.Add(new(file.Source, file.Outputs[0], Path.GetDirectoryName(file.Source)!,
+                            scope == AlphabeticalOrganizeScope.Folders, AlphabeticalOrganizer.ApprovalGroup(file.Source, scope)));
+                    else
+                        issues.Add(new(file));
                 }
-                return (plan, moves, issues);
+                return (plan, moves, issues, tree: DestinationPreview.Build(moves, cancellation));
             }, cancellation);
             cancellation.ThrowIfCancellationRequested();
             preview = new(scope, ignoreArticle, separator, result.plan);
-            Moves = result.moves;
+            SetTree(result.tree, result.moves.Select(item => item.ApprovalKey));
             Issues = result.issues;
-            Status = $"{Moves.Count} ready · {Issues.Count} skipped";
-            StatusSeverity = Moves.Count == 0 || HasIssues ? StatusKind.Warning : StatusKind.Success;
+            Status = $"{result.moves.Count} ready · {Issues.Count} skipped";
+            StatusSeverity = result.moves.Count == 0 || HasIssues ? StatusKind.Warning : StatusKind.Success;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException)
         {
             if (!cancellation.IsCancellationRequested)
             {
-                Moves = [];
+                SetTree([], []);
                 Issues = [];
                 Status = error.Message;
                 StatusSeverity = StatusKind.Failure;
@@ -144,5 +146,11 @@ public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> 
         }
     }
 
-    internal AlphabeticalGroupingSubmission? BuildSubmission() => CanApply ? preview : null;
+    internal AlphabeticalGroupingSubmission? BuildSubmission()
+    {
+        if (!CanApply || preview is not { } approved) return null;
+        var files = approved.Plan.Files.Where(row => row.Status != ConversionStatus.Succeeded ||
+            Selection.Includes(AlphabeticalOrganizer.ApprovalGroup(row.Source, approved.Scope))).ToArray();
+        return approved with { Plan = approved.Plan with { Files = files, Found = files.Length } };
+    }
 }

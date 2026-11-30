@@ -10,9 +10,12 @@ public sealed partial class TableView : UserControl
         AvaloniaProperty.Register<TableView, Control?>(nameof(Header));
     public static readonly StyledProperty<Control?> RowsProperty =
         AvaloniaProperty.Register<TableView, Control?>(nameof(Rows));
+    public static readonly StyledProperty<PreviewSelection?> SelectionProperty =
+        AvaloniaProperty.Register<TableView, PreviewSelection?>(nameof(Selection));
 
     public Control? Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
     public Control? Rows { get => GetValue(RowsProperty); set => SetValue(RowsProperty, value); }
+    public PreviewSelection? Selection { get => GetValue(SelectionProperty); set => SetValue(SelectionProperty, value); }
 
     public TableView() => InitializeComponent();
 }

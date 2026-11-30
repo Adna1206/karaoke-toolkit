@@ -24,10 +24,11 @@ public static class ArchiveZipConverter
 
     internal static async Task ConvertAsync(string source, string destination, ConversionOptions options, CancellationToken token,
         bool repackZip = false, RecoveryVerificationMode verification = RecoveryVerificationMode.Sha256,
-        ZipMemberReplacement? replacement = null)
+        ZipMemberReplacement? replacement = null, IReadOnlyDictionary<string, string>? renamedMembers = null)
     {
         token.ThrowIfCancellationRequested();
-        if (replacement != null && !repackZip) throw new ArgumentException("A ZIP member can only be replaced when repacking a ZIP.");
+        if ((replacement != null || renamedMembers != null) && !repackZip)
+            throw new ArgumentException("ZIP members can only be changed when repacking a ZIP.");
         // Streams intentionally prevent auto-discovery of unselected archive volumes.
         await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
         await using var archive = Path.GetExtension(source).Equals(".7z", StringComparison.OrdinalIgnoreCase)
@@ -43,6 +44,7 @@ public static class ArchiveZipConverter
         var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var directoryNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         bool replaced = false;
+        int renamed = 0;
         await using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536, useAsync: true))
         await using (var writer = await ZipWriter.OpenAsyncWriter(output, KaraokeZipWriter.CreateOptions(options.ZipCompression, options.ZipAlgorithm), token))
         {
@@ -55,8 +57,14 @@ public static class ArchiveZipConverter
                 if (!string.IsNullOrEmpty(entry.LinkTarget)) throw new NotSupportedException("Archive links are not supported.");
                 string rawName = string.IsNullOrEmpty(entry.Key) ? Path.GetFileNameWithoutExtension(source) : entry.Key;
                 // TAR commonly prefixes relative names with ./ and may contain a root directory entry.
-                if (entry.IsDirectory && rawName.Replace('\\', '/').TrimEnd('/') == ".") continue;
-                string name = SafeName(rawName, entry.IsDirectory);
+                if (renamedMembers == null && entry.IsDirectory && rawName.Replace('\\', '/').TrimEnd('/') == ".") continue;
+                string originalName = renamedMembers == null ? SafeName(rawName, entry.IsDirectory) : ZipFilenameRename.EntryName(entry);
+                string name = originalName;
+                if (!entry.IsDirectory && renamedMembers?.TryGetValue(originalName, out string? destinationName) == true)
+                {
+                    name = SafeName(destinationName, false);
+                    renamed++;
+                }
                 string canonical = name.TrimEnd('/');
                 if (!expected.TryAdd(name, null)) throw new InvalidDataException("Duplicate archive path: " + name);
                 string[] parts = canonical.Split('/');
@@ -75,7 +83,7 @@ public static class ArchiveZipConverter
                 }
                 if (directoryNames.Contains(canonical)) throw new InvalidDataException("Conflicting archive paths: " + name);
                 fileNames.Add(canonical);
-                bool replaceMember = replacement != null && name.Equals(replacement.Name, StringComparison.Ordinal);
+                bool replaceMember = replacement != null && originalName.Equals(replacement.Name, StringComparison.Ordinal);
                 long advertisedSize = entry.Size;
                 long advertisedCrc = entry.Crc;
                 await using var member = replaceMember
@@ -96,6 +104,8 @@ public static class ArchiveZipConverter
             }
         }
         if (replacement != null && !replaced) throw new InvalidDataException("The audio member was missing when rebuilding the ZIP.");
+        if (renamedMembers != null && renamed != renamedMembers.Count)
+            throw new InvalidDataException("An approved member was missing when rebuilding the ZIP.");
         if (expected.Count == 0) throw new InvalidDataException("Archive contains no entries.");
         await using var created = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
         await using var zip = await ZipArchive.OpenAsyncArchive(created, cancellationToken: token);

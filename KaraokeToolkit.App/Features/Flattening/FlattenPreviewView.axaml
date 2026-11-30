@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:KaraokeToolkit.App.Features.Flattening" xmlns:shared="using:KaraokeToolkit.App.Shared"
+             xmlns:conversion="using:KaraokeToolkit.Core.Conversion"
+             x:Class="KaraokeToolkit.App.Features.Flattening.FlattenPreviewView" x:DataType="vm:FlattenViewModel">
+  <shared:OperationPreviewLayout Title="Flatten Folders" PreviewTitle="Move preview"
+                                 IssuesTitle="Folders to remove and skipped items"
+                                 Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
+                                 Progress="{Binding PreviewProgress}" HasIssues="{Binding HasDetails}" Selection="{Binding Selection}">
+    <shared:OperationPreviewLayout.SettingsContent>
+      <StackPanel Spacing="8">
+        <TextBlock Text="Levels to flatten"/>
+        <NumericUpDown Value="{Binding Levels}" Minimum="1" Maximum="2147483647" FormatString="0"
+                       IsEnabled="{Binding !AllLevels}" AutomationProperties.Name="Levels to flatten"/>
+        <CheckBox Content="All levels" IsChecked="{Binding AllLevels}"/>
+        <TextBlock Text="Move items into each selected root. Folders below the chosen depth move intact."
+                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
+      </StackPanel>
+    </shared:OperationPreviewLayout.SettingsContent>
+    <shared:OperationPreviewLayout.PreviewActions>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="{Binding TreeExpansionLabel}" Command="{Binding ToggleTreeExpansionCommand}"/>
+        <Button Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanPreview}"/>
+      </StackPanel>
+    </shared:OperationPreviewLayout.PreviewActions>
+    <shared:OperationPreviewLayout.PreviewContent>
+      <shared:DestinationPreviewTable Nodes="{Binding Tree}" Selection="{Binding Selection}"
+                                      ShowSourceColumn="True" IsEnabled="{Binding CanPreview}"/>
+    </shared:OperationPreviewLayout.PreviewContent>
+    <shared:OperationPreviewLayout.IssuesContent>
+      <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+        <shared:TableView>
+          <shared:TableView.Header>
+            <TextBlock Text="Folders to remove"/>
+          </shared:TableView.Header>
+          <shared:TableView.Rows>
+            <ListBox Classes="tableItems" ItemsSource="{Binding FoldersToRemove}" AutomationProperties.Name="Folders to remove">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Border Classes="tableRow">
+                    <TextBlock Text="{Binding}" ToolTip.Tip="{Binding}" TextTrimming="CharacterEllipsis"/>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </shared:TableView.Rows>
+        </shared:TableView>
+        <shared:TableView Grid.Column="1">
+          <shared:TableView.Header>
+            <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+              <TextBlock Text="Skipped item"/>
+              <TextBlock Grid.Column="1" Text="Reason"/>
+            </Grid>
+          </shared:TableView.Header>
+          <shared:TableView.Rows>
+            <ListBox Classes="tableItems" ItemsSource="{Binding Issues}" AutomationProperties.Name="Skipped items">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="conversion:ConversionFileResult">
+                  <Border Classes="tableRow">
+                    <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+                      <TextBlock Text="{Binding Source}" ToolTip.Tip="{Binding Source}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </shared:TableView.Rows>
+        </shared:TableView>
+      </Grid>
+    </shared:OperationPreviewLayout.IssuesContent>
+    <shared:OperationPreviewLayout.FooterActions>
+      <StackPanel Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
+        <Button Content="Back" Click="Back_Click"/>
+        <Button Content="Flatten Folders" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}"/>
+      </StackPanel>
+    </shared:OperationPreviewLayout.FooterActions>
+  </shared:OperationPreviewLayout>
+</UserControl>

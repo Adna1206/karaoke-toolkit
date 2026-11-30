@@ -19,6 +19,8 @@ public sealed record GainModeChoice(AudioGainMode Mode, string Label)
 
 public sealed record GainPreviewRow(AudioGainRow Row, bool ShowPeak)
 {
+    public PreviewChoice? Approval { get; init; }
+    public bool IsReady => Row.Status is AudioGainStatus.Ready or AudioGainStatus.Limited;
     public string FileName => Path.GetFileName(Row.Source);
     public string Current => Row.SourceDuration is TimeSpan duration ? TimeSpan.FromSeconds(Math.Round(duration.TotalSeconds)).ToString(@"hh\:mm\:ss") :
         ShowPeak ? Level(Row.CurrentPeakDbtp, "dBTP") : Level(Row.CurrentLufs, "LUFS");
@@ -29,7 +31,7 @@ public sealed record GainPreviewRow(AudioGainRow Row, bool ShowPeak)
     private static string Level(double? level, string unit) => level is double value ? $"{value:0.00} {unit}" : "—";
 }
 
-public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, string outputFolder, bool isKeyChange = false) : ObservableObject
+public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, string outputFolder, bool isKeyChange = false) : SelectablePreviewViewModel
 {
     public IReadOnlyList<GainModeChoice> Modes { get; } =
     [
@@ -52,11 +54,14 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
     [ObservableProperty] public partial string Status { get; set; } = "Measuring audio…";
     [ObservableProperty] public partial StatusKind StatusSeverity { get; set; } = StatusKind.Info;
     [ObservableProperty] public partial IReadOnlyList<GainPreviewRow> Rows { get; private set; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasIssues))]
+    public partial IReadOnlyList<GainPreviewRow> Issues { get; private set; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanScan)), NotifyPropertyChangedFor(nameof(CanApply)),
         NotifyCanExecuteChangedFor(nameof(ScanCommand))]
     public partial bool IsScanning { get; private set; }
     public bool CanScan => !IsScanning;
-    public bool CanApply => !IsScanning && Rows.Any(r => r.Row.Status is AudioGainStatus.Ready or AudioGainStatus.Limited);
+    public override bool CanApply => !IsScanning && Plan != null && Selection.SelectedCount > 0;
+    public bool HasIssues => Issues.Count > 0;
     public bool IsKeyChange { get; } = isKeyChange;
     public bool IsLoudness => !IsKeyChange && SelectedMode?.Mode is null or AudioGainMode.Loudness;
     public bool IsOffset => !IsKeyChange && SelectedMode?.Mode == AudioGainMode.Offset;
@@ -94,6 +99,8 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
         scan = null;
         Plan = null;
         Rows = [];
+        Issues = [];
+        Selection.SetChoices([]);
         var report = PreviewProgress.Begin(message => Status = message);
         var progress = new Progress<ConversionProgress>(item => report("Measuring audio", item.Completed, item.Found));
         try
@@ -118,7 +125,6 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
     {
         if (scan == null) return;
         Plan = null;
-        Rows = [];
         try
         {
             if (IsKeyChange ? Semitones == null : PeakCeiling == null || IsLoudness && TargetLufs == null || IsOffset && OffsetDb == null)
@@ -138,20 +144,30 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
                 };
                 Plan = service.Plan(scan, options, OutputFolder, Overwrite);
             }
-            Rows = Plan.Rows.Select(row => new GainPreviewRow(row, !IsLoudness)).ToArray();
-            int ready = Rows.Count(r => r.Row.Status is AudioGainStatus.Ready or AudioGainStatus.Limited);
+            var rows = Plan.Rows.Select(row => new GainPreviewRow(row, !IsLoudness)).ToArray();
+            var readyRows = rows.Where(row => row.IsReady).ToArray();
+            Selection.SetChoices(readyRows.Select(row => row.Row.Source));
+            Rows = readyRows.Select(row => row with { Approval = Selection.Choice(row.Row.Source) }).ToArray();
+            Issues = rows.Where(row => !row.IsReady).ToArray();
+            int ready = Rows.Count;
             int limited = Rows.Count(r => r.Row.Status == AudioGainStatus.Limited);
-            int unavailable = Rows.Count - ready;
-            Status = Rows.Count == 0 ? "No supported audio files found." : IsKeyChange
+            int unavailable = Issues.Count;
+            Status = rows.Length == 0 ? "No supported audio files found." : IsKeyChange
                 ? $"{ready:N0} ready · {unavailable:N0} skipped or blocked"
                 : $"{ready:N0} ready · {limited:N0} peak-limited · {unavailable:N0} skipped or blocked";
             StatusSeverity = unavailable != 0 || limited != 0 || Rows.Count == 0 ? StatusKind.Warning : StatusKind.Info;
         }
         catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException)
         {
+            Rows = [];
+            Issues = [];
+            Selection.SetChoices([]);
             Status = error.Message;
             StatusSeverity = StatusKind.Failure;
         }
         OnPropertyChanged(nameof(CanApply));
     }
+
+    internal AudioGainPlan? BuildPlan() => CanApply ? Plan!.SelectSources(Rows.Where(row => row.Approval!.Included)
+        .Select(row => row.Row.Source).ToHashSet(StringComparer.Ordinal)) : null;
 }

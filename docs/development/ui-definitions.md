@@ -116,6 +116,15 @@ Use `Shared.TableView` for the activity log and operation preview tables. It
 provides the frame, header styling and row dividers. Each view defines the
 column layout and keeps its own list or tree behavior.
 
+Bind `TableView.Selection` for tables that approve work. The shared header
+checkbox toggles all ready rows and shows a mixed state for partial selections.
+Bind each row to its `PreviewChoice`. Use the same choice for files that publish
+together, and filter unapproved work when creating the operation submission.
+The issues table uses the plain table style and shows the reason for each row.
+Use `Shared.DestinationPreviewTable` for hierarchical destinations. Its folder
+checkboxes select entire branches, and its leaf rows show full paths on hover.
+Set `ShowSourceColumn` for a source tree with a separate destination column.
+
 Follow the [activity table message standard](activity-messages.md). Activity
 rows use structured `ConversionProgress` source and label fields.
 Use `Processing` for per-item progress. The desktop formats paths relative

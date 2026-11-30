@@ -170,6 +170,7 @@ internal static class WorkflowMoves
         using var session = new WorkflowSession(recovery, job);
         if (session.Data.Kind != RecoveryKind.FileMoves) throw new IOException("This recovery job is not a standalone file move.");
         session.VerifyExpected();
+        if (session.Data.OperationId == OperationId.RenameByPattern) ZipRenamePublication.CleanCompleted(session);
         return Complete(session, progress, token, interruptedOnly: !session.Data.SaveResumableRun);
     }
 
@@ -193,12 +194,24 @@ internal static class WorkflowMoves
         int completed = groups.Where(g => g.Results != null).Sum(g => g.Items.Length);
         bool trackGrouping = session.Data.Kind == RecoveryKind.TrackGrouping;
         bool filenameRename = session.Data.OperationId == OperationId.RenameByPattern;
+        bool approvedFlatten = session.Data.SkipUnavailableMoveGroups &&
+            session.Data.OperationId is OperationId.FlattenOneLayer or OperationId.FlattenAllLayers;
         for (int index = 0; index < groups.Count; index++)
         {
             var group = groups[index];
             if (group.Results != null) continue;
             if (interruptedOnly && index != session.Data.ActiveMoveGroup) continue;
             if (token.IsCancellationRequested) break;
+            if (group.ZipRewrite != null)
+            {
+                var zip = group.Items[0];
+                progress?.Report(new(0, completed * 100 / found, found, completed,
+                    "Processing: " + zip.Source, clock.Elapsed.ToString(@"hh\:mm\:ss"))
+                    { ActivitySource = zip.Source, ActivityLabel = "Processing" });
+                ZipRenamePublication.Run(session, index, token);
+                ReportCompletedGroup();
+                continue;
+            }
             bool freshApproval = session.Data.SkipUnavailableMoveGroups && session.Data.ActiveMoveGroup != index;
             if (session.Data.CheckTiming == FileCheckTiming.BeforeBatch && !freshApproval)
                 session.BeginMoveGroup(index);
@@ -206,11 +219,18 @@ internal static class WorkflowMoves
             using var renameLease = filenameRename && group.SkipReason == null
                 ? FileTransaction.AcquireLease(Path.GetDirectoryName(group.Items[0].Source)!) : null;
             string? skipReason = group.SkipReason;
-            if (freshApproval && skipReason == null)
+            if (freshApproval && skipReason == null && group.Items.Any(item => item.Target != null))
             {
                 try
                 {
                     CheckApprovedGroup(group, filenameRename, session.Data.VerificationMode, verifyFingerprints: true, captureFingerprints: true);
+                    if (approvedFlatten)
+                    {
+                        if (HasUnexpectedFlattenSourceCompanion(group))
+                            skipReason = "The source now has a different set of companion files. Refresh the preview.";
+                        else if (HasUnexpectedRenameCompanion(group))
+                            skipReason = "A destination companion already exists; source left in place.";
+                    }
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException) { skipReason = error.Message; }
             }
@@ -237,7 +257,7 @@ internal static class WorkflowMoves
                         if (!source && (!target || Hash(move.Target!, move.Directory, session.Data.VerificationMode) != move.Hash)) throw new IOException("Interrupted move changed or disappeared: " + move.Source);
                         if (source && target) collision = true;
                     }
-                    if (filenameRename && !collision)
+                    if ((filenameRename || approvedFlatten) && !collision)
                         collision = HasUnexpectedRenameCompanion(group);
                 }
                 if (collision)
@@ -323,9 +343,14 @@ internal static class WorkflowMoves
                 }
             }
             session.CompleteMoveGroup(index, results); // Receipt precedes the next group and progress notification.
-            completed += group.Items.Length;
-            progress?.Report(new(100, found == 0 ? 100 : completed * 100 / found, found, completed,
-                $"Processed {completed} of {found} planned items.", clock.Elapsed.ToString(@"hh\:mm\:ss")) { ShowInActivity = false });
+            ReportCompletedGroup();
+
+            void ReportCompletedGroup()
+            {
+                completed += group.Items.Length;
+                progress?.Report(new(100, found == 0 ? 100 : completed * 100 / found, found, completed,
+                    $"Processed {completed} of {found} planned items.", clock.Elapsed.ToString(@"hh\:mm\:ss")) { ShowInActivity = false });
+            }
         }
         return new(groups.Where(g => g.Results != null).SelectMany(g => g.Results!).ToArray(), token.IsCancellationRequested) { Found = found, Elapsed = clock.Elapsed };
     }
@@ -380,15 +405,28 @@ internal static class WorkflowMoves
 
     private static bool HasUnexpectedRenameCompanion(WorkflowMoveGroup group)
     {
-        string? target = group.Items.Select(move => move.Target!).FirstOrDefault(FilenameRenameService.IsPairMember);
+        string? target = group.Items.Where(move => !move.Directory && move.Target != null).Select(move => move.Target!)
+            .FirstOrDefault(FilenameRenameService.IsPairMember);
         if (target == null) return false;
         string stem = Path.GetFileNameWithoutExtension(target);
         var expected = group.Items.Select(move => MovePathExists(move, move.Source, true) ? move.Source : move.Target!)
             .ToHashSet(StringComparer.Ordinal);
-        return Directory.EnumerateFiles(Path.GetDirectoryName(target)!, stem + ".*", RenameLookupOptions).Any(path =>
+        return HasUnplannedCompanion(target, stem, expected);
+    }
+
+    private static bool HasUnexpectedFlattenSourceCompanion(WorkflowMoveGroup group)
+    {
+        string? source = group.Items.Where(move => !move.Directory).Select(move => move.Source)
+            .FirstOrDefault(FilenameRenameService.IsPairMember);
+        if (source == null) return false;
+        var expected = group.Items.Select(move => move.Source).ToHashSet(InputSelection.Paths);
+        return HasUnplannedCompanion(source, Path.GetFileNameWithoutExtension(source), expected);
+    }
+
+    private static bool HasUnplannedCompanion(string member, string stem, HashSet<string> expected) =>
+        Directory.EnumerateFiles(Path.GetDirectoryName(member)!, stem + ".*", RenameLookupOptions).Any(path =>
             FilenameRenameService.IsPairMember(path) && !expected.Contains(path) &&
             Path.GetFileNameWithoutExtension(path).Equals(stem, StringComparison.OrdinalIgnoreCase));
-    }
 
     private static void DeleteEmptyFolder(string path, FileAttributes attributes)
     {

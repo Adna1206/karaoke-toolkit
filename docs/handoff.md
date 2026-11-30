@@ -1,5 +1,97 @@
 # Current handoff
 
+## Flatten Folders
+
+2026-11-30, `master`, base `b5ba81c`, version 2026.11.18.
+The desktop combines flattening into one operation with a positive fixed depth
+or **All levels**. Its source tree uses the shared preview table with a separate
+destination column. Clearing a branch updates the empty-folder removal list.
+The approved paths are saved for recovery and cleanup rechecks emptiness before
+removal. The existing CLI, MCP, and recipe scopes are retained. See
+[Flatten Folders](user/file-workflow-features.md#flatten-folders).
+
+With SDK 10.0.404, `dotnet build KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj
+--no-restore -c Release -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=StandaloneTestsZipRename`
+passed with zero warnings. The test DLL passed 56 targeted tests with
+`-class '*Flatten*' -class '*OperationSectionTests' -class '*SelectableOperationPreviewTests'
+-class '*OperationFlowTests' -class '*WorkflowRecoveryTests' -parallelMode none -longRunning 20 -noColor`.
+The full Windows suite passed 967 of 968 tests using `-parallelMode none
+-longRunning 20 -noColor`. The settings appearance test that failed during
+file replacement passed when run separately with
+`-method '*ApplyPersistsBothPreferencesAndNotifiesOnlyAfterSaving*' -parallelMode none -noColor`.
+The Avalonia views compiled. Desktop layout review remains open.
+
+## Selectable operation previews
+
+2026-11-29, `master`, base `b5ba81c`, version 2026.11.18.
+Filename renaming, alphabetical grouping, Track ID grouping, tagging, audio
+gain and audio key previews use shared checkbox approval. Ready rows start
+checked. Selection stays with existing inputs across preview updates, and
+related files share one choice where they publish together. Only checked work
+enters the approved plan. Skipped items use a plain table with reasons.
+See [selecting items in operation previews](user/file-workflow-features.md#selecting-items-in-operation-previews).
+
+With SDK 10.0.404, `dotnet build KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj
+--no-restore -c Release -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=StandaloneTestsZipRename`
+passed with zero warnings. The test DLL passed all 111 targeted cases with
+`-class '*SelectableOperationPreviewTests' -class '*FilenameRename*' -class '*AudioGainViewModelTests' -class '*TaggingViewModelTests' -class '*TrackGrouping*' -class '*Alphabetical*' -parallelMode none -longRunning 20 -noColor`.
+The same DLL passed all 958 Windows tests with `-parallelMode none -longRunning
+20 -noColor` using local child-process access. The Avalonia views compiled and
+tests exercised the preview models and submitted plans.
+
+Track ID destination folders now select their entire branch, including
+collapsed descendants. A folder's checkbox shows a mixed state when only part
+of that branch is selected. After this change, the same build and focused
+command passed with zero warnings and 112 tests, including nested branch
+selection, pair selection, and refresh. See [Track ID grouping](user/track-grouping.md).
+
+Group by Alphabet and Group by Track ID now share the selectable **Destination**
+tree. Alphabetical grouping shows each destination root separately when there
+are several. The build above passed with zero warnings. The test DLL passed
+97 tests with `-class '*SelectableOperationPreviewTests' -class '*OperationFlowTests'
+-class '*Alphabetical*' -class '*TrackGrouping*' -parallelMode none -noColor`,
+including selection of a letter branch and isolation of matching letters under
+different roots.
+
+## Backlog audit
+
+2026-11-29, `master`, base `b5ba81c`. Audited [TODO](todo.md) against the
+checkout. Removed the completed FFMpegCore migration and narrowed file-operation
+timing, Windows FFmpeg size, and desktop preview entries to their remaining work.
+The Repack ZIP preview remains planned.
+
+## ZIP member renames
+
+2026-11-29, `master`, base `b5ba81c`, version 2026.11.18.
+**Rename by Filename Pattern** has a per-run **Rename audio and CDG inside ZIPs**
+option, off by default. The preview shows the proposed member paths and skips
+ambiguous or unsupported ZIPs. Publication uses the copies and file writes
+verification setting and the saved move plan keeps batch recovery intact.
+See [Rename by Filename Pattern](user/file-workflow-features.md#rename-by-filename-pattern)
+and [Crash recovery](user/crash-recovery.md#recovery-settings).
+
+The filename preview now lists occupied and duplicate destinations under
+**Skipped items** with a reason. It runs the ready items and leaves both files
+of an affected loose pair in place. The skip reasons carry into the activity log
+and report.
+
+After that change, the build command below passed with zero warnings and the
+same focused command passed all 20 rename tests. The full Windows run completed
+953 of 954 tests successfully. One MKV tagging case received incomplete FFprobe
+JSON and passed on an isolated rerun of
+`-method '*ZeroTrackCanReplaceAnExistingTrackWithoutFailingVerification*' -parallelMode none -noColor`.
+
+The initial ZIP member rename change used SDK 10.0.404. The command
+`dotnet build KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj
+--no-restore -c Release -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=StandaloneTestsZipRename`
+passed. NuGet vulnerability metadata was unavailable (`NU1900`). The test DLL
+passed all 19 focused tests with `-class '*FilenameRename*' -parallelMode none
+-noColor`, covering the preview, payload preservation, stale approvals,
+cancellation, and interrupted publication. The same test DLL passed all 953
+Windows tests with `-parallelMode none -longRunning 20 -noColor` using local
+child-process access. The Avalonia view compiled and the view-model tests
+verified the preview updates.
+
 ## FFMpegCore 6.0.0
 
 2026-11-27, `master`, base `448c8e8`, version 2026.11.18. This commit

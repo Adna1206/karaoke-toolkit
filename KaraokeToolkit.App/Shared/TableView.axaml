@@ -28,12 +28,24 @@
     <Style Selector="Border.tableRow.treeRow">
       <Setter Property="Padding" Value="0,4,12,4"/>
     </Style>
+    <Style Selector="CheckBox.approval">
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="MinHeight" Value="24"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
   </UserControl.Styles>
   <Border CornerRadius="8" ClipToBounds="True" BorderThickness="1"
           BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
     <Grid RowDefinitions="Auto,*">
       <Border Classes="tableHeader">
-        <ContentPresenter Content="{Binding #Table.Header}"/>
+        <DockPanel>
+          <CheckBox DockPanel.Dock="Left" Classes="approval" Width="32" Margin="0,0,12,0"
+                    IsVisible="{Binding !!#Table.Selection}" IsEnabled="{Binding #Table.Selection.HasChoices}"
+                    IsThreeState="True" IsChecked="{Binding #Table.Selection.AllIncluded, Mode=OneWay}"
+                    Command="{Binding #Table.Selection.ToggleAllCommand}" AutomationProperties.Name="Select all items"
+                    ToolTip.Tip="Select or clear all ready items"/>
+          <ContentPresenter Content="{Binding #Table.Header}" VerticalAlignment="Center"/>
+        </DockPanel>
       </Border>
       <ContentPresenter Grid.Row="1" Content="{Binding #Table.Rows}"/>
     </Grid>
