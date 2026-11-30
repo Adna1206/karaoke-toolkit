@@ -1,5 +1,38 @@
 # Current handoff
 
+## Manual package builds
+
+2026-11-30, `master`, base `3c7c48b`, version 2026.11.18.
+The manual **Build packages** workflow builds `linux-x64`, `win-x64`, or
+`osx-arm64` in Release mode, reuses the matching native archive cache, and retains
+Velopack output for 14 days. Its smoke checks launch the packaged CLI and FFmpeg.
+The Apple Silicon target uses a macOS runner and produces an unsigned `.pkg`, a
+portable ZIP and the Velopack update files. See
+[Publishing](distribution/publishing.md#building-packages-in-github-actions).
+
+The workflow passed `actionlint` 1.7.12. `./scripts/Publish.ps1
+-RuntimeIdentifier win-x64,linux-x64` produced both packages locally on Windows.
+The workflow's Windows smoke step passed against the portable ZIP. The Linux
+AppImage listing confirmed the desktop app, updater, CLI and FFmpeg paths.
+After adding macOS, the Windows and Linux packages rebuilt and `dotnet publish
+-c Release -r osx-arm64 --self-contained true` succeeded for App, CLI and MCP on
+Windows. The binaries and bundled FFmpeg/FFprobe had ARM64 Mach-O headers.
+Dispatch the targets on GitHub to verify hosted builds and artifact uploads.
+Native macOS installer creation and desktop installation remain unverified.
+
+## GitHub Actions tests
+
+2026-11-30, `master`, base `3c7c48b`, version 2026.11.18.
+Pushes to `master` run the full Windows suite. The CLI platform matrix now
+includes App changes and shared build inputs in its PR triggers and cancels
+superseded runs for the same PR. Both workflows cache pinned runtime downloads
+and retain available TRX reports. See [Test structure](development/test-structure.md).
+
+Both workflow files passed `actionlint` 1.7.12. `pwsh -NoProfile -File
+./scripts/Test.ps1` passed all 968 tests in a clean local copy seeded with pinned
+downloads and produced a TRX report. The first run after pushing will verify the
+GitHub triggers, artifact upload and cache behavior.
+
 ## Typed operation plans
 
 2026-11-30, `master`, base `5e5b490`, version 2026.11.18.

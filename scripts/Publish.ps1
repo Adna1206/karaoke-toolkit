@@ -1,19 +1,25 @@
 <#
 .SYNOPSIS
-Publishes self-contained Windows/Linux x64 builds and creates local Velopack packages.
+Publishes self-contained Windows x64, Linux x64 and Apple Silicon builds with Velopack.
 .EXAMPLE
 .\scripts\Publish.ps1
 .EXAMPLE
 .\scripts\Publish.ps1 -RuntimeIdentifier win-x64
+.EXAMPLE
+./scripts/Publish.ps1 -RuntimeIdentifier osx-arm64
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('win-x64', 'linux-x64')]
+    [ValidateSet('win-x64', 'linux-x64', 'osx-arm64')]
     [string[]]$RuntimeIdentifier = @('win-x64', 'linux-x64')
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ('osx-arm64' -in $RuntimeIdentifier -and
+    ![Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([Runtime.InteropServices.OSPlatform]::OSX)) {
+    throw 'Building the osx-arm64 installer requires a macOS host.'
+}
 $repo = Split-Path $PSScriptRoot -Parent
 $project = Join-Path $repo 'KaraokeToolkit.App/KaraokeToolkit.App.csproj'
 $cliProject = Join-Path $repo 'KaraokeToolkit.Cli/KaraokeToolkit.Cli.csproj'
@@ -104,21 +110,47 @@ try {
             }
         }
 
-        $directive = if ($isWindowsTarget) { '[win]' } else { '[linux]' }
-        $icon = Join-Path $repo ('KaraokeToolkit.App/Assets/karaoke-toolkit.' + $(if ($isWindowsTarget) { 'ico' } else { 'png' }))
-        $packArguments = @('tool', 'run', 'vpk', '--', $directive, 'pack', '--packId', 'KaraokeToolkit',
+        $channel = ($rid -split '-', 2)[0]
+        $icon = Join-Path $repo 'KaraokeToolkit.App/Assets/karaoke-toolkit.png'
+        $platformOptions = switch ($channel) {
+            'win' {
+                $icon = [IO.Path]::ChangeExtension($icon, '.ico')
+                $expectedPattern = '*-Setup.exe'
+                '--shortcuts', 'Desktop,StartMenuRoot', '--framework', 'vcredist143-x64'
+            }
+            'linux' {
+                $expectedPattern = '*.AppImage'
+                '--categories', 'AudioVideo'
+            }
+            'osx' {
+                $expectedPattern = '*.pkg'
+                $iconSet = Join-Path $stagingRun 'karaoke-toolkit.iconset'
+                New-Item -ItemType Directory -Path $iconSet | Out-Null
+                foreach ($size in 16, 32, 128, 256, 512) {
+                    foreach ($scale in 1, 2) {
+                        $pixels = $size * $scale
+                        $suffix = if ($scale -eq 2) { '@2x' } else { '' }
+                        $image = Join-Path $iconSet "icon_${size}x${size}${suffix}.png"
+                        & sips -z $pixels $pixels $icon --out $image | Out-Null
+                        if ($LASTEXITCODE -ne 0) { throw "Could not generate macOS icon image: $image" }
+                    }
+                }
+                $icon = Join-Path $stagingRun 'karaoke-toolkit.icns'
+                & iconutil -c icns -o $icon $iconSet
+                if ($LASTEXITCODE -ne 0) { throw 'Could not create the macOS icon.' }
+            }
+        }
+        $packArguments = @('tool', 'run', 'vpk', '--', "[$channel]", 'pack', '--packId', 'KaraokeToolkit',
             '--packVersion', $version, '--packDir', $publish, '--mainExe', $mainExe,
             '--packTitle', $product, '--packAuthors', 'ADNA', '--runtime', $rid,
             '--icon', $icon, '--outputDir', $packages)
-        if ($isWindowsTarget) { $packArguments += @('--shortcuts', 'Desktop,StartMenuRoot', '--framework', 'vcredist143-x64') }
-        else { $packArguments += @('--categories', 'AudioVideo') }
+        if ($platformOptions) { $packArguments += $platformOptions }
         Invoke-DotNet $packArguments
-        $expectedPattern = if ($isWindowsTarget) { '*-Setup.exe' } else { '*.AppImage' }
         if (@(Get-ChildItem -LiteralPath $packages -Filter $expectedPattern -File).Count -eq 0) {
             throw "Velopack did not produce the expected $rid package."
         }
         # Append the evaluated app version before checksums record final names.
-        $assetManifest = Join-Path $packages $(if ($isWindowsTarget) { 'assets.win.json' } else { 'assets.linux.json' })
+        $assetManifest = Join-Path $packages "assets.$channel.json"
         foreach ($package in Get-ChildItem -LiteralPath $packages -Filter $expectedPattern -File) {
             $versionedName = $package.BaseName + '-' + $version + $package.Extension
             Rename-Item -LiteralPath $package.FullName -NewName $versionedName

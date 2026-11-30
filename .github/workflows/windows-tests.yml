@@ -1,0 +1,35 @@
+name: Windows tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Full Windows test suite
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Cache pinned native runtime downloads
+        uses: actions/cache@v5
+        with:
+          path: artifacts/runtime/downloads
+          key: native-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('vendor/ffmpeg/*.json', 'vendor/cdrdao/*.json') }}
+      - name: Run full test suite
+        shell: pwsh
+        run: ./scripts/Test.ps1
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-test-results
+          path: artifacts/tests/results/*.trx

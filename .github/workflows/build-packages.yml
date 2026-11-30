@@ -1,0 +1,109 @@
+name: Build packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Target platform
+        type: choice
+        required: true
+        default: linux-x64
+        options:
+          - linux-x64
+          - win-x64
+          - osx-arm64
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build ${{ inputs.platform }} package
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","win-x64":"windows-latest","osx-arm64":"macos-latest"}')[inputs.platform] }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      TARGET_RID: ${{ inputs.platform }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Cache pinned native runtime downloads
+        uses: actions/cache@v5
+        with:
+          path: artifacts/runtime/downloads
+          key: native-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('vendor/ffmpeg/*.json', 'vendor/cdrdao/*.json') }}
+      - name: Build Velopack packages
+        run: ./scripts/Publish.ps1 -RuntimeIdentifier $env:TARGET_RID
+      - name: Verify and smoke-test packages
+        id: packages
+        run: |
+          $packageDirs = @(Get-Item -Path "artifacts/releases/*/*/$env:TARGET_RID")
+          if ($packageDirs.Count -ne 1) { throw 'Expected exactly one package output directory.' }
+          $packageDir = $packageDirs[0].FullName
+          $channel = ($env:TARGET_RID -split '-', 2)[0]
+          foreach ($pattern in @('*-full.nupkg', "releases.$channel.json", 'SHA256SUMS.txt')) {
+            if (!(Get-ChildItem -LiteralPath $packageDir -Filter $pattern -File)) {
+              throw "Missing package output: $pattern"
+            }
+          }
+
+          $smokeDir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'package-smoke')
+          if ($IsLinux) {
+            $appImage = Get-ChildItem -LiteralPath $packageDir -Filter '*.AppImage' -File | Select-Object -First 1
+            if (!$appImage) { throw 'Missing Linux AppImage.' }
+            Push-Location $smokeDir.FullName
+            try {
+              chmod +x $appImage.FullName
+              if ($LASTEXITCODE -ne 0) { throw 'Could not make the AppImage executable.' }
+              & $appImage.FullName --appimage-extract | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw 'Could not extract the AppImage.' }
+            } finally {
+              Pop-Location
+            }
+            $cli = Join-Path $smokeDir.FullName 'squashfs-root/usr/bin/karaoke-toolkit'
+            $ffmpeg = Join-Path $smokeDir.FullName 'squashfs-root/usr/bin/ffmpeg/bin/ffmpeg'
+          } elseif ($IsMacOS) {
+            $installer = Get-ChildItem -LiteralPath $packageDir -Filter '*.pkg' -File | Select-Object -First 1
+            if (!$installer) { throw 'Missing macOS installer.' }
+            if (!(Get-ChildItem -LiteralPath $packageDir -Filter '*.zip' -File)) {
+              throw 'Missing macOS portable ZIP.'
+            }
+            $expanded = Join-Path $smokeDir.FullName 'installer'
+            & pkgutil --expand-full $installer.FullName $expanded
+            if ($LASTEXITCODE -ne 0) { throw 'Could not expand the macOS installer.' }
+            $bundles = @(Get-ChildItem -LiteralPath $expanded -Directory -Recurse -Filter '*.app')
+            if ($bundles.Count -ne 1) { throw 'Expected exactly one app bundle in the macOS installer.' }
+            $appBinaries = Join-Path $bundles[0].FullName 'Contents/MacOS'
+            & lipo -verify_arch arm64 (Join-Path $appBinaries 'KaraokeToolkit.App')
+            if ($LASTEXITCODE -ne 0) { throw 'The packaged desktop app does not target Apple Silicon.' }
+            $cli = Join-Path $appBinaries 'karaoke-toolkit'
+            $ffmpeg = Join-Path $appBinaries 'ffmpeg/bin/ffmpeg'
+          } else {
+            if (!(Get-ChildItem -LiteralPath $packageDir -Filter '*-Setup-*.exe' -File)) {
+              throw 'Missing Windows setup executable.'
+            }
+            $portable = Get-ChildItem -LiteralPath $packageDir -Filter '*-Portable.zip' -File | Select-Object -First 1
+            if (!$portable) { throw 'Missing Windows portable ZIP.' }
+            Expand-Archive -LiteralPath $portable.FullName -DestinationPath $smokeDir.FullName
+            $cli = Join-Path $smokeDir.FullName 'current/karaoke-toolkit.exe'
+            $ffmpeg = Join-Path $smokeDir.FullName 'current/ffmpeg/bin/ffmpeg.exe'
+          }
+
+          & $cli --version
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged CLI did not start.' }
+          & $ffmpeg -version
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged FFmpeg did not start.' }
+          "directory=$packageDir" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KaraokeToolkit-${{ inputs.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.packages.outputs.directory }}
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

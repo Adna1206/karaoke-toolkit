@@ -53,6 +53,15 @@ Run everything with:
 dotnet test KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj
 ```
 
+GitHub Actions runs the [full Windows suite](../../.github/workflows/windows-tests.yml)
+through `scripts/Test.ps1` on pushes to `master` and on manual dispatch. The
+[CLI platform matrix](../../.github/workflows/cli-platforms.yml) runs a filtered
+suite on Windows, Linux and macOS for relevant pull requests or on manual
+dispatch. A new commit cancels an older matrix run for the same pull request.
+Both workflows retain available TRX reports after test failures and cache the
+pinned native archives by runner OS, architecture and vendor manifest hashes.
+The build verifies the SHA-256 checksums before using the archives.
+
 Run the standalone contract suites with:
 
 ```powershell

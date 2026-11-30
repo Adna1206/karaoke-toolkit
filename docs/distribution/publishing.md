@@ -11,11 +11,13 @@ The default targets are Windows x64 and Linux x64. To package just one:
 ```powershell
 .\scripts\Publish.ps1 -RuntimeIdentifier win-x64
 .\scripts\Publish.ps1 -RuntimeIdentifier linux-x64
+./scripts/Publish.ps1 -RuntimeIdentifier osx-arm64
 ```
 
-Use Windows PowerShell 5.1 or PowerShell 7 on Windows. Linux hosts need PowerShell 7
-and the FFmpeg preparation prerequisites, including Zstandard-capable tar. The
-.NET 10 SDK is required. Windows Setup declares the Visual C++ v14 x64
+Use Windows PowerShell 5.1 or PowerShell 7 on Windows. Linux and macOS hosts need
+PowerShell 7 and the FFmpeg preparation prerequisites, including Zstandard-capable
+tar. Apple Silicon packaging requires macOS with the Xcode command-line tools.
+All builds require the .NET 10 SDK. Windows Setup declares the Visual C++ v14 x64
 redistributable as a prerequisite. Portable Windows builds need it installed.
 First-time NuGet/tool/runtime restores require network access. Build preparation
 fetches pinned native archives on a cache miss and verifies their checksums.
@@ -59,8 +61,27 @@ not bundled in the Linux package. Velopack's Windows cross-packaging tool recogn
 ELF executables, giving bundled Linux binaries executable permissions in the AppImage.
 After downloading an AppImage on Linux, mark the outer file executable if necessary.
 
-The script produces unsigned local packages. Installing, signing, uploading,
-changing Explorer registrations and bumping the app version are separate steps.
+Apple Silicon builds produce a versioned `.pkg` installer, a portable `.app` in a
+ZIP, and the full Velopack update package and feed. Use the macOS artifacts for
+internal testing. Gatekeeper may require manual approval to open them. For public
+distribution, sign the app and installer with Developer ID and notarize them.
+
+The script produces local packages without distribution signing. Installing,
+signing, uploading, changing Explorer registrations and bumping the app version
+are separate steps.
+
+## Building packages in GitHub Actions
+
+Open **Actions → Build packages → Run workflow**, choose a branch, and select
+`linux-x64`, `win-x64`, or `osx-arm64`. The [workflow](../../.github/workflows/build-packages.yml)
+builds in Release mode on the target operating system and checks that the
+packaged CLI and FFmpeg start. Download the package bundle under **Artifacts** on
+the completed run. GitHub retains it for 14 days.
+
+Each download includes the platform packages, the full Velopack update package,
+the update feed, and checksums. Public release and updater publication are
+separate steps. For a Linux desktop test, extract the downloaded
+bundle and run `chmod +x` on the AppImage before opening it.
 
 ## Sharing a Windows test build
 
@@ -99,9 +120,8 @@ targets have their own native runtime and source checks.
 ## Build versus publish
 
 Ordinary Debug/Release builds remain fast development builds. Installer creation
-is an explicit publish operation, not an automatic post-build action. This avoids
-creating installers during tests or every Visual Studio Release build. A future
-CI job can call this exact script after tests pass, then sign/upload packages.
+is an explicit publish operation. It runs on demand locally or through the
+manual package workflow. Release signing and publication are separate steps.
 
 The app version is currently YEAR.MONTH.BUILD. Bump it in `Directory.Build.props`
 for a new release; the script passes the three-part value to Velopack. Keep the

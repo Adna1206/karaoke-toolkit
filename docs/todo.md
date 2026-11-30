@@ -110,15 +110,13 @@
   confirmation and Core recovery journals. Keep the server client-launched
   and local and keep program execution on the client side.
 
-- [ ] **macOS packaging via GitHub Actions** — consider macOS runners to publish
-  Apple Silicon builds and run Velopack's macOS packaging tools, with
-  downloadable workflow artifacts. Review native dependency availability and
-  redistribution requirements, test on macOS, and plan signing/notarization before
-  public distribution. Local Windows development should not require a physical Mac.
+- [ ] **Apple Silicon distribution** — verify the unsigned installer from the
+  [manual package workflow](distribution/publishing.md#building-packages-in-github-actions)
+  on macOS. Review native dependency and redistribution requirements, then add
+  Developer ID signing and notarization before public distribution.
 
-- [ ] **GitHub CI and release automation** — extend the existing
-  [CLI platform workflow](../.github/workflows/cli-platforms.yml) with broader
-  checks as needed. Automate the [GitHub Releases workflow](distribution/publishing.md)
+- [ ] **GitHub release automation** — automate the
+  [GitHub Releases workflow](distribution/publishing.md)
   using the pinned tools and existing scripts. Verify tagged versions and retain
   test reports and build artifacts. Include the installers, update feeds,
   third-party source archives and checksums. Review signing and upload
