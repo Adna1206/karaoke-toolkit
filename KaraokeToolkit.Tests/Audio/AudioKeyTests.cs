@@ -6,6 +6,7 @@ using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.Audio.Adjustment;
 
 namespace KaraokeToolkit.Tests.Audio;
 

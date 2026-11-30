@@ -1,12 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:KaraokeToolkit.App.Features.Flattening" xmlns:shared="using:KaraokeToolkit.App.Shared"
+             xmlns:vm="using:KaraokeToolkit.App.Features.Flattening" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews"
              xmlns:conversion="using:KaraokeToolkit.Core.Conversion"
              x:Class="KaraokeToolkit.App.Features.Flattening.FlattenPreviewView" x:DataType="vm:FlattenViewModel">
-  <shared:OperationPreviewLayout Title="Flatten Folders" PreviewTitle="Move preview"
+  <previews:OperationPreviewLayout Title="Flatten Folders" PreviewTitle="Move preview"
                                  IssuesTitle="Folders to remove and skipped items"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasDetails}" Selection="{Binding Selection}">
-    <shared:OperationPreviewLayout.SettingsContent>
+    <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="8">
         <TextBlock Text="Levels to flatten"/>
         <NumericUpDown Value="{Binding Levels}" Minimum="1" Maximum="2147483647" FormatString="0"
@@ -15,18 +15,18 @@
         <TextBlock Text="Move items into each selected root. Folders below the chosen depth move intact."
                    TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
       </StackPanel>
-    </shared:OperationPreviewLayout.SettingsContent>
-    <shared:OperationPreviewLayout.PreviewActions>
+    </previews:OperationPreviewLayout.SettingsContent>
+    <previews:OperationPreviewLayout.PreviewActions>
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Content="{Binding TreeExpansionLabel}" Command="{Binding ToggleTreeExpansionCommand}"/>
         <Button Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanPreview}"/>
       </StackPanel>
-    </shared:OperationPreviewLayout.PreviewActions>
-    <shared:OperationPreviewLayout.PreviewContent>
-      <shared:DestinationPreviewTable Nodes="{Binding Tree}" Selection="{Binding Selection}"
+    </previews:OperationPreviewLayout.PreviewActions>
+    <previews:OperationPreviewLayout.PreviewContent>
+      <previews:DestinationPreviewTable Nodes="{Binding Tree}" Selection="{Binding Selection}"
                                       ShowSourceColumn="True" IsEnabled="{Binding CanPreview}"/>
-    </shared:OperationPreviewLayout.PreviewContent>
-    <shared:OperationPreviewLayout.IssuesContent>
+    </previews:OperationPreviewLayout.PreviewContent>
+    <previews:OperationPreviewLayout.IssuesContent>
       <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
         <shared:TableView>
           <shared:TableView.Header>
@@ -67,12 +67,12 @@
           </shared:TableView.Rows>
         </shared:TableView>
       </Grid>
-    </shared:OperationPreviewLayout.IssuesContent>
-    <shared:OperationPreviewLayout.FooterActions>
+    </previews:OperationPreviewLayout.IssuesContent>
+    <previews:OperationPreviewLayout.FooterActions>
       <StackPanel Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
         <Button Content="Back" Click="Back_Click"/>
         <Button Content="Flatten Folders" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}"/>
       </StackPanel>
-    </shared:OperationPreviewLayout.FooterActions>
-  </shared:OperationPreviewLayout>
+    </previews:OperationPreviewLayout.FooterActions>
+  </previews:OperationPreviewLayout>
 </UserControl>

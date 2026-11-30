@@ -7,21 +7,22 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KaraokeToolkit.App.Shared;
+using KaraokeToolkit.App.Shared.Previews;
 using KaraokeToolkit.Core.Conversion;
-using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.Flattening;
 
 namespace KaraokeToolkit.App.Features.Flattening;
 
-internal sealed record FlattenSubmission(FlattenPreviewPlan Plan, IReadOnlySet<string> SelectedGroups);
+internal sealed record FlattenSubmission(FlattenPlan Plan, IReadOnlySet<string> SelectedGroups);
 
 public sealed partial class FlattenViewModel : DestinationPreviewViewModel
 {
     private readonly IReadOnlyList<string> inputs;
-    private readonly FlattenFolderLayer service;
-    private readonly PreviewWork<FlattenPreviewPlan> work = new();
-    private FlattenPreviewPlan? plan;
+    private readonly FolderFlatteningService service;
+    private readonly PreviewWork<FlattenPlan> work = new();
+    private FlattenPlan? plan;
 
-    public FlattenViewModel(IReadOnlyList<string> inputs, FlattenFolderLayer service)
+    public FlattenViewModel(IReadOnlyList<string> inputs, FolderFlatteningService service)
     {
         this.inputs = inputs;
         this.service = service;
@@ -81,7 +82,7 @@ public sealed partial class FlattenViewModel : DestinationPreviewViewModel
         PreviewProgress.Begin(status => Status = status);
         try
         {
-            if (!refresh) await Task.Delay(PreviewWork<FlattenPreviewPlan>.EditDelay, cancellation);
+            if (!refresh) await Task.Delay(PreviewWork<FlattenPlan>.EditDelay, cancellation);
             int? depth = null;
             if (!allLevels)
             {
@@ -89,7 +90,7 @@ public sealed partial class FlattenViewModel : DestinationPreviewViewModel
                     throw new ArgumentException("Enter a whole number of levels greater than zero.");
                 depth = (int)number;
             }
-            var result = await service.PreviewPlanAsync(inputs, depth, cancellation);
+            var result = await service.PlanAsync(inputs, depth, cancellation);
             var tree = await Task.Run(() => DestinationPreview.Build(result.Moves.Select(move => new DestinationPreviewItem(
                 move.Source, move.Destination, move.Root, move.IsDirectory, move.Group)), cancellation, groupBySource: true), cancellation);
             cancellation.ThrowIfCancellationRequested();
@@ -120,7 +121,7 @@ public sealed partial class FlattenViewModel : DestinationPreviewViewModel
         }
     }
 
-    private IReadOnlySet<string> SelectedGroups(FlattenPreviewPlan preview) =>
+    private IReadOnlySet<string> SelectedGroups(FlattenPlan preview) =>
         preview.Moves.Select(move => move.Group).Where(Selection.Includes)
             .ToHashSet(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 

@@ -6,6 +6,7 @@ using KaraokeToolkit.App.Features.AudioGain;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Reporting;
+using KaraokeToolkit.Core.Audio.Adjustment;
 
 namespace KaraokeToolkit.App.Features.Main;
 
@@ -45,12 +46,12 @@ public partial class MainViewModel
                 : await service.ResumeAsync(job, run.Progress, run.Token);
             run.StopProgress();
             LastReport = CompletionReport.FromConversion(title, result) with { ReportType = reportType };
-            CompleteActivityItemCount(result);
+            ActivityLog.Complete(result);
             Status = $"{action} {(result.Cancelled ? "cancelled" : "finished")} · {result.Succeeded} copied · {result.Skipped} skipped · {result.Failed} failed";
             StatusOutcome = RunStatusSummary.From(result);
             if (!result.Cancelled) Progress = TotalProgress = 100;
-            AppendActivityIssues(result.Files);
-            AddActivity(Status);
+            ActivityLog.AppendIssues(result.Files);
+            ActivityLog.Add(Status);
         }
         catch (OperationCanceledException)
         {

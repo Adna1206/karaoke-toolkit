@@ -1,8 +1,9 @@
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.App.Features.Main;
-using KaraokeToolkit.App.Shared;
-using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.App.Shared.Previews;
+using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Settings;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
 
 namespace KaraokeToolkit.Tests.FileOperations;
 
@@ -106,11 +107,19 @@ public class AlphabeticalOrganizerTests
         File.WriteAllText(Path.Combine(root, "S", "song.cdg"), "occupied");
         var organizer = new AlphabeticalOrganizer();
 
-        var plan = await organizer.PreviewAsync([root], AlphabeticalOrganizeScope.Files);
-        Assert.Equal(new[] { audio, graphics }, plan.Files.Where(file => file.Status == ConversionStatus.Failed)
+        var plan = await organizer.PlanAsync([root], AlphabeticalOrganizeScope.Files);
+        Assert.Equal(new[] { audio, graphics }, plan.Items.Where(item => !item.CanApply)
             .Select(file => file.Source).OrderDescending(StringComparer.Ordinal));
-        Assert.Equal(notes, Assert.Single(plan.Files, file => file.Status == ConversionStatus.Succeeded).Source);
-        var result = await organizer.ApplyPreviewAsync([root], AlphabeticalOrganizeScope.Files, plan);
+        Assert.Equal(notes, Assert.Single(plan.Items, item => item.CanApply).Source);
+
+        var dryRun = await new OperationPlanner().PlanAsync(new(OperationId.OrganizeFiles, [root]));
+        Assert.Equal("Blocked", Assert.Single(dryRun.Report.Entries, entry => entry.Source == audio).Status);
+        var planned = Assert.Single(dryRun.Report.Entries, entry => entry.Source == notes);
+        Assert.Equal("Planned", planned.Status);
+        Assert.Equal(Path.Combine(root, "N", "notes.txt"), Assert.Single(planned.Outputs));
+        Assert.True(File.Exists(notes));
+
+        var result = await organizer.ApplyPlanAsync([root], AlphabeticalOrganizeScope.Files, plan);
 
         Assert.Equal(2, result.Skipped);
         Assert.Equal("audio", File.ReadAllText(audio));
@@ -127,14 +136,14 @@ public class AlphabeticalOrganizerTests
         File.WriteAllText(audio, "audio");
         File.WriteAllText(notes, "notes");
         var organizer = new AlphabeticalOrganizer();
-        var approved = await organizer.PreviewAsync([root], AlphabeticalOrganizeScope.Files);
-        string target = Assert.Single(Assert.Single(approved.Files, row => row.Source == audio).Outputs);
+        var approved = await organizer.PlanAsync([root], AlphabeticalOrganizeScope.Files);
+        string target = Assert.Single(approved.Items, item => item.Source == audio).Destination;
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.WriteAllText(target, "new destination");
         string added = Path.Combine(root, "later.txt");
         File.WriteAllText(added, "later");
 
-        var result = await organizer.ApplyPreviewAsync([root], AlphabeticalOrganizeScope.Files, approved);
+        var result = await organizer.ApplyPlanAsync([root], AlphabeticalOrganizeScope.Files, approved);
         Assert.Equal(1, result.Skipped);
         Assert.Equal(1, result.Succeeded);
         Assert.Equal("audio", File.ReadAllText(audio));
@@ -223,9 +232,9 @@ public class AlphabeticalOrganizerTests
         string source = Path.Combine(root, name);
         File.WriteAllText(source, "media");
         var organizer = new AlphabeticalOrganizer();
-        var snapshot = await organizer.ReadPreviewAsync([source], CancellationToken.None);
+        var snapshot = await organizer.ReadInputsAsync([source], CancellationToken.None);
         var plan = snapshot.Plan(AlphabeticalOrganizeScope.Files, ignoreThe, separator);
-        Assert.Equal(Path.Combine(root, bucket, name), Assert.Single(Assert.Single(plan.Files).Outputs));
+        Assert.Equal(Path.Combine(root, bucket, name), Assert.Single(plan.Items).Destination);
     }
 
     [Fact]

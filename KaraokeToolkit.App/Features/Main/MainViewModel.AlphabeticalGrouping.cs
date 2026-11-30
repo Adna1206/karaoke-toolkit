@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using KaraokeToolkit.App.Features.AlphabeticalGrouping;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
 
 namespace KaraokeToolkit.App.Features.Main;
 

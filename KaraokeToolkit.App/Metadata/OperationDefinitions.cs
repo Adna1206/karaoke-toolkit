@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.Flattening;
 using Action = KaraokeToolkit.Core.Execution.OperationId;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
 
 namespace KaraokeToolkit.App.Metadata;
 

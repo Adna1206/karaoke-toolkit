@@ -6,6 +6,7 @@ directories, and views share their feature namespace with their view models.
 | Folder | Responsibility |
 | --- | --- |
 | Features/Main | Main window, operation selection, favourites, progress and workflow coordination |
+| Features/Main/Activity | Live activity rows, item counts, timing display and log scrolling |
 | Features/Settings | Settings window and view model, UI preferences, persistence and window layout |
 | Features/Settings/Integrations | Windows Explorer registration, CLI examples and terminal launching, and MCP executable and client configuration |
 | Features/About | About window, application credits and bundled licence notice presentation |
@@ -15,10 +16,12 @@ directories, and views share their feature namespace with their view models.
 | Features/Tagging | Filename-pattern configuration, editable tag preview and tag submission |
 | Features/TrackGrouping | Grouping configuration and destination tree preview |
 | Features/AlphabeticalGrouping | File/folder scope selection and alphabetical destination preview |
+| Features/Flattening | Flatten depth, approved moves and empty-folder review |
 | Features/FilenameRename | Source and destination filename patterns and rename preview |
 | Metadata | Shared operation and setting definitions |
 | Services | Explorer integration, folder launching and Velopack update checks against GitHub Releases |
 | Shared | View model base, view locator, window titles and modal dialog presentation |
+| Shared/Previews | Shared preview layouts, selectable destination trees, selection state and background preview work |
 | Assets | Logos, icons and other bundled visuals |
 
 Startup files, global styling, assembly configuration and the application
@@ -26,11 +29,14 @@ manifest stay at the project root. Code used by one feature belongs inside that
 feature; code used by several features belongs in an appropriate shared folder.
 Core continues to own processing and remains independent of App and Avalonia.
 
-`Shared.OperationPreviewLayout` provides the split workspace for track grouping,
-alphabetical grouping, filename renaming, and audio gain and key changes. It owns
+`Shared.Previews.OperationPreviewLayout` provides the split workspace for track
+grouping, alphabetical grouping, flattening, filename renaming, tagging, and
+audio gain and key changes. It owns
 the scrolling settings column, preview header, optional resizable issues pane
 and footer. Each operation supplies its own controls and submission logic.
 See [shared table styling](ui-definitions.md#activity-and-preview-tables) for preview results.
+Views present Core plans and collect approval. Core plans the proposed changes
+and validates the approved work when it runs.
 
 Keep each app-owned dialog in its own named file. Standalone XAML dialogs use
 the feature's `*Window.axaml` and code-behind pair. Put short, code-built
@@ -87,7 +93,9 @@ category and Favourites; input controls follow the selected recipe's first step.
 
 `OperationProgressView` hosts the active run title, source, activity table and progress indicators. `MainWindow` controls when it is visible.
 
-`ActivityLogView` owns the live table layout and attaches auto-scroll while loaded. Its entries come from `MainViewModel.Activity`. Completed reports use `ResultsWindow`.
+`ActivityLogView` owns the live table layout and attaches auto-scroll while loaded.
+`MainViewModel.ActivityLog` exposes a `RunActivity` that owns the entries, item
+counts, message formatting and timing display. Completed reports use `ResultsWindow`.
 
 `ProcessingRun` owns cancellation and UI-dispatched progress for one processing
 run. Conversion/retry/recovery, validation, file operations, tagging and recipes

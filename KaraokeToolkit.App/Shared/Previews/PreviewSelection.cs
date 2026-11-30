@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using KaraokeToolkit.App.Shared;
 
-namespace KaraokeToolkit.App.Shared;
+namespace KaraokeToolkit.App.Shared.Previews;
 
 public sealed partial class PreviewChoice : ObservableObject
 {

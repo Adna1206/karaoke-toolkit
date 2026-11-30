@@ -1,12 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews"
         xmlns:vm="using:KaraokeToolkit.App.Features.TrackGrouping"
         x:Class="KaraokeToolkit.App.Features.TrackGrouping.TrackGroupingPreviewView"
         x:DataType="vm:TrackGroupingViewModel">
-  <shared:OperationPreviewLayout Title="Group by Track ID" PreviewTitle="Destination preview"
+  <previews:OperationPreviewLayout Title="Group by Track ID" PreviewTitle="Destination preview"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
-    <shared:OperationPreviewLayout.SettingsContent>
+    <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="6">
         <TextBlock Text="Selected folders"/>
         <ComboBox HorizontalAlignment="Stretch" SelectedIndex="{Binding FolderHandling}" AutomationProperties.Name="Selected folders">
@@ -68,17 +68,17 @@
                        AutomationProperties.Name="Minimum ID digits"/>
         <CheckBox IsChecked="{Binding Move}" Content="Move items instead of copying"/>
       </StackPanel>
-    </shared:OperationPreviewLayout.SettingsContent>
-    <shared:OperationPreviewLayout.PreviewActions>
+    </previews:OperationPreviewLayout.SettingsContent>
+    <previews:OperationPreviewLayout.PreviewActions>
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Content="{Binding TreeExpansionLabel}" Command="{Binding ToggleTreeExpansionCommand}"/>
         <Button Content="Refresh" Click="Refresh_Click"/>
       </StackPanel>
-    </shared:OperationPreviewLayout.PreviewActions>
-    <shared:OperationPreviewLayout.PreviewContent>
-      <shared:DestinationPreviewTable Nodes="{Binding Tree}" Selection="{Binding Selection}"/>
-    </shared:OperationPreviewLayout.PreviewContent>
-    <shared:OperationPreviewLayout.IssuesContent>
+    </previews:OperationPreviewLayout.PreviewActions>
+    <previews:OperationPreviewLayout.PreviewContent>
+      <previews:DestinationPreviewTable Nodes="{Binding Tree}" Selection="{Binding Selection}"/>
+    </previews:OperationPreviewLayout.PreviewContent>
+    <previews:OperationPreviewLayout.IssuesContent>
       <shared:TableView>
         <shared:TableView.Header>
           <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
@@ -101,12 +101,12 @@
           </ListBox>
         </shared:TableView.Rows>
       </shared:TableView>
-    </shared:OperationPreviewLayout.IssuesContent>
-    <shared:OperationPreviewLayout.FooterActions>
+    </previews:OperationPreviewLayout.IssuesContent>
+    <previews:OperationPreviewLayout.FooterActions>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
         <Button Content="Back" Click="Back_Click"/>
         <Button Classes.accent="{Binding CanApply}" Content="{Binding ApplyLabel}" IsEnabled="{Binding CanApply}" Click="Apply_Click"/>
       </StackPanel>
-    </shared:OperationPreviewLayout.FooterActions>
-  </shared:OperationPreviewLayout>
+    </previews:OperationPreviewLayout.FooterActions>
+  </previews:OperationPreviewLayout>
 </UserControl>

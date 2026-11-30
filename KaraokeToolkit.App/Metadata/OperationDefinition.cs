@@ -1,7 +1,9 @@
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.Flattening;
 using Action = KaraokeToolkit.Core.Execution.OperationId;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
 
 namespace KaraokeToolkit.App.Metadata;
 

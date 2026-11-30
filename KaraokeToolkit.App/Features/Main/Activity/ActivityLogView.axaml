@@ -1,8 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" d:DesignWidth="620" d:DesignHeight="220"
              xmlns:vm="using:KaraokeToolkit.App.Features.Main"
+             xmlns:activity="using:KaraokeToolkit.App.Features.Main.Activity"
              xmlns:shared="using:KaraokeToolkit.App.Shared"
-             x:Class="KaraokeToolkit.App.Features.Main.ActivityLogView" x:DataType="vm:MainViewModel">
+             x:Class="KaraokeToolkit.App.Features.Main.Activity.ActivityLogView" x:DataType="vm:MainViewModel">
  <shared:TableView>
   <shared:TableView.Header>
     <Grid ColumnDefinitions="90,*">
@@ -11,9 +12,9 @@
     </Grid>
   </shared:TableView.Header>
   <shared:TableView.Rows>
-   <ListBox x:Name="ActivityLog" Classes="tableItems" ItemsSource="{Binding Activity}" AutomationProperties.Name="Progress event log">
+   <ListBox x:Name="ActivityLog" Classes="tableItems" ItemsSource="{Binding ActivityLog.Entries}" AutomationProperties.Name="Progress event log">
     <ListBox.ItemTemplate>
-     <DataTemplate x:DataType="vm:ActivityEntry">
+     <DataTemplate x:DataType="activity:ActivityEntry">
       <Border Classes="tableRow">
        <Grid ColumnDefinitions="90,*">
         <TextBlock Text="{Binding Time}" Opacity="0.65"/>

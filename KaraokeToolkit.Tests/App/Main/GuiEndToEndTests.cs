@@ -30,7 +30,7 @@ public class GuiEndToEndTests
         await model.StartCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(30));
         Assert.True(observedBusy);Assert.True(model.ShowProgress);Assert.False(model.IsBusy);Assert.True(model.CanEdit);
         Assert.True(new FileInfo(Path.Combine(folder,output)).Length>0);
-        Assert.Contains(model.Activity,x=>x.Message.StartsWith("Processing finished"));
+        Assert.Contains(model.ActivityLog.Entries,x=>x.Message.StartsWith("Processing finished"));
         string second=TestMediaFixture.NewFolder();TestMediaFixture.Seed(second,seed,"keep");model.ShowProgress=false;model.FolderPath=second;
         await model.StartCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(30));
         Assert.True(new FileInfo(Path.Combine(second,output)).Length>0);Assert.False(model.IsBusy);Assert.False(model.StartCommand.CanExecute(null));
@@ -60,8 +60,8 @@ public class GuiEndToEndTests
 
         await model.StartCommand.ExecuteAsync(null);
 
-        Assert.Single(model.Activity, entry => entry.Message == "Skipped: ABBA/song.cdg — Existing output retained.");
-        Assert.DoesNotContain(model.Activity, entry => entry.Message.StartsWith("Succeeded:"));
+        Assert.Single(model.ActivityLog.Entries, entry => entry.Message == "Skipped: ABBA/song.cdg — Existing output retained.");
+        Assert.DoesNotContain(model.ActivityLog.Entries, entry => entry.Message.StartsWith("Succeeded:"));
         var reportEntry = Assert.Single(model.LastReport!.Entries);
         Assert.Equal(Path.Combine(child, "song.cdg"), reportEntry.Source);
         Assert.Equal("Existing output retained.", reportEntry.Message);

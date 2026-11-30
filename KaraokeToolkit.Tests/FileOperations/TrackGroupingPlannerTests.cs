@@ -1,4 +1,5 @@
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.TrackGrouping;
 
 namespace KaraokeToolkit.Tests.FileOperations;
 

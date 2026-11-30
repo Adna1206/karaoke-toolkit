@@ -7,6 +7,8 @@ using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Settings;
 using KaraokeToolkit.Core.Tagging;
+using KaraokeToolkit.Core.FileOperations.TrackGrouping;
+using KaraokeToolkit.Core.Audio.Adjustment;
 
 namespace KaraokeToolkit.Mcp;
 

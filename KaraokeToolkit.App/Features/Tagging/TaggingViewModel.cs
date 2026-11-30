@@ -8,17 +8,18 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KaraokeToolkit.App.Shared;
+using KaraokeToolkit.App.Shared.Previews;
 using KaraokeToolkit.Core.Tagging;
 
 namespace KaraokeToolkit.App.Features.Tagging;
 
-public sealed record TaggingRequest(string Pattern, IReadOnlyList<TaggingPreview> Files, TaggingOptions Options);
+public sealed record TaggingRequest(string Pattern, IReadOnlyList<TaggingPlanItem> Files, TaggingOptions Options);
 
 /// <summary>Editable preview; source fingerprints remain attached when users correct parsed fields.</summary>
-public partial class TaggingRow(TaggingPreview preview) : ObservableObject
+public partial class TaggingRow(TaggingPlanItem preview) : ObservableObject
 {
     public PreviewChoice? Approval { get; init; }
-    public TaggingPreview Preview { get; } = preview;
+    public TaggingPlanItem Preview { get; } = preview;
     public string Name => System.IO.Path.GetFileName(Preview.Path);
     public string Path => Preview.Path;
     public string Existing => Preview.Error ?? $"Current: {Preview.Existing?.Album ?? "—"} / {Preview.Existing?.Track?.ToString() ?? "—"} / {Preview.Existing?.Artist ?? "—"} / {Preview.Existing?.Title ?? "—"}";
@@ -29,7 +30,7 @@ public partial class TaggingRow(TaggingPreview preview) : ObservableObject
     internal bool HasEdits => Approval?.Included == false || Album != (Preview.Tags?.Album ?? "")
         || Track != (Preview.Tags?.Track?.ToString(CultureInfo.InvariantCulture) ?? "")
         || Artist != (Preview.Tags?.Artist ?? "") || Title != (Preview.Tags?.Title ?? "");
-    public TaggingPreview ToPreview()
+    public TaggingPlanItem ToPreview()
     {
         uint? number = null;
         if (!string.IsNullOrWhiteSpace(Track))
@@ -47,7 +48,7 @@ public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse
 {
     private readonly KaraokeTaggingService service = new();
     private readonly string originalPattern = initialPattern;
-    private readonly PreviewWork<IReadOnlyList<TaggingPreview>> work = new();
+    private readonly PreviewWork<IReadOnlyList<TaggingPlanItem>> work = new();
     private Action<string, int, int>? reportProgress;
     private string? previewPattern;
     public IReadOnlyList<string> Patterns { get; } = patterns;
@@ -98,8 +99,8 @@ public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse
         reportProgress = PreviewProgress.Begin(status => Status = status);
         try
         {
-            if (!refresh) await Task.Delay(PreviewWork<IReadOnlyList<TaggingPreview>>.EditDelay, cancellation);
-            var scan = work.ReadAsync(scanToken => service.ReadPreviewAsync(inputs, recurse, scanToken, (completed, total) =>
+            if (!refresh) await Task.Delay(PreviewWork<IReadOnlyList<TaggingPlanItem>>.EditDelay, cancellation);
+            var scan = work.ReadAsync(scanToken => service.ReadInputsAsync(inputs, recurse, scanToken, (completed, total) =>
             {
                 if (!scanToken.IsCancellationRequested) reportProgress?.Invoke("Reading media tags", completed, total);
             }), cancellation);
@@ -107,9 +108,9 @@ public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse
             var sources = await scan;
             var result = await Task.Run(() =>
             {
-                var ready = new List<TaggingPreview>();
+                var ready = new List<TaggingPlanItem>();
                 var issues = new List<TaggingRow>();
-                foreach (var preview in KaraokeTaggingService.PlanPreview(sources, pattern))
+                foreach (var preview in KaraokeTaggingService.Plan(sources, pattern))
                 {
                     cancellation.ThrowIfCancellationRequested();
                     if (preview.CanApply) ready.Add(preview);

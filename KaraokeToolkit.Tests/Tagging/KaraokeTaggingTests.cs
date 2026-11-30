@@ -26,7 +26,7 @@ public class KaraokeTaggingTests
             media.Tag.Track = 8; media.Save();
         }
         var service = new KaraokeTaggingService();
-        var preview = await service.PreviewAsync([renamed], FilenameTagPattern.Default, false);
+        var preview = await service.PlanAsync([renamed], FilenameTagPattern.Default, false);
         Assert.True(preview[0].CanApply, preview[0].Error);
         Assert.Equal(0u, preview[0].Tags!.Track);
         var result = await service.ApplyAsync(preview, new(), new());
@@ -40,7 +40,7 @@ public class KaraokeTaggingTests
         string missing = await CreateMedia(".wav");
         string ready = await CreateMedia(".wav");
         var service = new KaraokeTaggingService(new RecoveryStore(TestMediaFixture.NewFolder()));
-        var approved = await service.PreviewAsync([missing, ready], FilenameTagPattern.Default, false);
+        var approved = await service.PlanAsync([missing, ready], FilenameTagPattern.Default, false);
         File.Delete(missing);
 
         var result = await service.ApplyAsync(approved, new(), new());
@@ -106,7 +106,7 @@ public class KaraokeTaggingTests
         await AudioDecoderService.DecodeAsync(path, pcm, default, resampleForMp3G: true);
         string audioHash = FileTransaction.Hash(pcm);
         var service = new KaraokeTaggingService();
-        var preview = await service.PreviewAsync([path, cdg], FilenameTagPattern.Default, false);
+        var preview = await service.PlanAsync([path, cdg], FilenameTagPattern.Default, false);
         Assert.True(Assert.Single(preview).CanApply, preview[0].Error);
         var result = await service.ApplyAsync(preview, new(), new());
         Assert.True(result.Succeeded == 1, string.Join("; ", result.Files.Select(f => f.Message)));
@@ -151,7 +151,7 @@ public class KaraokeTaggingTests
             media.Save();
         }
         var service = new KaraokeTaggingService();
-        var preview = await service.PreviewAsync([path], FilenameTagPattern.Default, false);
+        var preview = await service.PlanAsync([path], FilenameTagPattern.Default, false);
         var result = await service.ApplyAsync(preview, new(FillEmptyOnly: true), new());
         Assert.True(result.Succeeded == 1, result.Files[0].Message);
         using var tagged = TagLib.File.Create(path);
@@ -172,7 +172,7 @@ public class KaraokeTaggingTests
         { zip.CreateEntryFromFile(audio, "nested/generic.mp3"); zip.CreateEntryFromFile(cdg, "nested/generic.cdg"); }
         string audioHash = FileTransaction.Hash(audio);
         var service = new KaraokeTaggingService();
-        var preview = await service.PreviewAsync([zipPath], FilenameTagPattern.Default, false);
+        var preview = await service.PlanAsync([zipPath], FilenameTagPattern.Default, false);
         Assert.True(preview[0].CanApply, preview[0].Error);
         var result = await service.ApplyAsync(preview, new(), new() { DeleteOldFiles = false });
         Assert.True(result.Succeeded == 1, result.Files[0].Message);
@@ -191,16 +191,16 @@ public class KaraokeTaggingTests
     public async Task ChangedCorruptUnsupportedAndCancelledInputsKeepOriginals()
     {
         string path = await CreateMedia(); var service = new KaraokeTaggingService();
-        var preview = await service.PreviewAsync([path], FilenameTagPattern.Default, false);
+        var preview = await service.PlanAsync([path], FilenameTagPattern.Default, false);
         using (var media = TagLib.File.Create(path)) { media.Tag.Title = "Changed"; media.Save(); }
         string hash = FileTransaction.Hash(path);
         var result = await service.ApplyAsync(preview, new(), new());
         Assert.Equal(1, result.Failed); Assert.Equal(hash, FileTransaction.Hash(path));
-        var cancelled = await service.ApplyAsync(await service.PreviewAsync([path], FilenameTagPattern.Default, false), new(), new(), token: new CancellationToken(true));
+        var cancelled = await service.ApplyAsync(await service.PlanAsync([path], FilenameTagPattern.Default, false), new(), new(), token: new CancellationToken(true));
         Assert.True(cancelled.Cancelled); Assert.Equal(hash, FileTransaction.Hash(path));
         string bin = Path.ChangeExtension(path, ".bin"); File.WriteAllBytes(bin, [1, 2]);
         string broken = Path.Combine(Path.GetDirectoryName(path)!, "SF124-01 - Artist - Broken.mp3"); File.WriteAllBytes(broken, [1, 2]);
-        var invalid = await service.PreviewAsync([bin, broken], FilenameTagPattern.Default, false);
+        var invalid = await service.PlanAsync([bin, broken], FilenameTagPattern.Default, false);
         Assert.All(invalid, item => Assert.False(item.CanApply));
         Assert.Equal(2, (await service.ApplyAsync(invalid, new(), new())).Skipped);
         Assert.Equal(new byte[] { 1, 2 }, File.ReadAllBytes(bin));
@@ -214,8 +214,8 @@ public class KaraokeTaggingTests
         string second = Path.Combine(child, Path.GetFileName(path)); File.Copy(path, second);
         string damaged = Directory.CreateDirectory(Path.Combine(root, "Damaged")).FullName; File.Copy(path, Path.Combine(damaged, Path.GetFileName(path)));
         var service = new KaraokeTaggingService();
-        Assert.Single(await service.PreviewAsync([root, path], FilenameTagPattern.Default, false));
-        Assert.Equal(2, (await service.PreviewAsync([root, child, path], FilenameTagPattern.Default, true)).Count);
+        Assert.Single(await service.PlanAsync([root, path], FilenameTagPattern.Default, false));
+        Assert.Equal(2, (await service.PlanAsync([root, child, path], FilenameTagPattern.Default, true)).Count);
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public class KaraokeTaggingTests
             media.Save();
         }
         var service = new KaraokeTaggingService();
-        var preview = await service.PreviewAsync([path], "%TITLE%", false);
+        var preview = await service.PlanAsync([path], "%TITLE%", false);
         var result = await service.ApplyAsync(preview, new(ClearComments: false, ClearOtherDescriptiveTags: false), new());
         Assert.True(result.Succeeded == 1, result.Files[0].Message);
         using var tagged = TagLib.File.Create(path);
@@ -243,7 +243,7 @@ public class KaraokeTaggingTests
     {
         string path = await CreateMedia(".wav");
         var service = new KaraokeTaggingService(); string hash = FileTransaction.Hash(path);
-        var preview = await service.PreviewAsync([path], FilenameTagPattern.Default, false);
+        var preview = await service.PlanAsync([path], FilenameTagPattern.Default, false);
         File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
         try
         {
@@ -255,7 +255,7 @@ public class KaraokeTaggingTests
         using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
         { archive.CreateEntryFromFile(path, "../escape.wav"); archive.CreateEntryFromFile(Path.ChangeExtension(path, ".cdg"), "escape.cdg"); }
         string zipHash = FileTransaction.Hash(zip);
-        var invalid = await service.PreviewAsync([zip], FilenameTagPattern.Default, false);
+        var invalid = await service.PlanAsync([zip], FilenameTagPattern.Default, false);
         Assert.False(invalid[0].CanApply); Assert.Contains("unsafe", invalid[0].Error);
         Assert.Equal(1, (await service.ApplyAsync(invalid, new(), new())).Skipped); Assert.Equal(zipHash, FileTransaction.Hash(zip));
     }
@@ -276,7 +276,7 @@ public class KaraokeTaggingTests
         var service = new KaraokeTaggingService();
         Assert.Equal(1, await service.RecoverInterruptedPublicationsAsync([folder], false));
         Assert.Equal(newHash, FileTransaction.Hash(original)); Assert.False(Directory.Exists(workspace));
-        Assert.Equal("Recovered", (await service.PreviewAsync([original], FilenameTagPattern.Default, false))[0].Existing!.Title);
+        Assert.Equal("Recovered", (await service.PlanAsync([original], FilenameTagPattern.Default, false))[0].Existing!.Title);
     }
 
     [Fact]
@@ -285,8 +285,8 @@ public class KaraokeTaggingTests
         string first = await CreateMedia(".wav"), second = await CreateMedia(".wav");
         string secondHash = FileTransaction.Hash(second);
         var service = new KaraokeTaggingService();
-        var firstPreview = Assert.Single(await service.PreviewAsync([first], FilenameTagPattern.Default, false));
-        var secondPreview = Assert.Single(await service.PreviewAsync([second], FilenameTagPattern.Default, false));
+        var firstPreview = Assert.Single(await service.PlanAsync([first], FilenameTagPattern.Default, false));
+        var secondPreview = Assert.Single(await service.PlanAsync([second], FilenameTagPattern.Default, false));
         using var cancellation = new CancellationTokenSource();
         var result = await service.ApplyAsync([firstPreview, secondPreview], new(), new(),
             new SynchronousProgress<ConversionProgress>(_ => cancellation.Cancel()), cancellation.Token);

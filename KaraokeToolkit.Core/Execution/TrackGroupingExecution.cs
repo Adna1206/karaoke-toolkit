@@ -2,6 +2,7 @@ using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Reporting;
+using KaraokeToolkit.Core.FileOperations.TrackGrouping;
 
 namespace KaraokeToolkit.Core.Execution;
 
@@ -14,7 +15,7 @@ public sealed partial class OperationExecutionService
 
 internal static class TrackGroupingExecution
 {
-    internal static ExecutionResult Preview(OperationRequest request, CancellationToken token) =>
+    internal static ExecutionResult PlanReport(OperationRequest request, CancellationToken token) =>
         Report(Plan(request, token), dryRun: true);
 
     private static TrackGroupingPlan Plan(OperationRequest request, CancellationToken token)

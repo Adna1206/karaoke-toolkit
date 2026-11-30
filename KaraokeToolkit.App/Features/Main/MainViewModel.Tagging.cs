@@ -48,12 +48,12 @@ public partial class MainViewModel
             }
             finally { run.StopProgress(); }
             LastReport = CompletionReport.FromConversion(RunTitle, result) with { ReportType = "Tagging Report" };
-            CompleteActivityItemCount(result);
+            ActivityLog.Complete(result);
             if (!result.Cancelled) Progress = TotalProgress = 100;
             Status = $"Tagging {(result.Cancelled ? "cancelled" : "finished")}: {result.Succeeded} updated, {result.Skipped} skipped, {result.Failed} failed.";
             StatusOutcome = RunStatusSummary.From(result);
-            AppendActivityIssues(result.Files);
-            AddActivity(Status);
+            ActivityLog.AppendIssues(result.Files);
+            ActivityLog.Add(Status);
         }
         catch (Exception error)
         {

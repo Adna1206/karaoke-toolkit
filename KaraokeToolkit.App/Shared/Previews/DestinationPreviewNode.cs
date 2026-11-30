@@ -7,7 +7,7 @@ using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace KaraokeToolkit.App.Shared;
+namespace KaraokeToolkit.App.Shared.Previews;
 
 public sealed partial class DestinationPreviewNode(string label, string detail, IReadOnlyList<DestinationPreviewNode> children,
     string destination, string? approvalKey = null) : ObservableObject

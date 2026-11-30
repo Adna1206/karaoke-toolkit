@@ -74,7 +74,7 @@ public class KmaConversionTests
         {
             Assert.Contains("Possible sync issue", entry.Message);
             Assert.Equal(RunStatus.Warning, model.StatusOutcome);
-            Assert.Single(model.Activity, row => row.Message.Contains("Possible sync issue"));
+            Assert.Single(model.ActivityLog.Entries, row => row.Message.Contains("Possible sync issue"));
         }
         else
         {

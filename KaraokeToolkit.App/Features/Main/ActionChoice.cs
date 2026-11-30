@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KaraokeToolkit.App.Metadata;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.Flattening;
 using KaraokeToolkit.Core.Recipes;
 using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Audio;
@@ -11,6 +12,9 @@ using KaraokeToolkit.Core.Tagging;
 using System.Collections.Generic;
 using System.Linq;
 using Action = KaraokeToolkit.Core.Execution.OperationId;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
+using KaraokeToolkit.Core.Audio.Adjustment;
 
 namespace KaraokeToolkit.App.Features.Main;
 

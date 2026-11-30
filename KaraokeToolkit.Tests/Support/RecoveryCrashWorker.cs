@@ -24,7 +24,7 @@ internal static class RecoveryCrashWorker
             if (mode is "tagging" or "tagging-item-only")
             {
                 var service = new KaraokeTaggingService(store);
-                var preview = await service.PreviewAsync([root], FilenameTagPattern.Default, false);
+                var preview = await service.PlanAsync([root], FilenameTagPattern.Default, false);
                 preview = preview.Where(p => p.CanApply).Select(p => p with { Tags = p.Tags! with { Title = "Saved preview title" } }).ToArray();
                 await service.ApplyAsync(preview, new(ClearComments: false), new(), pause,
                     continueBatchAfterRecovery: mode == "tagging");

@@ -65,23 +65,15 @@ public partial class MainViewModel
                 : await Task.Run(() => service.ResumeAsync(job.JournalPath, run.Progress, run.Token));
             run.StopProgress();
             LastReport = result.Report with { Operation = title, ReportType = "Track Grouping Report" };
-            CompleteActivityItemCount(result);
+            ActivityLog.Complete(result);
             int completed = result.Report.Entries.Count(entry => entry.Status == "Succeeded");
             int skipped = result.Report.Entries.Count(entry => entry.Status == "Skipped");
             int failed = result.Report.Entries.Count(entry => entry.Status is "Failed" or "Blocked");
             Status = $"{(result.Report.Cancelled ? "Grouping cancelled" : "Grouping finished")} · {completed} completed · {skipped} skipped · {failed} failed";
             StatusOutcome = RunStatusSummary.From(result.Report.Cancelled, completed, failed, skipped);
             if (!result.Report.Cancelled && failed == 0) Progress = TotalProgress = 100;
-            var logged = Activity.Select(entry => entry.Message).ToHashSet(StringComparer.Ordinal);
-            foreach (var entry in result.Report.Entries)
-            {
-                string message = entry.Status == "Succeeded"
-                    ? FormatActivityMessage("Processing", entry.Source, null)
-                    : FormatActivityMessage(entry.Status, entry.Source, entry.Message);
-                if (logged.Add(message))
-                    AddActivity(message);
-            }
-            AddActivity(Status);
+            ActivityLog.AppendReportEntries(result.Report.Entries);
+            ActivityLog.Add(Status);
         }
         catch (OperationCanceledException)
         {

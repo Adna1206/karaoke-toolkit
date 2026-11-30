@@ -1,4 +1,4 @@
-using KaraokeToolkit.App.Features.Main;
+using KaraokeToolkit.App.Features.Main.Activity;
 
 namespace KaraokeToolkit.Tests.App.Main;
 

@@ -85,11 +85,11 @@ public partial class MainViewModel
             run.StopProgress();
             LastReport = result.ToReport(recipe.Name, Label);
             if (result.Cancelled && result.Steps.LastOrDefault()?.Result is { Cancelled: true } interrupted)
-                CompleteActivityItemCount(interrupted);
+                ActivityLog.Complete(interrupted);
             else if (!result.Cancelled)
             {
                 int found = result.Steps.Sum(step => step.Result.Found);
-                UpdateActivityItemCount(found, found);
+                ActivityLog.UpdateItemCount(found, found);
             }
             int failed = result.Steps.Sum(step => step.Result.Failed);
             StatusOutcome = RunStatusSummary.From(result.Cancelled,
@@ -99,15 +99,15 @@ public partial class MainViewModel
                 : result.StopReason.Length > 0 ? result.StopReason : $"Recipe finished: {result.Steps.Count} steps completed.";
             if (!result.Cancelled && result.StopReason.Length == 0) Progress = TotalProgress = 100;
             foreach (var step in result.Steps)
-                AppendActivityIssues(step.Result.Files, $"Step {step.Number}/{recipe.Steps.Count} ({Label(step.OperationId)}): ");
-            AddActivity(Status);
+                ActivityLog.AppendIssues(step.Result.Files, $"Step {step.Number}/{recipe.Steps.Count} ({Label(step.OperationId)}): ");
+            ActivityLog.Add(Status);
         }
         catch (Exception error)
         {
             StatusOutcome = RunStatus.Failure; Status = "Recipe failed: " + error.Message;
             LastReport = new(recipe.Name, DateTimeOffset.Now, false, [new(recipe.Name, "Failed", error.Message, [])]) { ReportType = "Recipe Report" };
             run.StopProgress();
-            AddActivity(Status);
+            ActivityLog.Add(Status);
         }
         finally
         {

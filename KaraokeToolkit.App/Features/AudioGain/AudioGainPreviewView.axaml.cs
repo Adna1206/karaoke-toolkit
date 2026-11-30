@@ -2,7 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using KaraokeToolkit.Core.Audio;
+using KaraokeToolkit.Core.Audio.Adjustment;
 
 namespace KaraokeToolkit.App.Features.AudioGain;
 

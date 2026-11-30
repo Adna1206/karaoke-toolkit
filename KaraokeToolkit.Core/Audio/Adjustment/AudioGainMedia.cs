@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace KaraokeToolkit.Core.Audio;
+namespace KaraokeToolkit.Core.Audio.Adjustment;
 
 internal sealed record AudioGainMeasurement(double? Lufs, double? PeakDbtp, long DurationUs, long Samples = 0);
 

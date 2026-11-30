@@ -1,7 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using KaraokeToolkit.App.Shared;
 
-namespace KaraokeToolkit.App.Shared;
+namespace KaraokeToolkit.App.Shared.Previews;
 
 /// <summary>Places operation-specific controls around a preview and an optional issues pane.</summary>
 public sealed partial class OperationPreviewLayout : UserControl

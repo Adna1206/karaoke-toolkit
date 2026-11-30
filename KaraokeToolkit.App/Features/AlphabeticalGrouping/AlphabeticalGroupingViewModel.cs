@@ -8,18 +8,18 @@ using Avalonia.Data.Converters;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KaraokeToolkit.App.Shared;
-using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.App.Shared.Previews;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
 
 namespace KaraokeToolkit.App.Features.AlphabeticalGrouping;
 
 internal sealed record AlphabeticalGroupingSubmission(AlphabeticalOrganizeScope Scope, bool IgnoreLeadingThe,
-    string? TrackIdSeparator, ConversionResult Plan);
+    string? TrackIdSeparator, AlphabeticalGroupingPlan Plan);
 
-public sealed record AlphabeticalPreviewIssue(ConversionFileResult File)
+public sealed record AlphabeticalPreviewIssue(AlphabeticalGroupingItem Item)
 {
-    public string SourceName => Path.GetFileName(File.Source);
-    public string Target => File.Outputs[0];
+    public string SourceName => Path.GetFileName(Item.Source);
 }
 
 public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> inputs, bool ignoreLeadingThe,
@@ -27,7 +27,7 @@ public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> 
 {
     private const string DefaultTrackIdSeparator = " - ";
     private readonly bool initialIgnoreLeadingThe = ignoreLeadingThe;
-    private readonly PreviewWork<AlphabeticalOrganizer.PreviewSnapshot> work = new();
+    private readonly PreviewWork<AlphabeticalOrganizer.InputSnapshot> work = new();
     private AlphabeticalGroupingSubmission? preview;
 
     public PreviewProgress PreviewProgress { get; } = new();
@@ -97,8 +97,8 @@ public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> 
         PreviewProgress.Begin(status => Status = status);
         try
         {
-            if (!refresh) await Task.Delay(PreviewWork<AlphabeticalOrganizer.PreviewSnapshot>.EditDelay, cancellation);
-            var scan = work.ReadAsync(scanToken => organizer.ReadPreviewAsync(inputs, scanToken), cancellation);
+            if (!refresh) await Task.Delay(PreviewWork<AlphabeticalOrganizer.InputSnapshot>.EditDelay, cancellation);
+            var scan = work.ReadAsync(scanToken => organizer.ReadInputsAsync(inputs, scanToken), cancellation);
             if (!scan.IsCompleted) Status = "Finding items to group…";
             var snapshot = await scan;
             var result = await Task.Run(() =>
@@ -106,14 +106,14 @@ public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> 
                 var plan = snapshot.Plan(scope, ignoreArticle, separator, cancellation);
                 var moves = new List<DestinationPreviewItem>();
                 var issues = new List<AlphabeticalPreviewIssue>();
-                foreach (var file in plan.Files)
+                foreach (var item in plan.Items)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    if (file.Status == ConversionStatus.Succeeded)
-                        moves.Add(new(file.Source, file.Outputs[0], Path.GetDirectoryName(file.Source)!,
-                            scope == AlphabeticalOrganizeScope.Folders, AlphabeticalOrganizer.ApprovalGroup(file.Source, scope)));
+                    if (item.CanApply)
+                        moves.Add(new(item.Source, item.Destination, Path.GetDirectoryName(item.Source)!,
+                            scope == AlphabeticalOrganizeScope.Folders, AlphabeticalOrganizer.ApprovalGroup(item.Source, scope)));
                     else
-                        issues.Add(new(file));
+                        issues.Add(new(item));
                 }
                 return (plan, moves, issues, tree: DestinationPreview.Build(moves, cancellation));
             }, cancellation);
@@ -149,8 +149,8 @@ public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> 
     internal AlphabeticalGroupingSubmission? BuildSubmission()
     {
         if (!CanApply || preview is not { } approved) return null;
-        var files = approved.Plan.Files.Where(row => row.Status != ConversionStatus.Succeeded ||
-            Selection.Includes(AlphabeticalOrganizer.ApprovalGroup(row.Source, approved.Scope))).ToArray();
-        return approved with { Plan = approved.Plan with { Files = files, Found = files.Length } };
+        var items = approved.Plan.Items.Where(item => !item.CanApply ||
+            Selection.Includes(AlphabeticalOrganizer.ApprovalGroup(item.Source, approved.Scope))).ToArray();
+        return approved with { Plan = approved.Plan with { Items = items } };
     }
 }

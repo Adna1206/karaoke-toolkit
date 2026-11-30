@@ -1,9 +1,10 @@
 using KaraokeToolkit.App.Features.AlphabeticalGrouping;
 using KaraokeToolkit.App.Features.FilenameRename;
 using KaraokeToolkit.App.Features.TrackGrouping;
-using KaraokeToolkit.App.Shared;
+using KaraokeToolkit.App.Shared.Previews;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Naming;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
 
 namespace KaraokeToolkit.Tests.App.Main;
 
@@ -66,7 +67,7 @@ public class SelectableOperationPreviewTests
 
         var approved = model.BuildSubmission();
         Assert.NotNull(approved);
-        Assert.Equal(zip, Assert.Single(approved.Plan.Files).Source);
+        Assert.Equal(zip, Assert.Single(approved.Plan.Items).Source);
     }
 
     [Fact]
@@ -93,7 +94,7 @@ public class SelectableOperationPreviewTests
         Assert.Single(firstRoot.Children).ToggleApprovalCommand.Execute(null);
         Assert.False(firstRoot.ApprovalState);
         Assert.True(secondRoot.ApprovalState);
-        Assert.Equal(secondFolder, Assert.Single(model.BuildSubmission()!.Plan.Files).Source);
+        Assert.Equal(secondFolder, Assert.Single(model.BuildSubmission()!.Plan.Items).Source);
     }
 
     [Fact]

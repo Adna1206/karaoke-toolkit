@@ -5,6 +5,7 @@ using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Naming;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 
 namespace KaraokeToolkit.Tests.FileOperations;
 
@@ -29,7 +30,7 @@ public class ZipFilenameRenameTests
         var service = new FilenameRenameService(store);
         var request = Request(source, renameMembers);
 
-        var plan = await service.PreviewAsync(request);
+        var plan = await service.PlanAsync(request);
         var row = Assert.Single(plan.Items);
         Assert.Equal(target, row.Destination);
         ZipMemberRename[] expected = renameMembers
@@ -68,7 +69,7 @@ public class ZipFilenameRenameTests
         var service = new FilenameRenameService(store);
         var request = Request(folder);
 
-        var plan = await service.PreviewAsync(request);
+        var plan = await service.PlanAsync(request);
         Assert.Contains(plan.Items, item => item.Source == ambiguous && item.Destination == null &&
             item.Issue!.Contains("exactly one audio file and one CDG file", StringComparison.Ordinal));
         File.SetLastWriteTimeUtc(source, File.GetLastWriteTimeUtc(source).AddMinutes(1));
@@ -93,7 +94,7 @@ public class ZipFilenameRenameTests
         WriteZip(source, Members);
         var service = new FilenameRenameService(new RecoveryStore(TestMediaFixture.NewFolder()));
         var request = Request(source) with { DestinationPattern = KaraokeFilenamePattern.DiscIdTrackArtistTitle };
-        var plan = await service.PreviewAsync(request);
+        var plan = await service.PlanAsync(request);
         Assert.True(plan.CanApply);
 
         var result = await service.ApplyAsync(request, plan, RecoveryVerificationMode.MetadataOnly, true);
@@ -115,7 +116,7 @@ public class ZipFilenameRenameTests
         var store = new RecoveryStore(TestMediaFixture.NewFolder());
         var service = new FilenameRenameService(store);
         var request = Request(source);
-        var plan = await service.PreviewAsync(request);
+        var plan = await service.PlanAsync(request);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var progress = new SynchronousProgress<ConversionProgress>(update =>
         {
@@ -145,7 +146,7 @@ public class ZipFilenameRenameTests
         File.WriteAllText(loose, "loose audio");
         WriteZip(source, Members);
         var store = new RecoveryStore(TestMediaFixture.NewFolder());
-        var plan = await new FilenameRenameService(store).PreviewAsync(Request(source));
+        var plan = await new FilenameRenameService(store).PlanAsync(Request(source));
         var item = Assert.Single(plan.Items);
         var group = WorkflowMoves.ApprovedGroup([new(source, target, "")], RecoveryVerificationMode.XxHash128, FileCheckTiming.BeforeBatch);
         group.ZipRewrite = new(Guid.NewGuid(), item.ZipMembers.ToArray(), item.ZipSourceMetadata!,

@@ -11,6 +11,8 @@ using KaraokeToolkit.Core.Tagging;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Video;
 using KaraokeToolkit.Core.Settings;
+using KaraokeToolkit.Core.FileOperations.TrackGrouping;
+using KaraokeToolkit.Core.Audio.Adjustment;
 
 namespace KaraokeToolkit.Cli;
 

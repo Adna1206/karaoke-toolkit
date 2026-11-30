@@ -1,11 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:shared="using:KaraokeToolkit.App.Shared" x:Class="KaraokeToolkit.App.Shared.DestinationPreviewTable"
-             x:Name="Preview" x:DataType="shared:DestinationPreviewTable">
+             xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews" x:Class="KaraokeToolkit.App.Shared.Previews.DestinationPreviewTable"
+             x:Name="Preview" x:DataType="previews:DestinationPreviewTable">
   <shared:TableView Selection="{Binding #Preview.Selection}">
     <shared:TableView.Header>
       <DockPanel>
         <TextBlock DockPanel.Dock="Right" Text="Destination" IsVisible="{Binding #Preview.ShowSourceColumn}"
-                   Width="{Binding #Preview.Bounds.Width, Converter={x:Static shared:DestinationPreviewTable.DestinationWidth}}"/>
+                   Width="{Binding #Preview.Bounds.Width, Converter={x:Static previews:DestinationPreviewTable.DestinationWidth}}"/>
         <TextBlock Text="Source" IsVisible="{Binding #Preview.ShowSourceColumn}"/>
         <TextBlock Text="Destination" IsVisible="{Binding !#Preview.ShowSourceColumn}"/>
       </DockPanel>
@@ -18,15 +18,15 @@
           </Style>
         </TreeView.Styles>
         <TreeView.ItemTemplate>
-          <TreeDataTemplate x:DataType="shared:DestinationPreviewNode" ItemsSource="{Binding Children}">
+          <TreeDataTemplate x:DataType="previews:DestinationPreviewNode" ItemsSource="{Binding Children}">
             <Border Classes="tableRow treeRow">
               <DockPanel>
                 <CheckBox DockPanel.Dock="Left" Width="32" Classes="approval" IsThreeState="True"
                           IsChecked="{Binding ApprovalState, Mode=OneWay}" Command="{Binding ToggleApprovalCommand}"
                           AutomationProperties.Name="{Binding Label}"/>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Destination}" ToolTip.Tip="{Binding Destination}"
-                           IsVisible="{Binding $parent[shared:DestinationPreviewTable].ShowSourceColumn}"
-                           Width="{Binding $parent[shared:DestinationPreviewTable].Bounds.Width, Converter={x:Static shared:DestinationPreviewTable.DestinationWidth}}"
+                           IsVisible="{Binding $parent[previews:DestinationPreviewTable].ShowSourceColumn}"
+                           Width="{Binding $parent[previews:DestinationPreviewTable].Bounds.Width, Converter={x:Static previews:DestinationPreviewTable.DestinationWidth}}"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Tooltip}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
               </DockPanel>

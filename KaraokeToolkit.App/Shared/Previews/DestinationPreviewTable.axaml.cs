@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 
-namespace KaraokeToolkit.App.Shared;
+namespace KaraokeToolkit.App.Shared.Previews;
 
 public sealed partial class DestinationPreviewTable : UserControl
 {

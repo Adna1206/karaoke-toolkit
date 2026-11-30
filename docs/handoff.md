@@ -1,5 +1,70 @@
 # Current handoff
 
+## Typed operation plans
+
+2026-11-30, `master`, base `5e5b490`, version 2026.11.18.
+Alphabetical grouping uses `AlphabeticalGroupingPlan` for proposed source and
+destination paths and per-item issues. The desktop submits checked items, and
+the dry-run adapter converts the plan to existing report entries. Plan types
+have their own files. Alphabetical grouping, Track ID grouping, filename
+renaming and audio adjustment keep their related Core files in feature
+folders. See [Core structure](development/core-structure.md).
+
+With SDK 10.0.404, `dotnet build KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj
+--no-restore -c Release -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=StandaloneTestsZipRename`
+passed with zero warnings. The test DLL passed 198 targeted tests with
+`-class '*Alphabetical*' -class '*TrackGrouping*' -class '*FilenameRename*'
+-class '*Flatten*' -class '*AudioGain*' -class '*TaggingViewModelTests'
+-class '*SelectableOperationPreviewTests' -class '*CliWorkflowTests' -class '*McpTests'
+-parallelMode none -longRunning 20 -noColor`, including alphabetical dry-run
+report entries and blocked pair handling.
+The full Windows run passed all 968 tests with `-parallelMode none
+-longRunning 20 -noColor`.
+Desktop layout review for the shared previews remains open.
+
+## Core operation planning
+
+2026-11-30, `master`, base `5e5b490`, version 2026.11.18.
+Core uses planning names for APIs and proposed changes. Alphabetical grouping,
+flattening, filename renaming and cleanup, quarantine restoration, tagging, and
+audio gain and key changes have dedicated `.Planning.cs` files. Track grouping
+and unattended operation planning use their existing planner files. The app
+uses preview names for its views. Public command names and saved fields follow
+their existing contracts. See [Core structure](development/core-structure.md).
+
+With SDK 10.0.404, `dotnet build KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj
+--no-restore -c Release -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=StandaloneTestsZipRename`
+passed with zero warnings. The test DLL passed 304 targeted tests with
+`-class '*Flatten*' -class '*FilenameRename*' -class '*TrackGrouping*' -class '*Alphabetical*'
+-class '*Tagging*' -class '*AudioGain*' -class '*MaintenanceContractTests' -class '*Quarantine*'
+-class '*CliTests' -class '*McpTests' -class '*RecipeTests' -parallelMode none -longRunning 20 -noColor`.
+The full Windows run passed 967 of 968 tests with `-parallelMode none
+-longRunning 20 -noColor`. One WebM tagging case received incomplete FFprobe
+JSON. All 13 cases passed on an isolated retry with
+`-method '*WritesFourTagsWithoutReencodingAndKeepsGraphics*' -parallelMode none -longRunning 20 -noColor`.
+
+## Repository organization
+
+2026-11-30, `master`, base `5e5b490`, version 2026.11.18.
+Recovery discovery, durable JSON and conversion run checkpoints have separate
+files. `FolderFlatteningService` and its preview plan live under
+`Core/FileOperations/Flattening`. `KaraokeCompanions` supplies the shared pair
+rules. Desktop preview controls and state live under `App/Shared/Previews`, and
+`RunActivity` owns the log and timing data under `App/Features/Main/Activity`.
+See [App structure](development/app-structure.md) and
+[Core structure](development/core-structure.md).
+
+With SDK 10.0.404, `dotnet build KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj
+--no-restore -c Release -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=StandaloneTestsZipRename`
+passed with zero warnings. The test DLL passed 231 targeted tests with
+`-class '*Recovery*' -class '*Flatten*' -class '*SelectableOperationPreviewTests'
+-class '*OperationFlowTests' -class '*GuiEndToEndTests' -class '*ProcessingRunTests'
+-class '*ProgressLogScrollTests' -class '*FilenameRename*' -class '*TrackGrouping*'
+-class '*Alphabetical*' -parallelMode none -longRunning 20 -noColor`.
+The same DLL passed all 968 Windows tests with `-parallelMode none -longRunning
+20 -noColor`. The extracted journal code matched the base commit. The one-level
+and all-levels flattening service matched apart from its type and namespace.
+
 ## Flatten Folders
 
 2026-11-30, `master`, base `b5ba81c`, version 2026.11.18.

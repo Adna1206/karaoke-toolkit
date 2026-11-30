@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using KaraokeToolkit.Core.Audio.Adjustment;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recipes;
@@ -39,8 +40,8 @@ public sealed class McpTools(McpOperationsService service, McpAccessPolicy polic
         OperationCapabilities.DefaultFileMoveRecoveryVerification,
         OperationCapabilities.DefaultFileWriteRecoveryVerification,
         TrackGroupingMasks = new[] { "x", "X", "#", "s" },
-        AudioGainModes = Enum.GetNames<KaraokeToolkit.Core.Audio.AudioGainMode>(),
-        AudioGainExtensions = KaraokeToolkit.Core.Audio.AudioGainService.Extensions,
+        AudioGainModes = Enum.GetNames<AudioGainMode>(),
+        AudioGainExtensions = AudioGainService.Extensions,
         Notes = "Use the name from get_operations as operationId. Paths are local absolute paths. Originals are kept by default. Media conversions with OutputFolder keep originals. group-by-track-id requires OutputFolder and accepts Grouping settings. normalize-audio-gain and change-audio-key require OutputFolder and accept AudioGain and AudioKey settings respectively. Recipes use Core IDs and saved per-step settings. Ask is unsupported. Read-only mode is not an OS filesystem sandbox."
     };
 

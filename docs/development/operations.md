@@ -101,8 +101,9 @@ See [Rename by Filename Pattern](../user/file-workflow-features.md#rename-by-fil
 
 ## Group by Alphabet
 
-Desktop presents one **Group by Alphabet** entry with a scope choice. Its
-approved preview is rechecked by Core before it saves a move plan. The
+Desktop presents one **Group by Alphabet** entry with a scope choice. Core
+rechecks the approved `AlphabeticalGroupingPlan` before saving the move
+checkpoint. Unattended dry runs turn the same plan into report entries. The
 `OrganizeFiles` and `OrganizeFolders` identities continue to describe the
 separate scopes. CLI and MCP use `group-by-alphabet-files` and
 `group-by-alphabet-folders` as the preferred names.

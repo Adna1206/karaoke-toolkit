@@ -1,10 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:KaraokeToolkit.App.Features.AudioGain" xmlns:shared="using:KaraokeToolkit.App.Shared"
+             xmlns:vm="using:KaraokeToolkit.App.Features.AudioGain" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews"
              x:Class="KaraokeToolkit.App.Features.AudioGain.AudioGainPreviewView" x:DataType="vm:AudioGainViewModel">
-  <shared:OperationPreviewLayout Title="{Binding Title}" PreviewTitle="{Binding PreviewTitle}" SettingsWidth="240"
+  <previews:OperationPreviewLayout Title="{Binding Title}" PreviewTitle="{Binding PreviewTitle}" SettingsWidth="240"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}" Progress="{Binding PreviewProgress}"
                                  HasIssues="{Binding HasIssues}" IssuesTitle="Skipped items" Selection="{Binding Selection}">
-    <shared:OperationPreviewLayout.SettingsContent>
+    <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="12">
         <StackPanel Spacing="5" IsVisible="{Binding !IsKeyChange}">
           <TextBlock Text="Gain mode"/>
@@ -44,11 +44,11 @@
         <TextBlock Text="{Binding Help}"
                    TextWrapping="Wrap" Opacity="0.8" FontSize="{DynamicResource SmallTextSize}"/>
       </StackPanel>
-    </shared:OperationPreviewLayout.SettingsContent>
-    <shared:OperationPreviewLayout.PreviewActions>
+    </previews:OperationPreviewLayout.SettingsContent>
+    <previews:OperationPreviewLayout.PreviewActions>
       <Button Content="Refresh" Command="{Binding ScanCommand}"/>
-    </shared:OperationPreviewLayout.PreviewActions>
-    <shared:OperationPreviewLayout.PreviewContent>
+    </previews:OperationPreviewLayout.PreviewActions>
+    <previews:OperationPreviewLayout.PreviewContent>
       <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding CanScan}">
         <shared:TableView.Header>
           <Grid ColumnDefinitions="2*,93,93,73,2*" ColumnSpacing="12">
@@ -78,8 +78,8 @@
           </ListBox>
         </shared:TableView.Rows>
       </shared:TableView>
-    </shared:OperationPreviewLayout.PreviewContent>
-    <shared:OperationPreviewLayout.IssuesContent>
+    </previews:OperationPreviewLayout.PreviewContent>
+    <previews:OperationPreviewLayout.IssuesContent>
       <shared:TableView>
         <shared:TableView.Header>
           <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
@@ -102,12 +102,12 @@
           </ListBox>
         </shared:TableView.Rows>
       </shared:TableView>
-    </shared:OperationPreviewLayout.IssuesContent>
-    <shared:OperationPreviewLayout.FooterActions>
+    </previews:OperationPreviewLayout.IssuesContent>
+    <previews:OperationPreviewLayout.FooterActions>
       <StackPanel Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
         <Button Content="Back" Click="Back_Click" MinWidth="90"/>
         <Button Content="{Binding ApplyLabel}" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}" MinWidth="110"/>
       </StackPanel>
-    </shared:OperationPreviewLayout.FooterActions>
-  </shared:OperationPreviewLayout>
+    </previews:OperationPreviewLayout.FooterActions>
+  </previews:OperationPreviewLayout>
 </UserControl>

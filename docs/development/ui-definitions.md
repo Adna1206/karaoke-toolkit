@@ -121,7 +121,7 @@ checkbox toggles all ready rows and shows a mixed state for partial selections.
 Bind each row to its `PreviewChoice`. Use the same choice for files that publish
 together, and filter unapproved work when creating the operation submission.
 The issues table uses the plain table style and shows the reason for each row.
-Use `Shared.DestinationPreviewTable` for hierarchical destinations. Its folder
+Use `Shared.Previews.DestinationPreviewTable` for hierarchical destinations. Its folder
 checkboxes select entire branches, and its leaf rows show full paths on hover.
 Set `ShowSourceColumn` for a source tree with a separate destination column.
 

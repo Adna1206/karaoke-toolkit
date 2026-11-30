@@ -15,22 +15,8 @@ internal sealed class QuarantineManifest
 }
 
 /// <summary>Explicit, reversible moves. Each source group has a journal before the first rename.</summary>
-public sealed class QuarantineService
+public sealed partial class QuarantineService
 {
-    /// <summary>Verifies quarantined content and unoccupied restore destinations without moving files.</summary>
-    /// <returns>The original paths that restoration would recreate; this snapshot does not reserve them.</returns>
-    public IReadOnlyList<string> PreviewRestore(string manifestPath)
-    {
-        RunSession.CheckPlainPath(manifestPath);
-        var manifest = JsonSerializer.Deserialize<QuarantineManifest>(File.ReadAllText(manifestPath)) ?? throw new IOException("Empty Damaged manifest.");
-        var paths = Resolve(manifestPath, manifest);
-        foreach (var item in paths)
-        {
-            RequireHash(item.Destination, item.Hash);
-            if (File.Exists(item.Original) || Directory.Exists(item.Original)) throw new IOException("Restore destination already exists: " + item.Original);
-        }
-        return paths.Select(p => p.Original).ToArray();
-    }
     /// <summary>Moves eligible validated groups into Damaged folders with hash-checked restoration manifests.</summary>
     /// <remarks>Cancellation is observed between groups. Group IO failures become results after attempted
     /// restoration; completed groups remain quarantined. Existing destination files are never overwritten.</remarks>

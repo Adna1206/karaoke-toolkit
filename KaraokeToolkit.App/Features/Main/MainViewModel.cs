@@ -1,6 +1,7 @@
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.App.Features.AlphabeticalGrouping;
 using KaraokeToolkit.App.Features.Flattening;
+using KaraokeToolkit.App.Features.Main.Activity;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.App.Features.Settings;
@@ -11,9 +12,9 @@ using KaraokeToolkit.Core.Reporting;
 using KaraokeToolkit.Core.Settings;
 using KaraokeToolkit.Core.Validation;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.Flattening;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -22,9 +23,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KaraokeToolkit.Core;
 using Action = KaraokeToolkit.Core.Execution.OperationId;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
+using KaraokeToolkit.Core.FileOperations.TrackGrouping;
 namespace KaraokeToolkit.App.Features.Main;
 
-public sealed record ActivityEntry(string Time, string Message);
 /// <summary>Coordinates main-screen selection, preferences, commands and presentation of processing results.</summary>
 /// <remarks>Core services own file processing and recovery guarantees. ProcessingRun owns each run's
 /// cancellation and progress lifetime; this viewmodel owns the corresponding busy state and reports.</remarks>
@@ -228,8 +230,6 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     public partial bool ShowRecoveryCheckProgress { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowFooterProgress))]
     public partial bool IsRunProgressIndeterminate { get; internal set; }
-    private string lastMessage = "";
-    private string? activityRoot;
     public OverwritePolicy OverwritePolicy { get; private set; } = OverwritePolicy.Ask;
     public ApplicationTheme Theme { get; private set; } = ApplicationTheme.System;
     public ApplicationBackdrop Backdrop { get; private set; } = ApplicationBackdrop.Automatic;
@@ -250,7 +250,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     public SettingsWindowSize OptionsWindowSize { get; private set; } = new();
     public int OptionsTabIndex { get; private set; }
     public IReadOnlyList<ActionChoice> Operations { get; } = OperationDefinitions.Desktop.Select(definition => new ActionChoice(definition)).ToArray();
-    public ObservableCollection<ActivityEntry> Activity { get; } = new();
+    public RunActivity ActivityLog { get; }
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartCommand))]
     public partial string FolderPath { get; set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ActionDescription)), NotifyPropertyChangedFor(nameof(CanChooseSource)), NotifyPropertyChangedFor(nameof(CanChooseFiles)), NotifyPropertyChangedFor(nameof(SourceSummary)), NotifyCanExecuteChangedFor(nameof(StartCommand))]
@@ -313,14 +313,6 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     {
         get; set;
     }
-    private int foundItems;
-    private int? completedItems;
-    public string ActivityItemCount => completedItems is int completed
-        ? $"{completed:N0} of {foundItems:N0} {(foundItems == 1 ? "item" : "items")}"
-        : $"{foundItems:N0} {(foundItems == 1 ? "item" : "items")} found";
-    [ObservableProperty] public partial string Elapsed { get; set; } = "00:00:00";
-    [ObservableProperty] public partial string RemainingTime { get; set; } = "—";
-    [ObservableProperty] public partial string Throughput { get; set; } = "—";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FooterStatusMessage))]
     public partial string Status { get; set; } = "Choose an operation and its inputs, then click Start.";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FooterStatusKind))]
@@ -361,6 +353,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
 
     private MainViewModel(string settingsPath, RecoveryStore? recoveryStore)
     {
+        ActivityLog = new(() => activeRun?.Elapsed);
         RecipeDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!, "Recipes");
         bool isSharedProfile = recoveryStore != null;
         sharedProfile = isSharedProfile ? new SharedSettingsStore(settingsPath) : null;
@@ -668,7 +661,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     private ProcessingRun BeginRun(string title, string status, bool isIndeterminate = false)
     {
         if (activeRun != null) throw new InvalidOperationException("A processing run is already active.");
-        var run = new ProcessingRun(Report, elapsed => Elapsed = elapsed, updateEstimate: UpdateActivityEstimate);
+        var run = new ProcessingRun(Report, ActivityLog.SetElapsed, updateEstimate: ActivityLog.UpdateEstimate);
         activeRun = run;
         try
         {
@@ -676,18 +669,14 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             CancelRequested = false;
             ShowProgress = true;
             RunTitle = title;
-            Activity.Clear();
-            lastMessage = "";
-            activityRoot = string.IsNullOrWhiteSpace(FolderPath) ? null
-                : Directory.Exists(FolderPath) ? Path.GetFullPath(FolderPath)
-                : Path.GetDirectoryName(Path.GetFullPath(FolderPath));
+            ActivityLog.Reset(FolderPath);
             LastReport = null;
             ValidationFindings = [];
             retryRequests = [];
             Progress = TotalProgress = 0;
-            UpdateActivityItemCount(0, completed: null);
+            ActivityLog.UpdateItemCount(0, completed: null);
             IsRunProgressIndeterminate = isIndeterminate;
-            Elapsed = "00:00:00";
+            ActivityLog.SetElapsed("00:00:00");
             Status = status;
             return run;
         }
@@ -702,7 +691,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     private void EndRun(ProcessingRun? run)
     {
         run?.Dispose();
-        if (run != null) Elapsed = run.Elapsed;
+        if (run != null) ActivityLog.SetElapsed(run.Elapsed);
         activeRun = null;
         IsRunProgressIndeterminate = false;
         IsBusy = false;
@@ -758,7 +747,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
                         }
                         Status = scanningSources;
                         IsRunProgressIndeterminate = true;
-                        UpdateActivityItemCount(0, completed: null);
+                        ActivityLog.UpdateItemCount(0, completed: null);
                         var attempt = await new SelectionConversionService(recovery).RunAsync(retry, run.Progress, run.Token,
                             resolveConflict, resolveConflicts);
                         all.AddRange(attempt.Files);
@@ -803,7 +792,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             OnPropertyChanged(nameof(CanRetry));
             OnPropertyChanged(nameof(CanViewReport));
             OnPropertyChanged(nameof(CanChooseSource));
-            CompleteActivityItemCount(result);
+            ActivityLog.Complete(result);
             if (!result.Cancelled)
             {
                 Progress = 100;
@@ -813,16 +802,16 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             int warnings = result.Files.Count(file => file.Warning != null);
             if (warnings > 0) Status += $" {warnings} completed with warnings.";
             StatusOutcome = RunStatusSummary.From(result);
-            AppendActivityIssues(result.Files);
-            AddActivity(Status);
+            ActivityLog.AppendIssues(result.Files);
+            ActivityLog.Add(Status);
         }
-        catch (OperationCanceledException) { Status = "Cancelled. Unpublished changes were discarded."; AddActivity(Status); }
+        catch (OperationCanceledException) { Status = "Cancelled. Unpublished changes were discarded."; ActivityLog.Add(Status); }
         catch (Exception e)
         {
             StatusOutcome = RunStatus.Failure;
             Status = e.Message;
             LastReport = new(RunTitle, DateTimeOffset.Now, false, [new ReportEntry(FolderPath, "Failed", e.Message, [])]);
-            AddActivity(Status);
+            ActivityLog.Add(Status);
         }
         finally
         {
@@ -855,14 +844,14 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
                 var resumed = await Task.Run(() => service.ResumeAsync(job.JournalPath, run.Progress, run.Token));
                 run.StopProgress();
                 LastReport = resumed.Report;
-                CompleteActivityItemCount(resumed);
+                ActivityLog.Complete(resumed);
                 int succeeded = resumed.Report.Entries.Count(entry => entry.Status == "Succeeded");
                 int failed = resumed.Report.Entries.Count(entry => entry.Status is "Failed" or "Blocked");
                 int skipped = resumed.Report.Entries.Count(entry => entry.Status == "Skipped");
                 StatusOutcome = RunStatusSummary.From(resumed.Report.Cancelled, succeeded, failed, skipped);
                 if (!resumed.Report.Cancelled) Progress = TotalProgress = 100;
                 Status = $"{(resumed.Report.Cancelled ? "File move recovery cancelled" : "File move recovery finished")}: {succeeded} completed, {skipped} skipped, {failed} failed.";
-                AddActivity(Status);
+                ActivityLog.Add(Status);
             }
             catch (Exception error)
             {
@@ -875,19 +864,19 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         try
         {
             var result = alphabetical != null
-                ? await new AlphabeticalOrganizer(recovery).ApplyPreviewAsync(CurrentInputs, alphabetical.Scope, alphabetical.Plan,
+                ? await new AlphabeticalOrganizer(recovery).ApplyPlanAsync(CurrentInputs, alphabetical.Scope, alphabetical.Plan,
                     run.Progress, run.Token, alphabetical.IgnoreLeadingThe, MoveRecoveryVerification, SaveResumableRun, CheckTiming,
                     alphabetical.TrackIdSeparator)
-                : await new FlattenFolderLayer(recovery).ApplyPreviewAsync(flatten!.Plan, flatten.SelectedGroups, run.Progress, run.Token,
+                : await new FolderFlatteningService(recovery).ApplyPlanAsync(flatten!.Plan, flatten.SelectedGroups, run.Progress, run.Token,
                     MoveRecoveryVerification, SaveResumableRun, CheckTiming);
             run.StopProgress();
             LastReport = CompletionReport.FromConversion(RunTitle, result) with { ReportType = "File Organization Report" };
-            CompleteActivityItemCount(result);
+            ActivityLog.Complete(result);
             if (!result.Cancelled) Progress = TotalProgress = 100;
             Status = $"{(result.Cancelled ? "Cancelled" : "File operation finished")}: {result.Succeeded} completed, {result.Skipped} skipped, {result.Failed} failed.";
             StatusOutcome = RunStatusSummary.From(result);
-            AppendActivityIssues(result.Files);
-            AddActivity(Status);
+            ActivityLog.AppendIssues(result.Files);
+            ActivityLog.Add(Status);
         }
         catch (OperationCanceledException) { Status = "File operation cancelled."; }
         catch (Exception error)
@@ -914,13 +903,13 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             ValidationFindings = result.Findings;
             retryRequests = [];
             LastReport = CompletionReport.FromValidation(result);
-            UpdateActivityItemCount(result.FoundItems, result.CompletedItems);
+            ActivityLog.UpdateItemCount(result.FoundItems, result.CompletedItems);
             if (!result.Cancelled)
                 Progress = TotalProgress = 100;
             int issues = result.Findings.Count(f => f.Status != ValidationStatus.Valid);
             StatusOutcome = result.Cancelled ? RunStatus.Neutral : issues > 0 || result.Findings.Count == 0 ? RunStatus.Warning : RunStatus.Success;
             Status = $"Validation {(result.Cancelled ? "cancelled" : "finished")}: {result.Findings.Count - issues} valid, {issues} need attention. Use View Last Run Report to review.";
-            AddActivity(Status);
+            ActivityLog.Add(Status);
         }
         catch (OperationCanceledException) { Status = "Validation cancelled. No files were changed."; }
         catch (Exception error)
@@ -932,97 +921,18 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         finally { EndRun(run); }
     }
 
-    internal void UpdateActivityEstimate(ProcessingEstimate? estimate)
-    {
-        long maxWholeSeconds = TimeSpan.MaxValue.Ticks / TimeSpan.TicksPerSecond;
-        RemainingTime = estimate is { } value
-            ? ProcessingRun.FormatDuration(TimeSpan.FromSeconds(Math.Min(Math.Ceiling(value.RemainingSeconds), maxWholeSeconds)))
-            : "—";
-        Throughput = estimate?.ItemsPerSecond switch
-        {
-            null => "—",
-            < 0.1 => "<0.1 items/s",
-            double rate => $"{rate:N1} items/s"
-        };
-    }
-
-    private void UpdateActivityItemCount(int found, int? completed)
-    {
-        if (completed is int count) completed = Math.Clamp(count, 0, found);
-        if (found == foundItems && completed == completedItems) return;
-        foundItems = found;
-        completedItems = completed;
-        OnPropertyChanged(nameof(ActivityItemCount));
-    }
-
-    private void CompleteActivityItemCount(ConversionResult result) => UpdateActivityItemCount(result.Found,
-        result.Cancelled ? result.Files.Count(file => !file.IsMetadata && file.Status != ConversionStatus.Cancelled) : result.Found);
-
-    private void CompleteActivityItemCount(ExecutionResult result) => UpdateActivityItemCount(result.Found,
-        result.Report.Cancelled ? result.Report.Entries.Count(entry => entry.Status is "Succeeded" or "Failed" or "Skipped" or "Blocked") : result.Found);
-
     internal void Report(ConversionProgress report)
     {
         bool preparationFinished = IsRunProgressIndeterminate && !report.IsIndeterminate;
         IsRunProgressIndeterminate = report.IsIndeterminate;
         Progress = report.FilePercent;
         TotalProgress = report.TotalPercent;
-        UpdateActivityItemCount(report.Found, report.IsIndeterminate ? null : report.Completed);
-        if (!report.ShowInActivity || IsRoutineSkip(report.ActivityLabel, report.ActivityDetail))
+        if (ActivityLog.ProgressMessage(report) is { } message)
         {
-            if (preparationFinished) Status = report.Message;
-            return;
+            Status = message;
+            ActivityLog.AddProgress(message);
         }
-        Status = report is { ActivityLabel: { } label, ActivitySource: { } source }
-            ? FormatActivityMessage(label, source, report.ActivityDetail) : report.Message;
-        if (lastMessage != Status)
-        {
-            AddActivity(Status);
-            lastMessage = Status;
-        }
-    }
-
-    private void AddActivity(string message) => Activity.Add(new(activeRun?.Elapsed ?? Elapsed, message));
-
-    private static bool IsRoutineSkip(string? label, string? detail)
-        => label == nameof(ConversionStatus.Skipped) && detail == "Names already clean.";
-
-    private string FormatActivityMessage(string label, string source, string? detail)
-    {
-        string path = RelativeActivityPath(source, activityRoot);
-        string? reason = detail?.Split(['\r', '\n'], 2)[0].Trim();
-        return string.IsNullOrWhiteSpace(reason) ? $"{label}: {path}" : $"{label}: {path} — {reason}";
-    }
-
-    internal static string RelativeActivityPath(string source, string? root)
-    {
-        if (root == null || !Path.IsPathFullyQualified(source)) return source;
-        string relative = Path.GetRelativePath(root, source);
-        if (relative == ".")
-        {
-            string folder = Path.GetFileName(Path.TrimEndingDirectorySeparator(root));
-            return folder.Length == 0 ? root : folder;
-        }
-        if (Path.IsPathRooted(relative) || relative == ".." ||
-            relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            return source;
-        return relative.Replace(Path.DirectorySeparatorChar, '/');
-    }
-
-    // Completion can suppress progress callbacks still waiting on the UI dispatcher.
-    private void AppendActivityIssues(IEnumerable<ConversionFileResult> files, string prefix = "")
-    {
-        var logged = Activity.Select(entry => entry.Message).ToHashSet(StringComparer.Ordinal);
-        foreach (var file in files)
-        {
-            string label = file.Warning == null ? file.Status.ToString() : "Warning";
-            string detail = file.Warning ?? file.Message;
-            if ((file.Warning == null && file.Status is not (ConversionStatus.Skipped or ConversionStatus.Failed)) || IsRoutineSkip(label, detail))
-                continue;
-            string message = FormatActivityMessage(prefix + label, file.Source, detail);
-            if (logged.Add(message))
-                AddActivity(message);
-        }
+        else if (preparationFinished) Status = report.Message;
     }
     [RelayCommand(CanExecute = nameof(CanCancel))]
     private void Cancel()

@@ -3,6 +3,7 @@ using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Tests.Support;
+using KaraokeToolkit.Core.FileOperations.TrackGrouping;
 
 namespace KaraokeToolkit.Tests.FileOperations;
 

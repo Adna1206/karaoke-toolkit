@@ -3,7 +3,7 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace KaraokeToolkit.App.Shared;
+namespace KaraokeToolkit.App.Shared.Previews;
 
 public abstract partial class DestinationPreviewViewModel : SelectablePreviewViewModel
 {

@@ -1,18 +1,21 @@
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.Flattening;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Reporting;
 using KaraokeToolkit.Core.Tagging;
 using KaraokeToolkit.Core.Validation;
 using KaraokeToolkit.Core.Recipes;
 using Action = KaraokeToolkit.Core.Execution.OperationId;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
+using KaraokeToolkit.Core.Audio.Adjustment;
 
 namespace KaraokeToolkit.Core.Execution;
 
 public sealed record ExecutionResult(CompletionReport Report, int Found, bool HasIssues)
 {
-    public IReadOnlyList<TaggingPreview>? TagPreview { get; init; }
+    public IReadOnlyList<TaggingPlanItem>? TagPreview { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<AudioGainRow>? AudioGainPreview { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -98,10 +101,10 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
         }
         if (operation.Id == Action.PreviewTags)
         {
-            var preview = await new KaraokeTaggingService(recovery).PreviewAsync(inputs, request.TaggingPattern, request.Options.RecurseFolders, token);
+            var tagPlan = await new KaraokeTaggingService(recovery).PlanAsync(inputs, request.TaggingPattern, request.Options.RecurseFolders, token);
             return new(new("Preview Karaoke Tags", DateTimeOffset.Now, false,
-                preview.Select(p => new ReportEntry(p.Path, p.CanApply ? "Ready" : "Skipped", p.Error ?? "Tags parsed; no files changed.", [])).ToArray())
-                { ReportType = "Tag Preview Report" }, preview.Count, preview.Any(p => !p.CanApply)) { TagPreview = preview };
+                tagPlan.Select(p => new ReportEntry(p.Path, p.CanApply ? "Ready" : "Skipped", p.Error ?? "Tags parsed; no files changed.", [])).ToArray())
+                { ReportType = "Tag Preview Report" }, tagPlan.Count, tagPlan.Any(p => !p.CanApply)) { TagPreview = tagPlan };
         }
         foreach (string folder in inputs.Select(p => Directory.Exists(p) ? p : Path.GetDirectoryName(p)!).Distinct(InputSelection.Paths))
             if (recovery.Find(folder, request.Options.RecurseFolders || operation.Id is Action.OrganizeFiles or Action.OrganizeFolders or Action.FlattenOneLayer or Action.FlattenAllLayers).Count > 0)
@@ -116,19 +119,19 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
         else if (operation.Id == Action.TagKaraoke)
         {
             var service = new KaraokeTaggingService(recovery);
-            var preview = await service.PreviewAsync(inputs, request.TaggingPattern, request.Options.RecurseFolders, token);
-            var applied = await service.ApplyAsync(preview.Where(p => p.CanApply).ToArray(), request.Tagging, request.Options, progress, token,
+            var tagPlan = await service.PlanAsync(inputs, request.TaggingPattern, request.Options.RecurseFolders, token);
+            var applied = await service.ApplyAsync(tagPlan.Where(p => p.CanApply).ToArray(), request.Tagging, request.Options, progress, token,
                 continueBatchAfterRecovery: request.SaveResumableRun, verificationMode: request.RecoveryVerification);
-            var rejected = preview.Where(p => !p.CanApply).Select(p => new ConversionFileResult(p.Path,
+            var rejected = tagPlan.Where(p => !p.CanApply).Select(p => new ConversionFileResult(p.Path,
                 Path.GetExtension(p.Path).ToLowerInvariant() is ".bin" or ".cdg" ? ConversionStatus.Skipped : ConversionStatus.Failed, [], p.Error ?? "Cannot tag this input."));
-            result = applied with { Files = applied.Files.Concat(rejected).ToArray(), Found = preview.Count };
+            result = applied with { Files = applied.Files.Concat(rejected).ToArray(), Found = tagPlan.Count };
         }
         else if (operation.Id is Action.OrganizeFiles or Action.OrganizeFolders)
             result = await new AlphabeticalOrganizer(recovery).RunAsync(inputs,
                 operation.Id == Action.OrganizeFiles ? AlphabeticalOrganizeScope.Files : AlphabeticalOrganizeScope.Folders, progress, token,
                 request.IgnoreLeadingThe, request.RecoveryVerification, request.SaveResumableRun, request.CheckTiming);
         else if (operation.Id is Action.FlattenOneLayer or Action.FlattenAllLayers)
-            result = await new FlattenFolderLayer(recovery).RunAsync(inputs, progress, token,
+            result = await new FolderFlatteningService(recovery).RunAsync(inputs, progress, token,
                 operation.Id == Action.FlattenAllLayers ? FolderFlattenScope.AllLayers : FolderFlattenScope.OneLayer,
                 request.RecoveryVerification, request.SaveResumableRun, request.CheckTiming);
         else if (operation.Id == Action.RestoreQuarantined)

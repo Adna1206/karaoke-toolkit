@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace KaraokeToolkit.App.Features.Main;
+namespace KaraokeToolkit.App.Features.Main.Activity;
 
 public partial class ActivityLogView : UserControl
 {

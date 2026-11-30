@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:shared="using:KaraokeToolkit.App.Shared" x:Class="KaraokeToolkit.App.Shared.OperationPreviewLayout"
-             x:Name="Layout" x:DataType="shared:OperationPreviewLayout">
+             xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews" x:Class="KaraokeToolkit.App.Shared.Previews.OperationPreviewLayout"
+             x:Name="Layout" x:DataType="previews:OperationPreviewLayout">
   <Grid Margin="{x:Static shared:WindowSpacing.ContentInset}" RowDefinitions="Auto,Auto,*,Auto">
     <TextBlock Classes="heading1" Text="{Binding #Layout.Title}" Margin="0,0,0,14"/>
     <ContentPresenter Grid.Row="1" Content="{Binding #Layout.HeaderContent}" IsVisible="{Binding !!#Layout.HeaderContent}" Margin="0,0,0,14"/>

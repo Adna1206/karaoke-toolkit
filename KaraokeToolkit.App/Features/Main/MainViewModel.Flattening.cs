@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using KaraokeToolkit.App.Features.Flattening;
-using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.Flattening;
 
 namespace KaraokeToolkit.App.Features.Main;
 
@@ -15,7 +15,7 @@ public partial class MainViewModel
         try
         {
             if (ConfigureFlatteningAsync == null) throw new InvalidOperationException("The flatten preview is unavailable.");
-            var model = new FlattenViewModel(CurrentInputs, new FlattenFolderLayer(recovery));
+            var model = new FlattenViewModel(CurrentInputs, new FolderFlatteningService(recovery));
             if (await ConfigureFlatteningAsync(model) is { } submission)
                 await RunFileOperationAsync(flatten: submission);
         }

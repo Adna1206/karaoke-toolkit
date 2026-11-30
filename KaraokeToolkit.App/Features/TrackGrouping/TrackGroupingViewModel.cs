@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using KaraokeToolkit.App.Shared;
+using KaraokeToolkit.App.Shared.Previews;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.FileOperations;
 using System;
@@ -9,6 +10,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using KaraokeToolkit.Core.FileOperations.TrackGrouping;
 
 namespace KaraokeToolkit.App.Features.TrackGrouping;
 
@@ -135,13 +137,13 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
             bool checkedDestination = hasDestination && sources.CanCheckDestination(destination);
             var preview = await Task.Run(() =>
             {
-                var plan = TrackGroupingPlanner.PlanPreview(sources, destination, hasDestination ? options : options with { Move = false },
+                var plan = TrackGroupingPlanner.Plan(sources, destination, hasDestination ? options : options with { Move = false },
                     token, (stage, completed, total) => report(stage switch
                     {
-                        TrackGroupingPreviewStage.Grouping => "Grouping items",
-                        TrackGroupingPreviewStage.BuildingGroups => "Building group folders",
-                        TrackGroupingPreviewStage.CheckingDestinations => "Checking item destinations",
-                        TrackGroupingPreviewStage.CheckingConflicts => "Checking grouping conflicts",
+                        TrackGroupingPlanningStage.Grouping => "Grouping items",
+                        TrackGroupingPlanningStage.BuildingGroups => "Building group folders",
+                        TrackGroupingPlanningStage.CheckingDestinations => "Checking item destinations",
+                        TrackGroupingPlanningStage.CheckingConflicts => "Checking grouping conflicts",
                         _ => "Preparing preview"
                     }, completed, total));
                 report("Preparing preview", 0, 0);

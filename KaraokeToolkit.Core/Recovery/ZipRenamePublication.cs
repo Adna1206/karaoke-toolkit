@@ -2,6 +2,7 @@ using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.FileOperations;
 using SharpCompress.Common;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 
 namespace KaraokeToolkit.Core.Recovery;
 

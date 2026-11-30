@@ -2,9 +2,12 @@ using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.Flattening;
 using KaraokeToolkit.Core.Reporting;
 using KaraokeToolkit.Core.Recovery;
 using SharpCompress.Archives.Zip;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
+using KaraokeToolkit.Core.Audio.Adjustment;
 
 namespace KaraokeToolkit.Core.Execution;
 
@@ -16,7 +19,7 @@ public sealed class OperationPlanner
     public async Task<ExecutionResult> PlanAsync(OperationRequest request, CancellationToken token = default)
     {
         if (request.OperationId == OperationId.GroupByTrackId)
-            return TrackGroupingExecution.Preview(request, token);
+            return TrackGroupingExecution.PlanReport(request, token);
         if (request.OperationId is OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey)
         {
             var plan = await OperationExecutionService.PlanAudioGainAsync(new AudioGainService(), request, null, token);
@@ -39,10 +42,14 @@ public sealed class OperationPlanner
         var entries = new List<ReportEntry>();
         ConversionResult? moves = null;
         if (request.OperationId is OperationId.OrganizeFiles or OperationId.OrganizeFolders)
-            moves = await new AlphabeticalOrganizer().PreviewAsync(request.Inputs,
+        {
+            var plan = await new AlphabeticalOrganizer().PlanAsync(request.Inputs,
                 request.OperationId == OperationId.OrganizeFiles ? AlphabeticalOrganizeScope.Files : AlphabeticalOrganizeScope.Folders, token, request.IgnoreLeadingThe);
+            entries.AddRange(plan.Items.Select(item => new ReportEntry(item.Source,
+                item.CanApply ? "Planned" : "Blocked", item.Issue ?? "Planned move.", [item.Destination])));
+        }
         else if (request.OperationId is OperationId.FlattenOneLayer or OperationId.FlattenAllLayers)
-            moves = await new FlattenFolderLayer().PreviewAsync(request.Inputs,
+            moves = await new FolderFlatteningService().PlanAsync(request.Inputs,
                 request.OperationId == OperationId.FlattenOneLayer ? FolderFlattenScope.OneLayer : FolderFlattenScope.AllLayers, token);
         else if (request.OperationId is OperationId.TagKaraoke or OperationId.PreviewTags or OperationId.ValidateKaraoke)
             return await new OperationExecutionService().ExecuteAsync(request with
@@ -51,7 +58,7 @@ public sealed class OperationPlanner
             }, token: token);
         else if (request.OperationId == OperationId.RestoreQuarantined)
             foreach (string path in request.Inputs)
-                entries.Add(new(path, "Planned", "Restore quarantined group", new QuarantineService().PreviewRestore(path)));
+                entries.Add(new(path, "Planned", "Restore quarantined group", new QuarantineService().PlanRestore(path)));
         else
         {
             var conversion = new ConversionRequest(request.OperationId, ".", request.Options) { OutputFolder = request.OutputFolder };
@@ -66,7 +73,7 @@ public sealed class OperationPlanner
                 token.ThrowIfCancellationRequested();
                 if (OperationCapabilities.RenamesFilenames(request.OperationId))
                 {
-                    var renamed = await FilenameCleanup.RunAsync(source, request.OperationId, token, preview: true);
+                    var renamed = FilenameCleanup.Plan(source, request.OperationId);
                     entries.Add(new(source, "Planned", renamed.Message, renamed.Outputs)); continue;
                 }
                 string destination = string.IsNullOrEmpty(request.OutputFolder) ? batch.Folder : request.OutputFolder;

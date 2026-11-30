@@ -12,14 +12,14 @@ using SharpCompress.Writers.Zip;
 
 namespace KaraokeToolkit.Core.Tagging;
 
-/// <summary>Previews filename tags, then updates staged copies without re-encoding audio or graphics.</summary>
-public sealed class KaraokeTaggingService(RecoveryStore? recovery = null)
+/// <summary>Applies approved filename tags to staged copies while preserving audio and graphics.</summary>
+public sealed partial class KaraokeTaggingService(RecoveryStore? recovery = null)
 {
     private readonly RecoveryStore recovery = recovery ?? new();
     public static readonly string[] MediaExtensions = [".mp3", ".ogg", ".opus", ".wav", ".flac", ".ape", ".wma", ".aif", ".aiff", ".m4a", ".wv", ".mp4", ".mkv", ".avi", ".webm"];
     public static readonly string[] InputExtensions = [.. MediaExtensions, ".zip", ".cdg", ".bin"];
 
-    /// <summary>Finishes a previous interrupted tag publication before a fresh preview is made.
+    /// <summary>Finishes a previous interrupted tag publication before planning new work.
     /// Only tagging workspaces are handled; conversion journals retain their normal recovery UI.</summary>
     public Task<int> RecoverInterruptedPublicationsAsync(IEnumerable<string> inputs, bool recurse, CancellationToken token = default)
         => Task.Run(() =>
@@ -43,139 +43,35 @@ public sealed class KaraokeTaggingService(RecoveryStore? recovery = null)
             return recovered;
         }, token);
 
-    public static string[] NormalizeInputs(IEnumerable<string> inputs)
-    {
-        var paths = inputs.Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(InputSelection.Paths).ToArray();
-        if (paths.Length == 0) throw new ArgumentException("Select files or folders to tag.");
-        foreach (string path in paths)
-        {
-            RunSession.CheckPlainPath(path);
-            if (!Directory.Exists(path) && (!File.Exists(path) || !InputExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)))
-                throw new ArgumentException("Select supported media, ZIP, CDG or BIN files: " + path);
-            if (path.Split(Path.DirectorySeparatorChar).Any(InputSelection.IsExcludedFolder))
-                throw new IOException("Recovery and Damaged folders cannot be tagged.");
-        }
-        return paths;
-    }
-
-    /// <summary>Parses filename-derived tags and reads input fingerprints without modifying media.</summary>
-    /// <remarks>Returns applicability/errors per candidate. The preview is a snapshot, not a reservation;
-    /// application must still verify that its inputs have not changed.</remarks>
-    public Task<IReadOnlyList<TaggingPreview>> PreviewAsync(IEnumerable<string> inputs, string pattern, bool recurse, CancellationToken token = default)
-        => PreviewAsync(inputs, pattern, recurse, token, null);
-
-    public Task<IReadOnlyList<TaggingPreview>> PreviewAsync(IEnumerable<string> inputs, string pattern, bool recurse,
-        CancellationToken token, Action<int, int>? report)
-        => ReadPreviewAsync(inputs, pattern, recurse, token, report);
-
-    public Task<IReadOnlyList<TaggingPreview>> ReadPreviewAsync(IEnumerable<string> inputs, bool recurse,
-        CancellationToken token, Action<int, int>? report)
-        => ReadPreviewAsync(inputs, null, recurse, token, report);
-
-    private static Task<IReadOnlyList<TaggingPreview>> ReadPreviewAsync(IEnumerable<string> inputs, string? pattern, bool recurse,
-        CancellationToken token, Action<int, int>? report)
-        => Task.Run(async () =>
-        {
-            var template = pattern == null ? null : new FilenameTagPattern(pattern);
-            var files = new HashSet<string>(InputSelection.Paths);
-            foreach (string path in NormalizeInputs(inputs))
-                if (Directory.Exists(path))
-                {
-                    foreach (string folder in ConversionService.EnumerateFolders(path, recurse))
-                    foreach (string file in Directory.GetFiles(folder).Where(p => InputExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase))) files.Add(file);
-                }
-                else files.Add(path);
-            // Selecting the CDG selects its accompanying audio, but never causes duplicate writes.
-            foreach (string cdg in files.Where(p => Path.GetExtension(p).Equals(".cdg", StringComparison.OrdinalIgnoreCase)).ToArray())
-            {
-                var audio = Directory.GetFiles(Path.GetDirectoryName(cdg)!).Where(p => MediaExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)
-                    && Path.GetFileNameWithoutExtension(p).Equals(Path.GetFileNameWithoutExtension(cdg), StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (audio.Length == 1) { files.Remove(cdg); files.Add(audio[0]); }
-            }
-            var result = new List<TaggingPreview>();
-            report?.Invoke(0, files.Count);
-            foreach (string path in files.Order(InputSelection.Paths))
-            {
-                token.ThrowIfCancellationRequested();
-                try
-                {
-                    RunSession.CheckPlainPath(path);
-                    string hash = RecoveryFingerprint.Hash(path);
-                    string extension = Path.GetExtension(path).ToLowerInvariant();
-                    if (extension is ".bin" or ".cdg") throw new NotSupportedException("BIN and CDG have no standard metadata fields. Tag their audio or a converted media file instead.");
-                    var tags = template?.Parse(Path.GetFileNameWithoutExtension(path));
-                    KaraokeTags existing;
-                    if (extension == ".zip")
-                    {
-                        string temporary = Path.Combine(Path.GetTempPath(), "KaraokeToolkitTagging", Guid.NewGuid().ToString("N"));
-                        Directory.CreateDirectory(temporary);
-                        try
-                        {
-                            string copy = Path.Combine(temporary, Path.GetFileName(path));
-                            File.Copy(path, copy);
-                            var pair = await KaraokeArchive.ExtractAsync(copy, token);
-                            existing = ReadTags(pair.Audio);
-                        }
-                        finally { Directory.Delete(temporary, true); }
-                    }
-                    else existing = ReadTags(path);
-                    if (hash != RecoveryFingerprint.Hash(path)) throw new IOException("Source changed while previewing.");
-                    result.Add(new(path, tags, existing, null, hash));
-                }
-                catch (Exception error) when (error is not OperationCanceledException)
-                { result.Add(new(path, null, null, error.Message, null)); }
-                report?.Invoke(result.Count, files.Count);
-            }
-            return (IReadOnlyList<TaggingPreview>)result;
-        }, token);
-
-    public static IEnumerable<TaggingPreview> PlanPreview(IReadOnlyList<TaggingPreview> sources, string pattern)
-    {
-        var template = new FilenameTagPattern(pattern);
-        foreach (var source in sources)
-        {
-            if (source.Error != null)
-            {
-                yield return source;
-                continue;
-            }
-            TaggingPreview row;
-            try { row = source with { Tags = template.Parse(Path.GetFileNameWithoutExtension(source.Path)) }; }
-            catch (Exception error) when (error is FormatException or ArgumentException or System.Text.RegularExpressions.RegexMatchTimeoutException)
-            { row = source with { Error = error.Message }; }
-            yield return row;
-        }
-    }
-
-    /// <summary>Checkpoints the supplied preview and publishes verified tag updates from staged copies.</summary>
+    /// <summary>Checkpoints the approved items and publishes verified tag updates from staged copies.</summary>
     /// <remarks>Checks saved fingerprints before writing and verifies media payload preservation.
     /// Completed files remain published if a later file fails or the run is cancelled.</remarks>
-    public Task<ConversionResult> ApplyAsync(IReadOnlyList<TaggingPreview> preview, TaggingOptions options,
+    public Task<ConversionResult> ApplyAsync(IReadOnlyList<TaggingPlanItem> items, TaggingOptions options,
         ConversionOptions processing, IProgress<ConversionProgress>? progress = null, CancellationToken token = default,
         bool continueBatchAfterRecovery = true,
         RecoveryVerificationMode verificationMode = OperationCapabilities.DefaultFileWriteRecoveryVerification)
         => Task.Run(async () =>
         {
             if (!Enum.IsDefined(verificationMode)) throw new ArgumentOutOfRangeException(nameof(verificationMode));
-            if (preview.Count == 0 || token.IsCancellationRequested) return new ConversionResult([], token.IsCancellationRequested);
-            var roots = preview.Select(p => Path.GetDirectoryName(Path.GetFullPath(p.Path))!).Distinct(InputSelection.Paths).ToArray();
+            if (items.Count == 0 || token.IsCancellationRequested) return new ConversionResult([], token.IsCancellationRequested);
+            var roots = items.Select(p => Path.GetDirectoryName(Path.GetFullPath(p.Path))!).Distinct(InputSelection.Paths).ToArray();
             string? workspaceRoot = roots.FirstOrDefault(WorkflowMoves.IsAvailableFolder);
             if (workspaceRoot == null)
-                return new ConversionResult(preview.Select(item => new ConversionFileResult(item.Path,
+                return new ConversionResult(items.Select(item => new ConversionFileResult(item.Path,
                     item.CanApply ? ConversionStatus.Failed : ConversionStatus.Skipped, [], item.Error ?? "Source folder is unavailable.")).ToArray(),
-                    false) { Found = preview.Count };
+                    false) { Found = items.Count };
             WorkflowMoves.CheckApprovedRecovery(recovery, roots, token);
             using var session = new WorkflowSession(recovery, new WorkflowData
             {
                 Kind = RecoveryKind.Tagging, Roots = roots.Where(root => !InputSelection.Paths.Equals(root, workspaceRoot)).Prepend(workspaceRoot).ToArray(),
-                Inputs = preview.Select(p => p.Path).ToArray(),
+                Inputs = items.Select(p => p.Path).ToArray(),
                 SaveResumableRun = continueBatchAfterRecovery, VerificationMode = verificationMode,
-                TagFiles = preview.ToArray(), TagOptions = options, Processing = processing
+                TagFiles = items.ToArray(), TagOptions = options, Processing = processing
             });
             return await ApplyCoreAsync(session, progress, token);
         });
 
-    /// <summary>Resolves pending tag publication and continues the saved preview, retaining completed file results.</summary>
+    /// <summary>Resolves pending tag publication and continues the saved plan, retaining completed file results.</summary>
     public Task<ConversionResult> ResumeAsync(RecoveryJob job, IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
         => Task.Run(async () =>
         {
@@ -197,16 +93,16 @@ public sealed class KaraokeTaggingService(RecoveryStore? recovery = null)
         });
 
     /// <summary>Uses the recipe's checkpoint so tagging never creates a competing recovery prompt.
-    /// The generated preview is frozen before the first write and reused on recovery.</summary>
+    /// The generated plan is saved before the first write and reused on recovery.</summary>
     internal async Task<ConversionResult> ApplyRecipeStepAsync(IReadOnlyList<string> inputs, string pattern, TaggingOptions options,
         ConversionOptions processing, IProgress<ConversionProgress>? progress, CancellationToken token)
     {
         var session = WorkflowSession.Current.Value;
         if (session == null)
-            return await ApplyAsync(await PreviewAsync(inputs, pattern, processing.RecurseFolders, token), options, processing, progress, token);
+            return await ApplyAsync(await PlanAsync(inputs, pattern, processing.RecurseFolders, token), options, processing, progress, token);
         if (!session.Data.TagStepStarted)
         {
-            session.Data.TagFiles = (await PreviewAsync(inputs, pattern, processing.RecurseFolders, token)).ToArray();
+            session.Data.TagFiles = (await PlanAsync(inputs, pattern, processing.RecurseFolders, token)).ToArray();
             session.Data.TagOptions = options; session.Data.Processing = processing;
             session.Data.TagStepStarted = true; session.Save();
         }
@@ -216,12 +112,12 @@ public sealed class KaraokeTaggingService(RecoveryStore? recovery = null)
     private async Task<ConversionResult> ApplyCoreAsync(WorkflowSession session, IProgress<ConversionProgress>? progress, CancellationToken token, bool finish = true)
     {
             session.Enter();
-            var preview = session.Data.TagFiles;
+            var items = session.Data.TagFiles;
             var options = session.Data.TagOptions;
             var processing = session.Data.Processing;
             var clock = Stopwatch.StartNew();
             var results = session.Data.TagResults.Values.ToList();
-            foreach (var item in preview)
+            foreach (var item in items)
             {
                 if (session.Data.TagResults.ContainsKey(item.Path)) continue;
                 if (token.IsCancellationRequested) break;
@@ -259,12 +155,12 @@ public sealed class KaraokeTaggingService(RecoveryStore? recovery = null)
                     results.Add(new(item.Path, ConversionStatus.Failed, [], error.Message));
                 }
                 session.Data.TagResults[item.Path] = results[^1]; session.Save();
-                progress?.Report(new(100, results.Count * 100 / Math.Max(1, preview.Length), preview.Length, results.Count,
+                progress?.Report(new(100, results.Count * 100 / Math.Max(1, items.Length), items.Length, results.Count,
                     "Processing: " + item.Path, clock.Elapsed.ToString(@"hh\:mm\:ss"))
                     { ActivitySource = item.Path, ActivityLabel = "Processing" });
             }
             if (finish) session.Finish();
-            return new ConversionResult(results, token.IsCancellationRequested) { Found = preview.Length, Elapsed = clock.Elapsed };
+            return new ConversionResult(results, token.IsCancellationRequested) { Found = items.Length, Elapsed = clock.Elapsed };
     }
 
     internal static KaraokeTags ReadTags(string path)

@@ -1,4 +1,4 @@
-namespace KaraokeToolkit.Core.Audio;
+namespace KaraokeToolkit.Core.Audio.Adjustment;
 
 public enum AudioGainMode { Loudness, Peak, Offset }
 
@@ -29,16 +29,4 @@ public sealed record AudioKeyOptions
     {
         if (Semitones is < -12 or > 12) throw new ArgumentException("Choose between −12 and +12 semitones.");
     }
-}
-
-public enum AudioGainStatus { Ready, Limited, Skipped, Blocked }
-
-public sealed record AudioGainRow(string Source, string? Output, string? GraphicsOutput, double? CurrentLufs,
-    double? CurrentPeakDbtp, double? EstimatedLufs, double? EstimatedPeakDbtp, double? GainDb,
-    AudioGainStatus Status, string Message)
-{
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public int? Semitones { get; init; }
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public TimeSpan? SourceDuration { get; init; }
 }

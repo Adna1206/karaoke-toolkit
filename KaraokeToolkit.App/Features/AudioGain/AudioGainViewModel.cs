@@ -7,7 +7,8 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KaraokeToolkit.App.Shared;
-using KaraokeToolkit.Core.Audio;
+using KaraokeToolkit.App.Shared.Previews;
+using KaraokeToolkit.Core.Audio.Adjustment;
 using KaraokeToolkit.Core.Conversion;
 
 namespace KaraokeToolkit.App.Features.AudioGain;

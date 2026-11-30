@@ -3,12 +3,12 @@ using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.DiscRipping;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.App.Features.Main;
-using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.Flattening;
 using KaraokeToolkit.Tests.Support;
 
 namespace KaraokeToolkit.Tests.FileOperations;
 
-public class FlattenFolderLayerTests
+public class FolderFlatteningServiceTests
 {
     [Fact]
     public async Task ReportsRecoveryPreparationBeforeMoveProgress()
@@ -18,7 +18,7 @@ public class FlattenFolderLayerTests
         File.WriteAllText(Path.Combine(child, "song.mp3"), "audio");
         var events = new List<ConversionProgress>();
 
-        var result = await new FlattenFolderLayer().RunAsync([root], new SynchronousProgress<ConversionProgress>(events.Add));
+        var result = await new FolderFlatteningService().RunAsync([root], new SynchronousProgress<ConversionProgress>(events.Add));
 
         Assert.Equal(2, result.Succeeded);
         Assert.True(events[0].IsIndeterminate);
@@ -39,7 +39,7 @@ public class FlattenFolderLayerTests
         File.SetAttributes(parent, File.GetAttributes(parent) | FileAttributes.ReadOnly);
         File.SetAttributes(album, File.GetAttributes(album) | FileAttributes.ReadOnly);
 
-        var result = await new FlattenFolderLayer().RunAsync([root], scope: FolderFlattenScope.AllLayers);
+        var result = await new FolderFlatteningService().RunAsync([root], scope: FolderFlattenScope.AllLayers);
 
         Assert.Equal(2, result.Succeeded);
         Assert.False(Directory.Exists(parent));
@@ -56,7 +56,7 @@ public class FlattenFolderLayerTests
         Directory.CreateDirectory(sibling);
         using var lease = FileTransaction.AcquireLease(parent);
 
-        var result = await new FlattenFolderLayer().RunAsync([root], scope: FolderFlattenScope.AllLayers);
+        var result = await new FolderFlatteningService().RunAsync([root], scope: FolderFlattenScope.AllLayers);
 
         Assert.Equal(1, result.Failed);
         Assert.True(Directory.Exists(child));
@@ -113,7 +113,7 @@ public class FlattenFolderLayerTests
         Directory.CreateDirectory(Path.Combine(root, "Two"));
         File.WriteAllText(Path.Combine(root, "Two", "song.cdg"), "second graphics");
 
-        var result = await new FlattenFolderLayer().RunAsync([root]);
+        var result = await new FolderFlatteningService().RunAsync([root]);
 
         Assert.Equal("original", File.ReadAllText(Path.Combine(root, "song.mp3")));
         Assert.Equal("duplicate", File.ReadAllText(Path.Combine(root, "One", "song.mp3")));
@@ -133,9 +133,9 @@ public class FlattenFolderLayerTests
         File.WriteAllText(Path.Combine(child, "Deep", "track.txt"), "track");
         string file = Path.Combine(root, "root.txt");
         File.WriteAllText(file, "root");
-        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => new FlattenFolderLayer().RunAsync([file]));
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => new FolderFlatteningService().RunAsync([file]));
 
-        var result = await new FlattenFolderLayer().RunAsync([root, child]);
+        var result = await new FolderFlatteningService().RunAsync([root, child]);
 
         Assert.Equal(0, result.Failed);
         Assert.True(File.Exists(Path.Combine(root, "Deep", "track.txt")));
@@ -149,7 +149,7 @@ public class FlattenFolderLayerTests
         string root = TestMediaFixture.NewFolder();
         Directory.CreateDirectory(Path.Combine(root, "Damaged"));
         File.WriteAllText(Path.Combine(root, "Damaged", "song.mp3"), "keep");
-        var result = await new FlattenFolderLayer().RunAsync([root]);
+        var result = await new FolderFlatteningService().RunAsync([root]);
         Assert.Equal(0, result.Succeeded);
         Assert.Equal(2, result.Skipped);
         Assert.True(File.Exists(Path.Combine(root, "Damaged", "song.mp3")));
@@ -212,7 +212,7 @@ public class FlattenFolderLayerTests
         File.WriteAllText(Path.Combine(deep, "duplicate.txt"), "duplicate");
         File.WriteAllText(Path.Combine(deep, "unique.txt"), "unique");
 
-        var result = await new FlattenFolderLayer().RunAsync([root], scope: FolderFlattenScope.AllLayers);
+        var result = await new FolderFlatteningService().RunAsync([root], scope: FolderFlattenScope.AllLayers);
 
         Assert.Equal(0, result.Failed);
         Assert.Equal("original", File.ReadAllText(Path.Combine(root, "duplicate.txt")));
@@ -231,7 +231,7 @@ public class FlattenFolderLayerTests
         File.WriteAllText(Path.Combine(damaged, "song.mp3"), "keep");
         File.WriteAllText(Path.Combine(root, "Album", "other.txt"), "move");
 
-        var result = await new FlattenFolderLayer().RunAsync([root], scope: FolderFlattenScope.AllLayers);
+        var result = await new FolderFlatteningService().RunAsync([root], scope: FolderFlattenScope.AllLayers);
 
         Assert.Equal(0, result.Failed);
         Assert.True(File.Exists(Path.Combine(damaged, "song.mp3")));
@@ -251,7 +251,7 @@ public class FlattenFolderLayerTests
         using var cancellation = new CancellationTokenSource();
         var progress = new ImmediateProgress(value => { if (value.Completed == 1) cancellation.Cancel(); });
 
-        var result = await new FlattenFolderLayer().RunAsync([root], progress, cancellation.Token, FolderFlattenScope.AllLayers);
+        var result = await new FolderFlatteningService().RunAsync([root], progress, cancellation.Token, FolderFlattenScope.AllLayers);
 
         Assert.True(result.Cancelled);
         Assert.True(File.Exists(Path.Combine(root, "a.txt")));

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using KaraokeToolkit.App.Shared.Previews;
 
 namespace KaraokeToolkit.App.Shared;
 

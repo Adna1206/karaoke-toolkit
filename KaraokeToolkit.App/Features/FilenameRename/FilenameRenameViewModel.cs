@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KaraokeToolkit.App.Shared;
+using KaraokeToolkit.App.Shared.Previews;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Naming;
 using System;
@@ -9,6 +10,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 
 namespace KaraokeToolkit.App.Features.FilenameRename;
 
@@ -33,7 +35,7 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
     private const string DefaultPattern = KaraokeFilenamePattern.DiscIdTrackArtistTitle;
     private const string DiscTrackTitleArtist = "%DISC%-%TRACK% %TITLE% - %ARTIST%";
     private readonly bool initialRecurse = recurse;
-    private readonly PreviewWork<FilenameRenameService.PreviewSnapshot> work = new();
+    private readonly PreviewWork<FilenameRenameService.InputSnapshot> work = new();
     private FilenameRenameSubmission? preview;
 
     public IReadOnlyList<string> SourcePatterns { get; } = patterns.Append(DiscTrackTitleArtist).Distinct(StringComparer.Ordinal).ToArray();
@@ -107,14 +109,14 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
         PreviewProgress.Begin(status => Status = status);
         try
         {
-            if (!refresh) await Task.Delay(PreviewWork<FilenameRenameService.PreviewSnapshot>.EditDelay, cancellation);
-            var scan = work.ReadAsync(scanToken => Task.Run(() => FilenameRenameService.ReadPreview(inputs, scanToken), scanToken), cancellation);
+            if (!refresh) await Task.Delay(PreviewWork<FilenameRenameService.InputSnapshot>.EditDelay, cancellation);
+            var scan = work.ReadAsync(scanToken => Task.Run(() => FilenameRenameService.ReadInputs(inputs, scanToken), scanToken), cancellation);
             if (!scan.IsCompleted) Status = "Scanning inputs…";
             var snapshot = await scan;
             Status = "Planning filenames…";
             var result = await Task.Run(() =>
             {
-                var plan = FilenameRenameService.PlanPreview(request, snapshot, cancellation);
+                var plan = FilenameRenameService.Plan(request, snapshot, cancellation);
                 var changes = new List<FilenameRenamePreviewRow>();
                 var skipped = new List<FilenameRenamePreviewRow>();
                 foreach (var item in plan.Items)
@@ -128,8 +130,8 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
             }, cancellation);
             cancellation.ThrowIfCancellationRequested();
             preview = new(request, result.plan);
-            Selection.SetChoices(result.changes.Select(row => FilenameRenameService.ApprovalGroup(row.Item.Source)));
-            Changes = result.changes.Select(row => row with { Approval = Selection.Choice(FilenameRenameService.ApprovalGroup(row.Item.Source)) }).ToArray();
+            Selection.SetChoices(result.changes.Select(row => KaraokeCompanions.ApprovalGroup(row.Item.Source)));
+            Changes = result.changes.Select(row => row with { Approval = Selection.Choice(KaraokeCompanions.ApprovalGroup(row.Item.Source)) }).ToArray();
             Issues = result.skipped;
             Status = $"{Changes.Count} ready · {Issues.Count} skipped";
             StatusSeverity = Changes.Count == 0 || HasIssues ? StatusKind.Warning : StatusKind.Success;
@@ -159,6 +161,6 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
 
     internal FilenameRenameSubmission? BuildSubmission() => CanApply && preview is { } approved
         ? approved with { Plan = new(approved.Plan.Items.Where(item => item.Destination == null ||
-            Selection.Includes(FilenameRenameService.ApprovalGroup(item.Source))).ToArray()) }
+            Selection.Includes(KaraokeCompanions.ApprovalGroup(item.Source))).ToArray()) }
         : null;
 }

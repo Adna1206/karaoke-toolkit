@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace KaraokeToolkit.App.Shared;
+namespace KaraokeToolkit.App.Shared.Previews;
 
 /// <summary>Coordinates preview requests on the UI thread. Edits replace the plan and reuse the input scan.</summary>
 internal sealed class PreviewWork<TSnapshot>

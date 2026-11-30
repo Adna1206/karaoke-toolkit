@@ -6,6 +6,7 @@ using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Recipes;
 using KaraokeToolkit.Core.Tagging;
 using KaraokeToolkit.Core.Audio;
+using KaraokeToolkit.Core.Audio.Adjustment;
 
 namespace KaraokeToolkit.Core.Recovery;
 
@@ -34,7 +35,7 @@ internal sealed record WorkflowData
     public OperationIdValue? OperationId { get; set; }
     public bool CopyGrouping { get; set; }
     public List<WorkflowMoveGroup>? Moves { get; set; }
-    public TaggingPreview[] TagFiles { get; set; } = [];
+    public TaggingPlanItem[] TagFiles { get; set; } = [];
     public bool TagStepStarted { get; set; }
     public TaggingOptions TagOptions { get; set; } = new();
     public ConversionOptions Processing { get; set; } = new();

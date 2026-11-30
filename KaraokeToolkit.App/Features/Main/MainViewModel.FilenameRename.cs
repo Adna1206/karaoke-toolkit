@@ -4,6 +4,7 @@ using KaraokeToolkit.Core.Reporting;
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 
 namespace KaraokeToolkit.App.Features.Main;
 
@@ -32,12 +33,12 @@ public partial class MainViewModel
                 MoveRecoveryVerification, SaveResumableRun, run.Progress, run.Token, CheckTiming, RecoveryVerification, Options);
             run.StopProgress();
             LastReport = CompletionReport.FromConversion(title, result) with { ReportType = "Filename Rename Report" };
-            CompleteActivityItemCount(result);
+            ActivityLog.Complete(result);
             Status = $"{(result.Cancelled ? "Rename cancelled" : "Rename finished")} · {result.Succeeded} renamed · {result.Skipped} skipped · {result.Failed} failed";
             StatusOutcome = RunStatusSummary.From(result);
             if (!result.Cancelled) Progress = TotalProgress = 100;
-            AppendActivityIssues(result.Files);
-            AddActivity(Status);
+            ActivityLog.AppendIssues(result.Files);
+            ActivityLog.Add(Status);
         }
         catch (OperationCanceledException)
         {

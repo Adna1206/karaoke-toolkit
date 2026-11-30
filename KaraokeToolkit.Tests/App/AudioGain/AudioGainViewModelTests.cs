@@ -1,6 +1,7 @@
 using KaraokeToolkit.App.Features.Main;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Tests.Benchmarks;
+using KaraokeToolkit.Core.Audio.Adjustment;
 
 namespace KaraokeToolkit.Tests.App.AudioGain;
 

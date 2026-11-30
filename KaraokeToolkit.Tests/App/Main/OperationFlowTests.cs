@@ -20,10 +20,10 @@ public class OperationFlowTests
     {
         var model = new MainViewModel(Settings());
 
-        model.UpdateActivityEstimate(new ProcessingEstimate(seconds, 2));
-        Assert.Equal(expected, model.RemainingTime);
-        model.UpdateActivityEstimate(null);
-        Assert.Equal("—", model.RemainingTime);
+        model.ActivityLog.UpdateEstimate(new ProcessingEstimate(seconds, 2));
+        Assert.Equal(expected, model.ActivityLog.RemainingTime);
+        model.ActivityLog.UpdateEstimate(null);
+        Assert.Equal("—", model.ActivityLog.RemainingTime);
     }
 
     [Fact]
@@ -34,12 +34,12 @@ public class OperationFlowTests
             { ShowInActivity = false, IsIndeterminate = true };
 
         model.Report(progress);
-        Assert.Equal($"{1234:N0} items found", model.ActivityItemCount);
+        Assert.Equal($"{1234:N0} items found", model.ActivityLog.ItemCount);
         model.Report(progress with { IsIndeterminate = false });
-        Assert.Equal($"0 of {1234:N0} items", model.ActivityItemCount);
+        Assert.Equal($"0 of {1234:N0} items", model.ActivityLog.ItemCount);
         model.Report(progress with { IsIndeterminate = false, Completed = 7 });
-        Assert.Equal($"7 of {1234:N0} items", model.ActivityItemCount);
-        Assert.Empty(model.Activity);
+        Assert.Equal($"7 of {1234:N0} items", model.ActivityLog.ItemCount);
+        Assert.Empty(model.ActivityLog.Entries);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class OperationFlowTests
         await model.StartCommand.ExecuteAsync(null);
 
         Assert.True(model.LastReport!.Cancelled);
-        Assert.Equal("1 of 2 items", model.ActivityItemCount);
+        Assert.Equal("1 of 2 items", model.ActivityLog.ItemCount);
         Assert.Equal("existing", File.ReadAllText(conflict));
     }
 
@@ -78,7 +78,7 @@ public class OperationFlowTests
         await model.ValidateCommand.ExecuteAsync(null);
 
         Assert.Single(model.LastReport!.Entries);
-        Assert.Equal(expected, model.ActivityItemCount);
+        Assert.Equal(expected, model.ActivityLog.ItemCount);
     }
     [Fact]
     public async Task RestoreOperationOpensPickerWithoutSourceAndDoesNotRunValidation()
@@ -140,7 +140,7 @@ public class OperationFlowTests
         await model.StartCommand.ExecuteAsync(null);
 
         Assert.False(model.IsBusy);
-        Assert.Contains(model.Activity, row => row.Message == "Processing: BKD33601 - Artist - Title.zip");
+        Assert.Contains(model.ActivityLog.Entries, row => row.Message == "Processing: BKD33601 - Artist - Title.zip");
         Assert.Equal("Succeeded", Assert.Single(model.LastReport!.Entries).Status);
         Assert.False(File.Exists(source));
         Assert.Equal("content", File.ReadAllText(Path.Combine(destination, "BKD-33601 to BKD-33650", Path.GetFileName(source))));

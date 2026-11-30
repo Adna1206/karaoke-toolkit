@@ -1,11 +1,13 @@
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.Flattening;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Reporting;
 using KaraokeToolkit.Core.Validation;
 using KaraokeToolkit.Core.Tagging;
 using System.Diagnostics;
+using KaraokeToolkit.Core.FileOperations.AlphabeticalGrouping;
 
 namespace KaraokeToolkit.Core.Recipes;
 
@@ -52,7 +54,7 @@ public sealed class RecipeStepExecutor(RecoveryStore? recovery = null,
             return await new AlphabeticalOrganizer().RunAsync(inputs,
                 operation.Id == "OrganizeFiles" ? AlphabeticalOrganizeScope.Files : AlphabeticalOrganizeScope.Folders,
                 progress, token, step.IgnoreLeadingThe);
-        return await new FlattenFolderLayer().RunAsync(inputs, progress, token,
+        return await new FolderFlatteningService().RunAsync(inputs, progress, token,
             operation.Id == "FlattenAllLayers" ? FolderFlattenScope.AllLayers : FolderFlattenScope.OneLayer);
     }
 }

@@ -5,7 +5,7 @@ using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Naming;
 using KaraokeToolkit.Core.Recovery;
 
-namespace KaraokeToolkit.Core.FileOperations;
+namespace KaraokeToolkit.Core.FileOperations.TrackGrouping;
 
 public sealed record TrackGroupingOptions
 {
@@ -24,13 +24,7 @@ public sealed record TrackGroupingOptions
     public string Mask { get; init; } = "x";
 }
 
-public sealed record TrackGroupingItem(string Source, string Destination, bool IsDirectory);
-
-public sealed record TrackGroupingIssue(string Source, string Message, bool IsConflict);
-
-public sealed record TrackGroupingPlan(IReadOnlyList<TrackGroupingItem> Items, IReadOnlyList<TrackGroupingIssue> Issues);
-
-public enum TrackGroupingPreviewStage
+public enum TrackGroupingPlanningStage
 {
     Grouping,
     BuildingGroups,
@@ -87,15 +81,15 @@ public static partial class TrackGroupingPlanner
         => Plan(inputs, outputFolder, options, token, null);
 
     public static TrackGroupingPlan Plan(IReadOnlyList<string> inputs, string outputFolder, TrackGroupingOptions options,
-        CancellationToken token, Action<TrackGroupingPreviewStage, int, int>? report) =>
+        CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report) =>
         Plan(inputs, outputFolder, options, token, report, null);
 
-    public static TrackGroupingPlan PlanPreview(InputScan scan, string outputFolder, TrackGroupingOptions options,
-        CancellationToken token, Action<TrackGroupingPreviewStage, int, int>? report) =>
+    public static TrackGroupingPlan Plan(InputScan scan, string outputFolder, TrackGroupingOptions options,
+        CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report) =>
         Plan(scan.Inputs, outputFolder, options, token, report, scan);
 
     private static TrackGroupingPlan Plan(IReadOnlyList<string> inputs, string outputFolder, TrackGroupingOptions options,
-        CancellationToken token, Action<TrackGroupingPreviewStage, int, int>? report, InputScan? scan)
+        CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report, InputScan? scan)
     {
         Validate(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputFolder);
@@ -152,7 +146,7 @@ public static partial class TrackGroupingPlanner
         foreach (string source in sources.Order(Paths))
         {
             token.ThrowIfCancellationRequested();
-            report?.Invoke(TrackGroupingPreviewStage.Grouping, grouped++, sources.Count);
+            report?.Invoke(TrackGroupingPlanningStage.Grouping, grouped++, sources.Count);
             bool directory = scan?.IsDirectory(source) ?? Directory.Exists(source);
             if (Ancestors(source).Any(sources.Contains))
             {
@@ -194,7 +188,7 @@ public static partial class TrackGroupingPlanner
             candidates.Add(new(source, directory, group, levels));
         }
 
-        report?.Invoke(TrackGroupingPreviewStage.BuildingGroups, 0, 0);
+        report?.Invoke(TrackGroupingPlanningStage.BuildingGroups, 0, 0);
         var children = new Dictionary<string, HashSet<string>>(Paths);
         foreach (var candidate in candidates)
         {
@@ -217,7 +211,7 @@ public static partial class TrackGroupingPlanner
         foreach (var candidate in candidates)
         {
             token.ThrowIfCancellationRequested();
-            report?.Invoke(TrackGroupingPreviewStage.CheckingDestinations, checkedDestinations++, candidates.Count);
+            report?.Invoke(TrackGroupingPlanningStage.CheckingDestinations, checkedDestinations++, candidates.Count);
             string logicalParent = output;
             string destinationParent = output;
             for (int i = 0; i < candidate.Levels.Length; i++)
@@ -245,7 +239,7 @@ public static partial class TrackGroupingPlanner
                 issues.Add(new(candidate.Source, "Destination already exists: " + target, true));
         }
 
-        report?.Invoke(TrackGroupingPreviewStage.CheckingConflicts, 0, 0);
+        report?.Invoke(TrackGroupingPlanningStage.CheckingConflicts, 0, 0);
         foreach (string folder in groupFolders.Order(Paths))
         {
             if (checkDestination && (scan == null ? File.Exists(folder) : scan.CheckDestinationPath(folder) == false))
@@ -441,7 +435,7 @@ public static partial class TrackGroupingPlanner
         }
     }
 
-    // Retain errors with their entries so a shallow preview can ignore problems
+    // Retain errors with their entries so a shallow plan can ignore problems
     // in descendants that only a recursive or whole-folder plan would need.
     public sealed class InputScan
     {

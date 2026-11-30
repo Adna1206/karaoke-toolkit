@@ -109,7 +109,7 @@ internal static class WorkflowMoves
 
     internal static bool IsApprovedSource(IReadOnlyList<string> selected, string source, bool includeCompanions) =>
         selected.Any(input => WorkflowSession.IsWithin(input, source) ||
-            includeCompanions && FilenameRenameService.IsPairMember(input) && FilenameRenameService.IsPairMember(source) &&
+            includeCompanions && KaraokeCompanions.IsMember(input) && KaraokeCompanions.IsMember(source) &&
             InputSelection.Paths.Equals(Path.GetDirectoryName(input), Path.GetDirectoryName(source)) &&
             StringComparer.OrdinalIgnoreCase.Equals(Path.GetFileNameWithoutExtension(input), Path.GetFileNameWithoutExtension(source)));
 
@@ -406,7 +406,7 @@ internal static class WorkflowMoves
     private static bool HasUnexpectedRenameCompanion(WorkflowMoveGroup group)
     {
         string? target = group.Items.Where(move => !move.Directory && move.Target != null).Select(move => move.Target!)
-            .FirstOrDefault(FilenameRenameService.IsPairMember);
+            .FirstOrDefault(KaraokeCompanions.IsMember);
         if (target == null) return false;
         string stem = Path.GetFileNameWithoutExtension(target);
         var expected = group.Items.Select(move => MovePathExists(move, move.Source, true) ? move.Source : move.Target!)
@@ -417,7 +417,7 @@ internal static class WorkflowMoves
     private static bool HasUnexpectedFlattenSourceCompanion(WorkflowMoveGroup group)
     {
         string? source = group.Items.Where(move => !move.Directory).Select(move => move.Source)
-            .FirstOrDefault(FilenameRenameService.IsPairMember);
+            .FirstOrDefault(KaraokeCompanions.IsMember);
         if (source == null) return false;
         var expected = group.Items.Select(move => move.Source).ToHashSet(InputSelection.Paths);
         return HasUnplannedCompanion(source, Path.GetFileNameWithoutExtension(source), expected);
@@ -425,7 +425,7 @@ internal static class WorkflowMoves
 
     private static bool HasUnplannedCompanion(string member, string stem, HashSet<string> expected) =>
         Directory.EnumerateFiles(Path.GetDirectoryName(member)!, stem + ".*", RenameLookupOptions).Any(path =>
-            FilenameRenameService.IsPairMember(path) && !expected.Contains(path) &&
+            KaraokeCompanions.IsMember(path) && !expected.Contains(path) &&
             Path.GetFileNameWithoutExtension(path).Equals(stem, StringComparison.OrdinalIgnoreCase));
 
     private static void DeleteEmptyFolder(string path, FileAttributes attributes)

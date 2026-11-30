@@ -3,6 +3,7 @@ using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Naming;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 
 namespace KaraokeToolkit.Tests.FileOperations;
 
@@ -23,7 +24,7 @@ public class FilenameRenameServiceTests
         var service = new FilenameRenameService(store);
         var request = new FilenameRenameRequest([audio], SourcePattern, KaraokeFilenamePattern.DiscIdTrackArtistTitle);
 
-        var plan = await service.PreviewAsync(request);
+        var plan = await service.PlanAsync(request);
         Assert.True(plan.CanApply);
         Assert.Equal(new[] { After + ".cdg", After + ".MP3" }.Order(StringComparer.OrdinalIgnoreCase),
             plan.Items.Select(row => Path.GetFileName(row.Destination)).Order(StringComparer.OrdinalIgnoreCase));
@@ -50,9 +51,9 @@ public class FilenameRenameServiceTests
             RemoveDiscWhitespace: true);
 
         Assert.True(request.UppercaseDisc);
-        var uppercase = await service.PreviewAsync(request);
+        var uppercase = await service.PlanAsync(request);
         Assert.Equal(After + ".mp3", Path.GetFileName(Assert.Single(uppercase.Items).Destination));
-        var originalCase = await service.PreviewAsync(request with { UppercaseDisc = false });
+        var originalCase = await service.PlanAsync(request with { UppercaseDisc = false });
         Assert.Equal("Hazz20-02 - Tom Paxton - I Can't Help But Wonder Where I'm Bound.mp3",
             Path.GetFileName(Assert.Single(originalCase.Items).Destination));
     }
@@ -69,7 +70,7 @@ public class FilenameRenameServiceTests
         var request = new FilenameRenameRequest([audio], KaraokeFilenamePattern.DiscIdTrackArtistTitle,
             KaraokeFilenamePattern.DiscIdTrackArtistTitle);
 
-        var plan = await service.PreviewAsync(request);
+        var plan = await service.PlanAsync(request);
         Assert.True(plan.CanApply);
         var result = await service.ApplyAsync(request, plan, RecoveryVerificationMode.XxHash128, true);
 
@@ -87,10 +88,10 @@ public class FilenameRenameServiceTests
         var service = new FilenameRenameService(new RecoveryStore(TestMediaFixture.NewFolder()));
         var request = new FilenameRenameRequest([graphics], SourcePattern, KaraokeFilenamePattern.DiscIdTrackArtistTitle,
             RemoveDiscWhitespace: true);
-        var approved = await service.PreviewAsync(request);
+        var approved = await service.PlanAsync(request);
 
         string occupied = Write(folder, After + ".flac", "unrelated audio");
-        var current = await service.PreviewAsync(request);
+        var current = await service.PlanAsync(request);
         Assert.False(current.CanApply);
         Assert.All(current.Items, item =>
         {
@@ -114,7 +115,7 @@ public class FilenameRenameServiceTests
         var service = new FilenameRenameService(new RecoveryStore(TestMediaFixture.NewFolder()));
         var request = new FilenameRenameRequest([folder], KaraokeFilenamePattern.DiscIdTrackArtistTitle, "%TITLE%");
 
-        var duplicate = await service.PreviewAsync(request);
+        var duplicate = await service.PlanAsync(request);
         Assert.False(duplicate.CanApply);
         Assert.All(duplicate.Items, item =>
         {
@@ -122,7 +123,7 @@ public class FilenameRenameServiceTests
             Assert.Contains("Multiple inputs", item.Issue);
         });
 
-        var missing = await service.PreviewAsync(request with
+        var missing = await service.PlanAsync(request with
         {
             SourcePattern = KaraokeFilenamePattern.DiscIdArtistTitle,
             DestinationPattern = KaraokeFilenamePattern.DiscIdTrackArtistTitle
@@ -144,7 +145,7 @@ public class FilenameRenameServiceTests
         var service = new FilenameRenameService(new RecoveryStore(TestMediaFixture.NewFolder()));
         var request = new FilenameRenameRequest([audio, first, second, ready], KaraokeFilenamePattern.DiscIdTrackArtistTitle, "%TITLE%");
 
-        var preview = await service.PreviewAsync(request);
+        var preview = await service.PlanAsync(request);
         Assert.True(preview.CanApply);
         Assert.Equal(ready, Assert.Single(preview.Items, item => item.Destination != null).Source);
         var result = await service.ApplyAsync(request, preview, RecoveryVerificationMode.MetadataOnly, true);
@@ -172,7 +173,7 @@ public class FilenameRenameServiceTests
         var service = new FilenameRenameService(new RecoveryStore(TestMediaFixture.NewFolder()));
         var request = new FilenameRenameRequest([audio], SourcePattern, KaraokeFilenamePattern.DiscIdTrackArtistTitle,
             RemoveDiscWhitespace: true);
-        var approved = await service.PreviewAsync(request);
+        var approved = await service.PlanAsync(request);
         var progress = new SynchronousProgress<ConversionProgress>(update =>
         {
             if (update.IsIndeterminate)
