@@ -1,5 +1,19 @@
 # Current handoff
 
+## 2026.11.19 release preparation
+
+2026-11-30, `master`, base `d0644b8`, version 2026.11.19. Uncommitted changes
+bump the shared version and add the [release notes](changelogs/2026.11.19.md)
+and index entry. The notes cover all 16 commits since `v2026.11.18`, including
+the settings reset, recovery journal compatibility and CLI/MCP command changes.
+
+`git diff --check` passed. A local check verified all 33 links and their heading
+anchors across the new notes and changelog index. .NET SDK 10.0.404 MSBuild
+`-getProperty:Version` returned 2026.11.19 for App, Core, CLI, MCP and Tests.
+Release packages and runtime tests were outside this check. When preparing
+downloads, build and verify packages from the intended release commit. Hosted
+package workflow runs and two-version updater verification remain open.
+
 ## Manual package builds
 
 2026-11-30, `master`, base `3c7c48b`, version 2026.11.18.
