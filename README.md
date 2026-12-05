@@ -4,9 +4,8 @@
 </h1>
 
 <p align="center">
-  <strong>Desktop tools for karaoke files and folders.</strong><br>
-  Convert audio/CDG pairs, karaoke ZIPs, and BIN tracks.<br>
-  Adjust key and tempo, edit tags, and organize your library locally.
+  <strong>Organise your karaoke library.</strong><br>
+  Group files and folders, convert karaoke formats, edit tags, and adjust key and tempo on your desktop.
 </p>
 
 <div align="center">
