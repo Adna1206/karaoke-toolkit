@@ -5,8 +5,9 @@ Audio Tools, Organization, and Validation & Reports. Recipes appears when
 saved recipes exist. Category selection lasts for the current session.
 
 - **Names & Tags** includes filename cleanup, pattern renaming, Track ID separators and tagging.
-- **Audio Tools** includes gain normalization and key changes.
-- **Organization** includes Track ID grouping, alphabetical grouping and flattening.
+- **Audio Tools** includes gain normalization, key changes, and tempo changes
+  for Audio+G and video. [Audio Tools guide](audio-gain.md)
+- **Organization** includes Track ID grouping, Disc ID grouping, alphabetical grouping and flattening.
 
 Each operation has a star button to add or remove it from Favourites. This section
 appears at the top only when it has visible operations. Favourites use the same
@@ -144,8 +145,9 @@ Cancellation, failed-item retry and crash recovery use the standard conversion w
 
 ## Selecting items in operation previews
 
-The previews for filename renaming, alphabetical grouping, Track ID grouping,
-tagging, audio gain and key changes start with all ready items checked. Clear a
+The previews for filename renaming, alphabetical grouping, Track ID and Disc ID grouping,
+tagging, and audio adjustment start with ready items checked. Audio+G tempo tracks
+that need catch-up require individual approval. Clear a
 row to leave it out of the run. The checkbox in the table header clears all
 ready rows when they are all checked and selects all when none or some are
 checked. A dash shows a partial selection. The status bar shows the selected
@@ -153,8 +155,10 @@ count when any ready rows are unchecked. The apply button needs at least one
 checked item.
 
 Grouping and renaming select related files together, so a loose audio/CDG pair
-stays together. In the alphabetical and Track ID destination trees, a folder's
+stays together. In the alphabetical, Track ID and Disc ID destination trees, a folder's
 checkbox selects or clears its entire branch, including collapsed items.
+Sibling destinations appear together. Destinations in different locations
+show the paths that distinguish them.
 Skipped items have a separate table with their reasons. Refresh keeps your
 choices for items still in the preview and checks newly found items by default.
 
@@ -179,13 +183,67 @@ You can keep editing while the previous results are visible. **Move items**
 becomes available when the latest preview is ready. Use **Refresh** to rescan
 the inputs. Review the destination tree and skipped items before choosing
 **Move items**. Select a letter folder to include or exclude all its items.
-If the move spans multiple parent folders, the tree shows each destination
-root separately. Hover over an item to see its full source and destination paths.
+Hover over an item to see its full source and destination paths.
 Drag the divider above the skipped items to resize or hide that pane.
 The run uses the approved list. A source that disappeared or a destination
 that became occupied keeps the affected group in place, including a matching
 audio/CDG pair. See [Group by Track ID](track-grouping.md) for numeric
 range and trailing-digit grouping.
+
+## Group by Disc ID
+
+Choose **Organization → Group by Disc ID** with karaoke files or folders selected.
+The preview groups `ABC1234-12 - Artist - Title` and
+`ABC-1234-12 - Artist - Title` into an `ABC1234` folder beside the source files.
+Each source folder has its own groups. **Include subfolders** applies the same
+rule within each scanned folder. Tracks already inside an equivalent Disc ID
+folder stay there, so repeated runs avoid creating nested copies of that folder.
+
+- **Normalize Disc ID in folder names** starts on. It removes the separator
+  between the catalogue prefix and its number for newly generated folders.
+  Turn it off to group by the Disc ID as written in each filename.
+- **Normalize Disc ID in filenames** starts off. Turn it on to change
+  `ABC-1234-12 - Artist - Title` to `ABC1234-12 - Artist - Title`. Leading
+  zeroes, track digits, and the rest of the filename are preserved. Loose audio
+  and CDG files move together.
+- **Rename audio and CDG inside ZIPs** starts on and is available when normalizing
+  filenames. It gives a matching audio/CDG pair the final ZIP's base name while
+  preserving extensions, internal folders, and extras such as artwork. Clear it
+  to normalize the ZIP filename and move the archive byte for byte.
+- **Uppercase Disc ID** starts off. It applies to the normalization options
+  you select. For example, with filename normalization alone,
+  `Abc-1234-12 - Artist - Title` becomes `ABC1234-12 - Artist - Title`
+  inside the `Abc-1234` folder.
+
+**Automatic** expects a leading Disc ID with a catalogue prefix and digits
+followed by a separate track number. If a name such as
+`ABC-1234 - Artist - Title` is ambiguous, choose the matching filename pattern,
+such as `%DISC% - %ARTIST% - %TITLE%`. The destination tree and skipped items
+show the proposed moves, ZIP entry changes and conflicts. Clear any items or
+branches you want to leave in place. Existing destinations are protected and
+ambiguous ZIPs are skipped when renaming entries inside ZIPs.
+
+The approved plan uses [file move recovery](crash-recovery.md). See the
+[CLI](cli.md#disc-id-grouping-and-filename-patterns) and
+[MCP](mcp.md#group-by-disc-id-and-rename-by-filename-pattern) options.
+
+## Change Track ID Separator
+
+Choose **Names & Tags → Change Track ID Separator** with a folder selected.
+Choose **Add hyphen** to change `ABC123 - Artist - Title` to
+`ABC-123 - Artist - Title`, or **Remove hyphen** for the reverse. The
+preview shows the proposed names and groups matching loose audio and CDG
+files for approval.
+
+**Rename audio and CDG inside ZIPs** starts off. Turn it on to give the
+audio and CDG entries in a supported single-track ZIP the new ZIP's base name.
+The preview shows the proposed member names. Extras such as artwork keep
+their original names and contents.
+
+This replaces the separate Add and Remove operations. Use the combined
+operation when recreating affected favourites, scripts and recipe steps.
+Desktop removes unrecognized favourites from the saved list when it loads
+the operation and recipe lists.
 
 ## Rename by Filename Pattern
 
@@ -215,7 +273,9 @@ the same name. If either member's destination is blocked, the whole pair stays
 in place. **Rename Files** runs the ready items and records skip reasons in the
 activity log and report. The run rechecks the approved paths and skips a group
 if its source disappears or a destination becomes occupied. Interrupted
-renames use [file move recovery](crash-recovery.md). Start a new rename in Desktop.
+renames use [file move recovery](crash-recovery.md). See the
+[CLI](cli.md#disc-id-grouping-and-filename-patterns) and
+[MCP](mcp.md#group-by-disc-id-and-rename-by-filename-pattern) options.
 
 **Rename audio and CDG inside ZIPs** starts off for each run. Turn it on to
 give both members the new ZIP's base name while keeping their extensions and
@@ -243,9 +303,9 @@ and removes the folder only if it is empty.
 
 The **Skipped items** table explains occupied names, duplicate destinations,
 and protected or linked items. The run uses the approved final paths and
-rechecks for changes. Cancelling leaves completed moves in place. The desktop
-depth control determines how far to flatten. The existing one-level and
-all-levels operations remain available in the CLI, MCP, and recipes.
+rechecks for changes. Cancelling leaves completed moves in place. Use the
+depth control in Desktop, `--levels` in the CLI, or `flattenLevels` in MCP.
+Recipes offer one-level and all-level steps.
 
 ## Experimental disc ripping
 
@@ -383,4 +443,5 @@ binaries used by a running development instance:
 dotnet test KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj -c Release -p:ArtifactBuildName=StandaloneTests -p:UsedAvaloniaProducts=
 ```
 
-The requested pre-processing preview remains in [TODO](../todo.md).
+The [backlog](../todo.md#planned-features) tracks adding previews to more
+conversion and file-management workflows.

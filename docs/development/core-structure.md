@@ -13,12 +13,13 @@ match folders; the app and test tools import those namespaces explicitly.
 | Execution | OperationId, shared catalogue/capabilities, general OperationRequest and unattended execution adapters |
 | Archives | Archive readers, ZIP writers, repacking, compression algorithms and levels |
 | Audio | Audio encoding/decoding, lossless transcoding and shared FFmpeg runtime discovery |
-| Audio/Adjustment | Audio gain and key options, measurement, planning and publication |
-| Video | Karaoke video rendering and video format settings |
+| Audio/Adjustment | Gain, key and tempo plans, CDG packet scheduling, measurement and publication |
+| Video | Karaoke video rendering, video format settings, and media checks and encoding for key and tempo changes |
 | Naming | Karaoke filename templates and presets, parsed fields and leading track ID recognition |
 | Tagging | Mapping filename fields to media tags, tag plans, staged metadata writes and packet-payload verification |
-| FileOperations | Alphabetical grouping, flattening, pattern-based renaming, filename cleanup, CUE/TXT, quarantine and restoration |
+| FileOperations | File grouping, flattening, pattern-based renaming, filename cleanup, CUE/TXT, quarantine and restoration |
 | FileOperations/AlphabeticalGrouping | Alphabetical destinations, approved move plans and publication |
+| FileOperations/DiscGrouping | Disc ID detection, destination and filename normalization, approved moves and ZIP rewrites |
 | FileOperations/FilenameRenaming | Pattern-based filename plans, including ZIP member renames, and publication |
 | FileOperations/Flattening | `FolderFlatteningService`, its planning methods and `FlattenPlan` |
 | FileOperations/TrackGrouping | Track ID, range and destination folder planning |
@@ -46,7 +47,7 @@ conversion run state and its checkpoint lifecycle. `DurableJson` provides
 shared journal writes. `KaraokeCompanions` in `FileOperations` identifies loose
 audio and CDG files and supplies approval groups for renaming and flattening.
 
-Archive conversion, tagging, and audio gain use SharpCompress's async readers
+Archive conversion, tagging, and audio adjustment use SharpCompress's async readers
 and writers with async file streams for staged ZIPs and member files.
 
 Standalone same-volume moves and Track ID grouping copies share

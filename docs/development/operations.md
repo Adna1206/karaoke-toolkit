@@ -74,6 +74,14 @@ applying. CLI and MCP use the same options and require an explicit output path.
 The operation is directly available in all three interfaces. Recipe steps do
 not currently include it. See [Group by Track ID](../user/track-grouping.md).
 
+## Group by Disc ID
+
+`GroupByDiscId` uses the desktop preview with a typed `DiscGroupingRequest` and
+approved `DiscGroupingPlan`. The move plan saves final paths and any ZIP member
+mappings. Desktop, CLI and MCP call the same plan and apply service. CLI and
+MCP expose its options as `OperationRequest.DiscGrouping`. See
+[Group by Disc ID](../user/file-workflow-features.md#group-by-disc-id).
+
 ## Normalize Audio Gain
 
 `NormalizeAudioGain` uses `OperationRequest.AudioGain` and an existing
@@ -83,10 +91,35 @@ return typed gain rows. Execution uses a workflow checkpoint and a destination
 file transaction. Recipe steps do not include this operation.
 See [Normalize Audio Gain](../user/audio-gain.md).
 
+## Key and tempo changes
+
 `ChangeAudioKey` uses `OperationRequest.AudioKey` and shares the measured
-preview layout, supported formats, ZIP staging, and recovery workflow.
-Its saved operation identity distinguishes key changes from gain jobs.
+preview layout, loose audio and ZIP support, and recovery workflow. It also
+accepts MP4 and AVI with one audio stream. CLI and MCP requests use an explicit
+`OutputFolder` and preserve originals when starting a new run.
 See [Change Audio Key](../user/audio-gain.md#change-audio-key).
+
+`ChangeAudioTempo` is a desktop operation with an approved tempo preview. It
+retimes the matching CDG and audio together and uses the audio adjustment
+publication and recovery workflow. Recovery is available from the desktop.
+See [Change Tempo for Audio+G](../user/audio-gain.md#change-tempo-for-audiog).
+
+`ChangeVideoTempo` uses the same desktop preview and recovery workflow with
+video stream checks and estimated durations. It exports approved MP4 and AVI
+copies. See [Change Tempo for Video](../user/audio-gain.md#change-tempo-for-video).
+
+Desktop key and tempo plans save final output paths and the approved
+`DeleteOriginals` choice. Each output defaults to its input directory. For a
+different destination, the workflow records the verified outputs before a
+transaction in the source folder removes the originals. Recovery rechecks
+the output fingerprints before resuming source removal.
+
+## Change Track ID Separator
+
+`ChangeTrackIdSeparator` shares the desktop filename preview and approved
+move plan. The CLI, MCP and recipes retain folder scope and use
+`ConversionOptions.TrackIdSeparator` and `RenameTrackIdZipMembers` for the
+combined operation. See [Change Track ID Separator](../user/file-workflow-features.md#change-track-id-separator).
 
 ## Rename by Filename Pattern
 
@@ -94,9 +127,8 @@ See [Change Audio Key](../user/audio-gain.md#change-audio-key).
 `FilenameRenamePlan`. The desktop preview and publication use Core to validate
 ZIP member mappings when the per-run option is enabled. The file-move journal
 saves the approved path mappings and the owning group records a completion
-receipt before discarding the ZIP transaction's backups. New rename runs start
-in Desktop. CLI, MCP and recipes have no direct execution entry point for this
-operation.
+receipt before discarding the ZIP transaction's backups. Desktop, CLI and MCP
+share the plan and apply code. Unattended requests use `OperationRequest.FilenameRename`.
 See [Rename by Filename Pattern](../user/file-workflow-features.md#rename-by-filename-pattern).
 
 ## Group by Alphabet
@@ -106,7 +138,8 @@ rechecks the approved `AlphabeticalGroupingPlan` before saving the move
 checkpoint. Unattended dry runs turn the same plan into report entries. The
 `OrganizeFiles` and `OrganizeFolders` identities continue to describe the
 separate scopes. CLI and MCP use `group-by-alphabet-files` and
-`group-by-alphabet-folders` as the preferred names.
+`group-by-alphabet-folders`. File grouping accepts
+`OperationRequest.AlphabeticalTrackIdSeparator`.
 
 ## Flatten Folders
 
@@ -114,8 +147,9 @@ Desktop presents one **Flatten Folders** entry. It plans the chosen positive
 depth or all levels before applying, and saves only the approved moves and
 eligible empty-folder cleanup. Fixed depths above one and the all-levels mode
 use `FlattenAllLayers` in recovery because the saved plan contains the final
-paths. CLI, MCP, and recipes retain `FlattenOneLayer` and `FlattenAllLayers`
-with their existing scopes.
+paths. CLI and MCP use `flatten-folders` with `OperationRequest.FlattenLevels`.
+The fixed-scope `FlattenOneLayer` and `FlattenAllLayers` recipe identities
+keep their existing scopes.
 
 ## Persistence and disc ripping
 

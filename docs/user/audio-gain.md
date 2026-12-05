@@ -1,4 +1,6 @@
-# Normalize Audio Gain
+# Audio Tools
+
+## Normalize Audio Gain
 
 Select audio files, karaoke ZIPs or folders in **Audio Tools → Normalize Audio Gain** and
 choose an existing output folder outside the selected source folders. The preview
@@ -44,14 +46,84 @@ for interrupted runs.
 
 ## Change Audio Key
 
-Open **Audio Tools → Change Audio Key**, choose an output folder, and enter a
-whole-number shift from −12 to +12 semitones. A negative value lowers the key.
+Open **Audio Tools → Change Audio Key** and enter a whole-number shift
+from −12 to +12 semitones. A negative value lowers the key.
 At zero, Apply is disabled. The preview shows the planned shift and a tempo of
 100%.
 
 The tool accepts the same audio formats and single-track karaoke ZIPs as
-Normalize Audio Gain. It writes new copies, checks decoded duration, and
-keeps matching CDG files unchanged. Lossy audio is re-encoded.
+Normalize Audio Gain, plus MP4 and AVI videos with one audio stream. A
+two-semitone increase adds ` (Key +2 st)` to the names of
+output copies, including the matching audio and CDG inside a ZIP. The tool
+checks decoded duration and preserves the CDG packet data. Lossy audio is re-encoded.
+
+Video key changes copy the picture and any compatible subtitle streams at
+their original timing. MP4 uses AAC audio. AVI uses MP3 audio and accepts
+mono or stereo.
 
 Use [CLI](cli.md#change-audio-key) or [MCP](mcp.md#change-audio-key) to plan
 or run key changes without the desktop.
+
+## Change Tempo for Audio+G
+
+Open **Audio Tools → Change Tempo for Audio+G**.
+The operation accepts matching audio and CDG files or single-track karaoke ZIPs.
+**Current tempo** is 100% of the input track. Set **Tempo (%)** between 50% and
+200% in 0.1% steps to change playback speed while preserving musical pitch.
+This operation runs in the desktop app.
+
+**Timing tolerance (ms)** defaults to 20 and applies in both directions from
+each graphics command's ideal time at the requested tempo. The preview shows
+the maximum speed within that tolerance for each track, plus the largest early
+and late timing errors at the requested speed. Changing the tolerance
+recalculates the preview. At 100%, you can check capacity before choosing a
+tempo change.
+
+By default, the preview blocks tracks that cannot fit within tolerance. Enable
+**Allow catch-up** to preview a late-only schedule for those tracks. Set its
+**Maximum delay (ms)** separately. It defaults to 100. The schedule must fit
+the scaled CDG duration.
+Review the resulting timing errors and select each catch-up track you want to include.
+
+A tempo of 102% adds ` (Tempo 102%)` to the ZIP name and its audio and CDG
+member names, or to both files in
+a loose pair. The percentage is relative to the input. The audio keeps its codec
+and container when supported for encoding. The timing columns measure CDG packet
+placement. A lossy audio codec can add its own encoder delay or padding.
+See [Crash recovery](crash-recovery.md) for interrupted desktop runs.
+
+## Change Tempo for Video
+
+Open **Audio Tools → Change Tempo for Video** to retime MP4 or AVI karaoke videos
+with one picture stream and one audio stream. Choose a tempo from 50% to 200%
+in 0.1% steps. The preview shows the input-relative tempo, requested tempo,
+current duration, and estimated output duration for each file.
+
+The operation scales the video timeline and preserves musical pitch in the
+audio. Lyrics drawn into the picture move with the video. The preview blocks
+files with separate subtitles, detected closed captions, chapters, or extra
+streams so those can be handled separately.
+
+Apply re-encodes the approved videos with names such as
+`ABC-001 (Tempo 102%).mp4`. MP4 uses AAC audio. AVI uses MPEG-4 video
+and MP3 audio and accepts mono or stereo. Resume interrupted runs from the
+[desktop recovery screen](crash-recovery.md).
+
+## Output folders and originals
+
+On desktop, **Change Audio Key** and both **Change Tempo** tools save each
+adjusted copy beside its own input. Matching loose audio and CDG files stay
+together. Use **Browse** in the preview to send all adjusted files to one folder,
+or **Use input folders** to return to the default.
+
+The default **Fail** policy protects existing outputs. You can choose **Skip**
+or explicitly **Replace** an existing output. The preview blocks tracks that
+would write to the same path or replace a selected input.
+
+**Delete originals** starts unchecked and works with either destination. It
+removes originals after verification, including any matching loose CDG.
+Skipped tracks keep their originals. See [crash recovery](crash-recovery.md)
+for interruptions during publication or removal.
+
+CLI and MCP key requests specify an existing output folder and keep the
+originals. Use the desktop app for tempo changes.

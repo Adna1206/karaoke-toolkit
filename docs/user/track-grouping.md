@@ -40,11 +40,20 @@ applies to automatic parents and to groups that contain whole folders.
 It preserves source names and uses the numeric IDs to determine group membership
 and parent depth. Added zeroes do not create extra parent levels.
 
-The desktop fills in the destination when the selection resolves to one folder.
-For files and whole-folder items, it uses their containing folder. For a folder
-being scanned, it uses the selected folder itself. When the selection has no
-single destination, choose a folder before the preview opens. Items already
-at their planned path are skipped.
+With **Group files inside folders**, select several folders to group the tracks
+inside each one. For example, selecting `ABC-20xxx` and `ABC-29xxx` creates
+the new groups under their respective selected folders. **Include subfolders**
+extends the scan while keeping those same destinations. If you select a folder
+and one of its subfolders, tracks in the subfolder belong to that more specific
+selection. Grouping reuses matching levels in the selected folder's path. The
+preview lists sibling destinations together and adds separate branches when
+destinations have different parents. Items already at their planned path are skipped.
+
+For individual files and whole-folder items with a common containing folder,
+the desktop uses that folder. For folders from different locations, switch to
+**Group selected folders as items** and use **Choose destination…** in the
+preview. Individual files from different locations use the destination picker
+before the preview opens.
 
 Review the live destination tree before applying. Use **Expand all** and
 **Collapse all** beside **Refresh** to open or close every branch.

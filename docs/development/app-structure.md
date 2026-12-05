@@ -14,7 +14,10 @@ directories, and views share their feature namespace with their view models.
 | Features/DiscRipping | Disc ripping window and its view model |
 | Features/Recipes | Recipe library, builder and per-step settings editor |
 | Features/Tagging | Filename-pattern configuration, editable tag preview and tag submission |
+| Features/AudioGain | Loudness, peak, fixed gain and key-change previews |
+| Features/AudioTempo | Audio+G and video tempo previews, destination and removal options |
 | Features/TrackGrouping | Grouping configuration and destination tree preview |
+| Features/DiscGrouping | Disc ID parsing options and destination preview |
 | Features/AlphabeticalGrouping | File/folder scope selection and alphabetical destination preview |
 | Features/Flattening | Flatten depth, approved moves and empty-folder review |
 | Features/FilenameRename | Source and destination filename patterns and rename preview |
@@ -30,8 +33,8 @@ feature; code used by several features belongs in an appropriate shared folder.
 Core continues to own processing and remains independent of App and Avalonia.
 
 `Shared.Previews.OperationPreviewLayout` provides the split workspace for track
-grouping, alphabetical grouping, flattening, filename renaming, tagging, and
-audio gain and key changes. It owns
+grouping, Disc ID grouping, alphabetical grouping, flattening, filename renaming,
+tagging, and Audio Tools. It owns
 the scrolling settings column, preview header, optional resizable issues pane
 and footer. Each operation supplies its own controls and submission logic.
 See [shared table styling](ui-definitions.md#activity-and-preview-tables) for preview results.

@@ -147,10 +147,12 @@ discovery remains explicit through `list_recovery`. See [recovery settings](cras
 
 ### Track ID separator
 
-Pass `add-track-id-separator` or `remove-track-id-separator` as the request's
-`operationId`, with source folders in `inputs`. Use `plan_operation` to
-preview and `run_operation` with `confirmFileChanges: true` on a process
-launched with `--allow-writes` to apply.
+Pass `change-track-id-separator` as the request's `operationId`, with source
+folders in `inputs`. In `options`, `trackIdSeparator` accepts `Add` (the
+default) or `Remove`. Set `renameTrackIdZipMembers: true` to update the
+audio and CDG names inside supported ZIPs. Use `plan_operation` to preview
+and `run_operation` with `confirmFileChanges: true` on a process launched
+with `--allow-writes` to apply.
 
 ### Group by Track ID
 
@@ -189,8 +191,33 @@ Set `move: true` for a same-volume move. Conflicts block execution.
 Use `group-by-alphabet-files` for files or `group-by-alphabet-folders` for
 immediate subfolders. Both names match the CLI. Use `plan_operation` to
 review destinations before applying the move with `run_operation`.
+For files, set `alphabeticalTrackIdSeparator` to a literal such as `" - "`
+to sort on the text after a leading Track ID. Use `" "` for spaces or tabs.
 
-Use Desktop for **Rename by Filename Pattern** previews and runs.
+### Group by Disc ID and rename by filename pattern
+
+Pass `group-by-disc-id` with `discGrouping` options. The defaults are
+`normalizeFolders: true`, `normalizeFiles: false`, `uppercaseDisc: false` and
+`renameZipMembers: true`. ZIP members are updated when filename
+normalization is enabled. Set `filenamePattern` to override automatic detection.
+
+Pass `rename-by-filename-pattern` with `filenameRename` options.
+Set `sourcePattern` and `destinationPattern` to the filename layouts. Both
+default to `%DISC%-%TRACK% - %ARTIST% - %TITLE%`. `removeDiscWhitespace` and
+`uppercaseDisc` default to true. Set `renameZipMembers: true` to update ZIP
+entries alongside the archive name.
+
+For both operations, `plan_operation` lists proposed moves and any
+`zipMemberRenames` on the corresponding report entry. Set
+`options.recurseFolders` to control folder scanning. `recoveryVerification`
+controls ordinary moves and `writeRecoveryVerification` controls ZIP writes.
+Applying changes requires the usual write permission and confirmation.
+
+### Flatten folders
+
+Pass `flatten-folders` and set `flattenLevels` to a positive number, or
+`0` for all levels. The default is one level. The plan shows moves and
+folders eligible for empty-folder cleanup.
 
 ### Normalize Audio Gain
 
@@ -227,7 +254,9 @@ folders. See [Normalize Audio Gain](audio-gain.md).
 Send a `plan_operation` request with `operationId` set to `change-audio-key`,
 the local `inputs`, an existing `outputFolder`, and
 `"audioKey": { "semitones": -2 }`. The response
-includes `audioKeyPreview` rows. The same request works with `run_operation`
+includes `audioKeyPreview` rows. Inputs can include loose audio, single-track
+karaoke ZIPs, MP4, AVI and folders. New runs write suffixed copies to the
+specified folder and keep the originals. The same request works with `run_operation`
 when the server starts with `--allow-writes` and the user authorizes the
 call with `confirmFileChanges: true`. See [Change Audio Key](audio-gain.md#change-audio-key).
 

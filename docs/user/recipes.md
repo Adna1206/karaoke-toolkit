@@ -43,6 +43,9 @@ unsaved edits; karaoke files and separately exported copies are untouched.
 
 ## Execution
 
+Start [Group by Disc ID](file-workflow-features.md#group-by-disc-id) from the
+desktop Organization section to review and approve its moves.
+
 **Tag Karaoke Files** is available as a recipe step. Its Tagging tab saves the filename
 pattern (default `%DISC%-%TRACK% - %ARTIST% - %TITLE%`), fill-empty-only preference,
 and comment/other descriptive tag cleanup preferences. Processing controls recursion;
@@ -62,8 +65,8 @@ scope; organizing explicitly selected files passes their new locations onward.
 Outputs are written beside their inputs, using each existing engine's naming rules.
 
 The complete recipe is checked before execution for unknown operations, invalid
-settings and known format mismatches. Filename cleanup, Add Track ID Separator,
-Remove Track ID Separator, and CUE/TXT creation require folders. Put them before
+settings and known format mismatches. Filename cleanup, Change Track ID Separator,
+and CUE/TXT creation require folders. Put them before
 conversions that pass individual file outputs to the next step. Disc ripping, restoration and unavailable
 online operations are not recipe steps. Detailed file/runtime checks remain with
 the engines: an advanced recipe is not a dry run or a guarantee of useful output.

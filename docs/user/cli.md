@@ -57,7 +57,7 @@ Quote paths with spaces. Use `--` before positional paths that begin with a dash
 .\karaoke-toolkit.exe run audiog-to-zip --input "D:\Disc One" --input "D:\Disc Two" --zip-level 5
 .\karaoke-toolkit.exe run repack-zip-for-compatibility "D:\Incoming" --zip-algorithm Deflate --delete-originals
 .\karaoke-toolkit.exe run group-by-alphabet-files "D:\Karaoke" --ignore-leading-the
-.\karaoke-toolkit.exe run flatten-one-folder-level "D:\Incoming"
+.\karaoke-toolkit.exe run flatten-folders "D:\Incoming" --levels 2
 .\karaoke-toolkit.exe preview-tags "D:\Karaoke" --pattern "%ARTIST% - %TITLE%" --json --quiet
 .\karaoke-toolkit.exe tag-karaoke-files "D:\Karaoke" --pattern "%ARTIST% - %TITLE%" --fill-empty-only
 ```
@@ -84,7 +84,8 @@ are rejected.
 `--recurse` is the default for conversions. Group by Track ID scans immediate files
 unless `--recurse` is supplied. `group-by-alphabet-files` always recurses through
 selected folders. `group-by-alphabet-folders` moves only their immediate subfolders.
-Choose the flatten command for the depth you want.
+Use `flatten-folders --levels N` for a fixed depth, or `--levels all` for all
+levels. Omitting `--levels` flattens one level.
 
 `--help` documents encoding, video, compression, validation and tag cleanup flags.
 `--options FILE.json` supplies typed `ConversionOptions`; explicit command flags
@@ -221,10 +222,45 @@ See [recovery settings](crash-recovery.md#recovery-settings).
 
 ## Track ID separator
 
-Run `karaoke-toolkit run add-track-id-separator <folder>` to change
-`ABC123 - Artist - Title` to `ABC-123 - Artist - Title`. Use
-`remove-track-id-separator` for the reverse. Both work in place on supported
-karaoke files and preserve the rest of each name. Use `--dry-run` to preview.
+Run `karaoke-toolkit run change-track-id-separator <folder>` to change
+`ABC123 - Artist - Title` to `ABC-123 - Artist - Title`. Pass
+`--separator-mode remove` for the reverse. Use `--rename-zip-members` to
+rename the audio and CDG entries inside supported ZIPs as well. Use
+`--dry-run` to preview the affected paths.
+
+## Disc ID grouping and filename patterns
+
+```powershell
+karaoke-toolkit run group-by-disc-id "D:\Incoming" --normalize-filenames --uppercase-disc --dry-run
+karaoke-toolkit run rename-by-filename-pattern "D:\Incoming" --source-pattern "%DISC%-%TRACK% - %ARTIST% - %TITLE%" --destination-pattern "%ARTIST% - %TITLE% - %DISC%-%TRACK%" --rename-zip-members --dry-run
+```
+
+Both commands accept karaoke files or folders and use `--recurse` or
+`--no-recurse` for folder scanning. They report existing destinations as
+skipped and preserve matching audio/CDG pairs. JSON and text dry-run reports
+list planned ZIP member renames.
+
+- `group-by-disc-id` normalizes generated folder names by default. Use
+  `--no-normalize-folders` to preserve the written Disc ID, `--normalize-filenames`
+  to also normalize filenames, and `--uppercase-disc` to apply uppercase to the
+  selected normalization modes. Filename normalization updates matching ZIP
+  entries by default. Use `--no-rename-zip-members` to keep archive bytes as
+  they are. Use `--filename-pattern` to override automatic detection.
+- `rename-by-filename-pattern` accepts `--source-pattern` and
+  `--destination-pattern`. Use `--keep-disc-case` or `--keep-disc-spaces` to
+  keep those parts of the Disc ID. ZIP member renaming is opt-in with
+  `--rename-zip-members`.
+
+Use `--write-recovery-verification sha256|xxhash128|metadata|none` for ZIP
+writes. Ordinary moves and renames use `--recovery-verification`.
+
+## Alphabetical grouping and flattening
+
+Pass `--alphabetical-track-id-separator " - "` to `group-by-alphabet-files`
+to sort on the text after the leading Track ID. Pass `whitespace` to match
+spaces or tabs. Use `flatten-folders --levels 2` for two levels or
+`flatten-folders --levels all` for every level. `--dry-run` lists planned moves
+and folders eligible for empty-folder cleanup.
 
 ## Group by Track ID
 
@@ -270,8 +306,10 @@ control folder scanning. See [Normalize Audio Gain](audio-gain.md).
 karaoke-toolkit run change-audio-key 'D:\Karaoke\ABC-001.zip' --output 'D:\Adjusted' --semitones -2 --dry-run
 ```
 
+Inputs can include loose audio, single-track karaoke ZIPs, MP4, AVI and folders.
 `--semitones` takes a whole number from −12 to +12. Remove `--dry-run` to
-publish copies. With `--json`, planning returns `AudioKeyPreview` rows.
+publish suffixed copies in the specified folder and keep the originals.
+With `--json`, planning returns `AudioKeyPreview` rows.
 See [Change Audio Key](audio-gain.md#change-audio-key).
 
 ## Disc commands

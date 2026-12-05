@@ -34,11 +34,18 @@ recipe still existing in the library. A tagging checkpoint stores the accepted
 preview (including manual corrections) and run options, skips completed files and
 continues the batch without asking for a new pattern.
 
-[Normalize Audio Gain](audio-gain.md) and [Change Audio Key](audio-gain.md#change-audio-key)
-save their measured plans under the output folder. Recovery checks the staged
-publication and resumes the remaining copies using the saved adjustments and
-source fingerprints. Audio and any matching CDG file publish as a group.
-The source files are kept.
+[Audio Tools](audio-gain.md) save the approved plan under the chosen output
+folder or, when using input folders, in an input folder. Recovery checks the
+publication state and uses the saved adjustments and source fingerprints.
+Loose audio and its matching CDG publish as a group. A video or karaoke ZIP
+publishes as one file.
+Key and tempo changes keep the source files by default. With **Delete originals**
+enabled, the operation retires the originals in their own folder and keeps
+recoverable backups until the change is recorded. When the destination is
+different, the workflow records and verifies the published outputs before
+retiring the originals. Recovery verifies those outputs again before resuming
+an interrupted removal.
+Resume a tempo change from the desktop to use its saved timing settings and approved tracks.
 
 If saving a completed recipe step fails, the previous checkpoint and its
 operation records remain available through **Recover**. Once the filesystem
@@ -58,15 +65,21 @@ Move uses a same-volume rename without replacement. Resume verifies a partial
 group and finishes publication using the saved paths. It does not rescan the
 input selection. Desktop, CLI and MCP can resume these jobs. Plan revalidation
 happens before the first item is published. The default captures source
-fingerprints as each group begins. Standalone flattening and alphabetical
+fingerprints as each group begins. When the desktop groups files into several
+selected folders, one journal records the whole batch and copies stage under
+their respective destination roots. Standalone flattening and alphabetical
 organization also save their move plans for recovery. The desktop flatten plan
 saves the chosen final paths and planned empty-folder removals. Recovery checks
 emptiness again before any pending removal. Rename by Filename Pattern saves its approved
-same-folder paths and can finish a partially renamed audio/CDG pair. With
+same-folder paths and can finish a partially renamed audio/CDG pair. The desktop
+Change Track ID Separator operation uses the same checkpoint. With
 **Rename audio and CDG inside ZIPs** enabled, the plan also saves member paths.
 The run stages and verifies each rebuilt ZIP, then uses a file transaction to
 publish the new ZIP and retire the original together. Recovery settles that
-transaction before continuing the saved rename plan. Recipe steps save their
+transaction before continuing the saved rename plan. Group by Disc ID uses the
+same move checkpoints. If filename normalization rebuilds a ZIP, its transaction
+saves the approved child folder and verifies the output there before retiring
+the original's backup. Recipe steps save their
 plan in the recipe journal.
 
 Standalone moves, renames, and Track ID grouping copies write the full plan
@@ -112,7 +125,7 @@ review. The setting is saved with the run. Recipes still resume as a workflow.
 
 | Setting | Default | Covers |
 | --- | --- | --- |
-| **Same-drive moves and renames** | **Metadata only** | Group by Alphabet, Group by Track ID in Move mode, flattening, and filename-only renames. |
+| **Same-drive moves and renames** | **Metadata only** | Group by Alphabet, ordinary Group by Disc ID moves, Group by Track ID in Move mode, flattening, and filename-only renames. |
 | **Copies and file writes** | **xxHash128** | Group by Track ID in Copy mode, media conversions, ZIP repacking, ZIP member renames, and tagging publication. |
 
 Each setting offers **xxHash128**, **SHA-256**, **Metadata only**, and
@@ -121,8 +134,8 @@ Directory metadata checks also compare the paths in the tree. Same-drive
 moves and renames can resume with matching metadata. Interrupted copy or file
 publication may require manual recovery when it lacks content fingerprints.
 No verification keeps path and transaction checks. Existing recovery jobs use
-their saved verification. Audio gain and key changes retain their measured
-preview verification, and recipes use their workflow checkpoint.
+their saved verification. Audio Tools use the verification saved in their
+approved workflow, and recipes use their workflow checkpoint.
 
 The shared IDs are `recovery.move-verification` for moves and `recovery.verification`
 for writes. Change them in Desktop, [CLI](cli.md#recovery-settings-for-new-runs),

@@ -104,15 +104,15 @@ preference, not a way to turn file organization into copying.
 ```powershell
 .\karaoke-toolkit.exe run group-by-alphabet-files "D:\Karaoke" --ignore-leading-the
 .\karaoke-toolkit.exe run group-by-alphabet-folders "D:\Artists"
-.\karaoke-toolkit.exe run flatten-one-folder-level "D:\Incoming"
-.\karaoke-toolkit.exe run flatten-all-folder-levels "D:\Incoming"
+.\karaoke-toolkit.exe run flatten-folders "D:\Incoming"
+.\karaoke-toolkit.exe run flatten-folders "D:\Incoming" --levels all
 ```
 
 `group-by-alphabet-files` recursively groups files into A–Z and `#` folders.
 With `--ignore-leading-the`, `The Example.mp3` goes under E.
 `group-by-alphabet-folders` groups immediate subfolders.
-`flatten-one-folder-level` moves the contents of immediate subfolders into the
-selected root. `flatten-all-folder-levels` brings all descendant files into
+`flatten-folders` moves the contents of immediate subfolders into the
+selected root by default. `--levels all` brings all descendant files into
 that root. Both flatten commands remove subfolders emptied by the move.
 
 ## Reuse conversion settings
@@ -191,7 +191,7 @@ recipe has since changed or been deleted. Use the exact journal path from discov
 ## Preview changes and choose an output folder
 
 ```powershell
-.\karaoke-toolkit.exe run flatten-all-folder-levels "D:\Incoming" --dry-run --json
+.\karaoke-toolkit.exe run flatten-folders "D:\Incoming" --levels all --dry-run --json
 .\karaoke-toolkit.exe run zip-to-audiog "D:\Incoming" --output "D:\Converted" --no-cue-text --dry-run
 .\karaoke-toolkit.exe run zip-to-audiog "D:\Incoming" --output "D:\Converted" --no-cue-text
 .\karaoke-toolkit.exe run create-cue-txt-files "D:\Converted"

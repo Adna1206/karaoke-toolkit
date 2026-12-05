@@ -36,6 +36,7 @@ Integration and contract suites exercise the following behaviours:
 | --- | --- |
 | BIN conversions and file handling | Conversion/ConversionContractTests: literal sector layout, exact lossless bytes, source deletion/retention, recursion, collisions, invalid inputs, cancellation and empty folders |
 | MP3/OGG fidelity | Audio/AudioConversionContractTests: duration, source sample correlation/alignment and unchanged CDG |
+| Key and tempo | Audio/AudioKeyTests, Audio/AudioTempoTests, Audio/CdgTempoSchedulerTests and Video/VideoKeyTests and VideoTempoTests: pitch and cue timing, CDG scheduling, output naming, stream handling, and recovery of original removal |
 | Compressed Audio+G to BIN | Audio/AudioConversionContractTests: every decoded PCM byte and CDG symbol, including sector padding |
 | Ten ZIP create/extract scenarios | Archives/BatchZipContractTests: supported audio extensions, member names/payloads, Store/Deflate, recursion, deletion, metadata, overwrite, empty input and cancellation |
 | File maintenance | FileOperations/MaintenanceContractTests: filename cleanup, CUE/TXT generation and readable WMA |
@@ -83,3 +84,16 @@ on each OS. A Windows test run does not establish native support on another plat
 Generated fixtures live under `artifacts/tests/runs/<run-id>/fixtures`, and reports under
 `artifacts/tests/results`. See [artifacts](../distribution/artifacts.md). Audio benchmarks run through
 this test executable and measure FFmpeg only; see [audio runtime](../distribution/audio-runtime.md).
+
+### Same-volume move benchmark
+
+The November 2026 Windows synthetic MP3/CDG benchmark used three warm-cache
+runs per phase with **Metadata only** verification. For 120 pairs, median
+runtime fell from 1.82 s with full journal rewrites to 1.16 s with per-group
+checkpoints and 0.62 s with shared path checks. For 480 pairs, the corresponding
+times were 8.12 s, 4.25 s, and 2.52 s.
+
+With both changes active, xxHash128 and Metadata only took 2.93 s and 2.89 s
+for 480 pairs totaling 52.5 MiB, and 4.33 s and 2.94 s for 3.77 GiB. Local raw
+results are under `artifacts/benchmarks/` in `move-optimization-20261126` and
+`optimized-verification-65f34221`. Production-library timing remains open.
