@@ -1,7 +1,13 @@
 <h1 align="center">
-  <img src="KaraokeToolkit.App/Assets/karaoke-toolkit.png" alt="" width="56"><br>
+  <img src="KaraokeToolkit.App/Assets/karaoke-toolkit.png" alt="" width="80"><br>
   Karaoke Toolkit
 </h1>
+
+<p align="center">
+  <strong>Desktop tools for karaoke files and folders.</strong><br>
+  Convert audio/CDG pairs, karaoke ZIPs, and BIN tracks.<br>
+  Adjust key and tempo, edit tags, and organize your library locally.
+</p>
 
 <div align="center">
 
@@ -10,10 +16,6 @@
 [![GPL-3.0-or-later licence](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](NOTICE.txt)
 
 </div>
-
-Karaoke Toolkit is a desktop app with tools for converting karaoke files,
-adjusting key and tempo, and organizing files and folders. It supports
-audio/CDG pairs, karaoke ZIPs, and BIN tracks.
 
 ## Quick Start
 
