@@ -33,6 +33,14 @@ branch adds audio and file workflows after that tag. [Release history](changelog
   returned `v2026.11.19`.
 - Before committing, the Windows Release test runner passed 141 focused tempo,
   key, grouping, catalogue and transaction cases. The staged diff check passed.
+- Tempo preview changes put blocked and skipped tracks in a
+  resizable **Skipped items** panel. The optional Max Early and Max Late columns
+  start hidden. Shared table labels are vertically centred, and the tempo
+  headers and rows use the same selection column width. The Windows Release
+  build succeeded with zero warnings. The xUnit runner passed 56 cases with
+  `-class '*Tempo*' -class '*AudioGainViewModelTests' -class '*SelectableOperationPreviewTests'
+  -class '*OperationSectionTests' -class '*GuiWorkflowTests' -parallelMode none
+  -longRunning 20 -noColor`.
 - Verify live desktop use and separate-volume original removal. Check Audio+G
   exports in representative karaoke players and verify a two-version Windows
   update from an installed build. [Backlog](todo.md)

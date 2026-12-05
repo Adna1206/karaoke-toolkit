@@ -113,7 +113,8 @@ source picker scope, not the detailed format validation performed by Core.
 ## Activity and preview tables
 
 Use `Shared.TableView` for the activity log and operation preview tables. It
-provides the frame, header styling and row dividers. Each view defines the
+provides the frame, header styling and row dividers. Header labels are
+vertically centred, including when another label wraps. Each view defines the
 column layout and keeps its own list or tree behavior.
 
 Bind `TableView.Selection` for tables that approve work. The shared header

@@ -75,7 +75,9 @@ public class VideoTempoTests
         { TempoText = "125" };
         Assert.Equal("Change Tempo for Video", preview.Title);
         await preview.RefreshAsync(TestContext.Current.CancellationToken);
-        var blocked = Assert.Single(preview.Rows, row => row.Row.Source == captioned);
+        Assert.True(preview.HasIssues);
+        var blocked = Assert.Single(preview.Issues);
+        Assert.Equal(captioned, blocked.Row.Source);
         Assert.Equal(AudioGainStatus.Blocked, blocked.Row.Status);
         Assert.Null(blocked.Approval);
         Assert.Contains("separate subtitle track", blocked.Row.Message);

@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:KaraokeToolkit.App.Features.AudioTempo" xmlns:shared="using:KaraokeToolkit.App.Shared"
+             x:Class="KaraokeToolkit.App.Features.AudioTempo.TempoPreviewTable" x:Name="TempoTable"
+             x:DataType="vm:AudioTempoViewModel">
+  <Grid>
+    <shared:TableView Selection="{Binding #TempoTable.Selection}" ReserveSelectionSpace="True" IsVisible="{Binding !IsVideo}">
+      <shared:TableView.Header>
+        <Grid ColumnDefinitions="*,62,54,64,Auto,1.15*" ColumnSpacing="8">
+          <TextBlock Text="Track"/>
+          <TextBlock Grid.Column="1" Text="Current tempo" TextWrapping="Wrap"/>
+          <TextBlock Grid.Column="2" Text="Target tempo" TextWrapping="Wrap"/>
+          <TextBlock Grid.Column="3" Text="Max speed" TextWrapping="Wrap" ToolTip.Tip="{Binding MaximumHelp}"/>
+          <Grid Grid.Column="4" ColumnDefinitions="60,60" ColumnSpacing="8"
+                IsVisible="{Binding #TempoTable.ShowTimingDetails}">
+            <TextBlock Text="Max early&#10;(ms)" TextWrapping="Wrap"/>
+            <TextBlock Grid.Column="1" Text="Max late&#10;(ms)" TextWrapping="Wrap"/>
+          </Grid>
+          <TextBlock Grid.Column="5" Text="Status"/>
+        </Grid>
+      </shared:TableView.Header>
+      <shared:TableView.Rows>
+        <ListBox Classes="tableItems" ItemsSource="{Binding #TempoTable.Items}" AutomationProperties.Name="{Binding #TempoTable.TableName}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:TempoPreviewRow">
+              <Border Classes="tableRow">
+                <Grid ColumnDefinitions="36,*,62,54,64,Auto,1.15*" ColumnSpacing="8" ToolTip.Tip="{Binding Details}">
+                  <CheckBox Classes="approval" IsVisible="{Binding !!Approval}" IsChecked="{Binding Approval.Included, Mode=TwoWay}"
+                            AutomationProperties.Name="{Binding FileName}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Current}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="3" Text="{Binding Target}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="4" Text="{Binding Maximum}" VerticalAlignment="Center"/>
+                  <Grid Grid.Column="5" ColumnDefinitions="60,60" ColumnSpacing="8" VerticalAlignment="Center"
+                        IsVisible="{Binding ShowTimingDetails, RelativeSource={RelativeSource AncestorType=vm:TempoPreviewTable}}">
+                    <TextBlock Text="{Binding Early}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Late}" TextTrimming="CharacterEllipsis"/>
+                  </Grid>
+                  <TextBlock Grid.Column="6" Text="{Binding Row.Message}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </shared:TableView.Rows>
+    </shared:TableView>
+    <shared:TableView Selection="{Binding #TempoTable.Selection}" ReserveSelectionSpace="True" IsVisible="{Binding IsVideo}">
+      <shared:TableView.Header>
+        <Grid ColumnDefinitions="2*,68,68,74,80,2*" ColumnSpacing="8">
+          <TextBlock Text="Video"/>
+          <TextBlock Grid.Column="1" Text="Current tempo" TextWrapping="Wrap"/>
+          <TextBlock Grid.Column="2" Text="Target tempo" TextWrapping="Wrap"/>
+          <TextBlock Grid.Column="3" Text="Current duration" TextWrapping="Wrap"/>
+          <TextBlock Grid.Column="4" Text="Estimated duration" TextWrapping="Wrap"/>
+          <TextBlock Grid.Column="5" Text="Status"/>
+        </Grid>
+      </shared:TableView.Header>
+      <shared:TableView.Rows>
+        <ListBox Classes="tableItems" ItemsSource="{Binding #TempoTable.Items}" AutomationProperties.Name="{Binding #TempoTable.TableName}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:TempoPreviewRow">
+              <Border Classes="tableRow">
+                <Grid ColumnDefinitions="36,2*,68,68,74,80,2*" ColumnSpacing="8" ToolTip.Tip="{Binding Details}">
+                  <CheckBox Classes="approval" IsVisible="{Binding !!Approval}" IsChecked="{Binding Approval.Included, Mode=TwoWay}"
+                            AutomationProperties.Name="{Binding FileName}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Current}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="3" Text="{Binding Target}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="4" Text="{Binding CurrentDuration}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="5" Text="{Binding EstimatedDuration}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="6" Text="{Binding Row.Message}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </shared:TableView.Rows>
+    </shared:TableView>
+  </Grid>
+</UserControl>

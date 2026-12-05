@@ -41,10 +41,13 @@ public class AudioTempoViewModelTests
             Assert.Equal("100", preview.TempoText);
             Assert.Equal("20", preview.ToleranceText);
             Assert.False(preview.AllowCatchUp);
+            Assert.False(preview.ShowTimingDetails);
             Assert.Null(preview.OutputFolder);
             Assert.False(preview.DeleteOriginals);
             await preview.RefreshAsync(TestContext.Current.CancellationToken);
             Assert.Equal(2, preview.Rows.Count);
+            Assert.Empty(preview.Issues);
+            Assert.False(preview.HasIssues);
             Assert.False(preview.CanApply);
             Assert.Equal(StatusKind.Info, preview.StatusSeverity);
             Assert.Equal("Choose a tempo above or below 100%.", preview.Status);
@@ -68,6 +71,11 @@ public class AudioTempoViewModelTests
             var zipped = Assert.Single(preview.Rows, row => row.Row.Source == archive);
             Assert.Contains(Path.Combine(output, "ABC-002 (Tempo 112.5%).zip"), zipped.Details);
             zipped.Approval!.Included = false;
+            var pending = preview.PendingPreview;
+            preview.ShowTimingDetails = true;
+            Assert.Same(pending, preview.PendingPreview);
+            Assert.True(loose.Approval!.Included);
+            Assert.False(zipped.Approval.Included);
             return preview.BuildPlan();
         };
 
@@ -90,14 +98,19 @@ public class AudioTempoViewModelTests
         string source = WriteTrack(TestMediaFixture.NewFolder(), "ABC-001", 120);
         var preview = new AudioTempoViewModel([source], false, TestMediaFixture.NewFolder()) { TempoText = "120" };
         await preview.RefreshAsync(TestContext.Current.CancellationToken);
-        var blocked = Assert.Single(preview.Rows);
+        Assert.Empty(preview.Rows);
+        Assert.True(preview.HasIssues);
+        var blocked = Assert.Single(preview.Issues);
         Assert.Equal(AudioGainStatus.Blocked, blocked.Row.Status);
         Assert.InRange(blocked.Row.MaximumSupportedTempoPercent!.Value, 100, 119.9m);
+        Assert.NotEqual("—", blocked.Maximum);
         Assert.Null(blocked.Approval);
         Assert.False(preview.CanApply);
 
         preview.AllowCatchUp = true;
         await preview.PendingPreview;
+        Assert.Empty(preview.Issues);
+        Assert.False(preview.HasIssues);
         var catchUp = Assert.Single(preview.Rows);
         Assert.True(catchUp.Row.UsedCatchUp);
         Assert.NotNull(catchUp.Row.WorstLateAtMilliseconds);
@@ -119,6 +132,7 @@ public class AudioTempoViewModelTests
         preview.TempoText = "invalid";
         await preview.PendingPreview;
         Assert.Empty(preview.Rows);
+        Assert.Empty(preview.Issues);
         Assert.Contains("valid number", preview.Status);
         Assert.False(preview.CanApply);
 

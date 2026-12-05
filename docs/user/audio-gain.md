@@ -74,8 +74,9 @@ This operation runs in the desktop app.
 
 **Timing tolerance (ms)** defaults to 20 and applies in both directions from
 each graphics command's ideal time at the requested tempo. The preview shows
-the maximum speed within that tolerance for each track, plus the largest early
-and late timing errors at the requested speed. Changing the tolerance
+the maximum speed within that tolerance for each track. **Show timing details**
+reveals the largest early and late timing errors at the requested tempo in both
+the main preview and **Skipped items**. The option starts unchecked. Changing the tolerance
 recalculates the preview. At 100%, you can check capacity before choosing a
 tempo change.
 
@@ -84,6 +85,9 @@ By default, the preview blocks tracks that cannot fit within tolerance. Enable
 **Maximum delay (ms)** separately. It defaults to 100. The schedule must fit
 the scaled CDG duration.
 Review the resulting timing errors and select each catch-up track you want to include.
+The **Skipped items** panel shows timing estimates and reasons for tracks that
+cannot be applied. At 100%, the main preview still shows capacity estimates
+for tracks it can analyse.
 
 A tempo of 102% adds ` (Tempo 102%)` to the ZIP name and its audio and CDG
 member names, or to both files in
@@ -102,7 +106,8 @@ current duration, and estimated output duration for each file.
 The operation scales the video timeline and preserves musical pitch in the
 audio. Lyrics drawn into the picture move with the video. The preview blocks
 files with separate subtitles, detected closed captions, chapters, or extra
-streams so those can be handled separately.
+streams. The **Skipped items** panel shows their available durations and the
+reason each video was blocked.
 
 Apply re-encodes the approved videos with names such as
 `ABC-001 (Tempo 102%).mp4`. MP4 uses AAC audio. AVI uses MPEG-4 video

@@ -65,6 +65,7 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
     [ObservableProperty] public partial string? TempoText { get; set; } = Defaults.TempoPercent.ToString(CultureInfo.CurrentCulture);
     [ObservableProperty] public partial string? ToleranceText { get; set; } = Defaults.ToleranceMilliseconds.ToString(CultureInfo.CurrentCulture);
     [ObservableProperty] public partial bool AllowCatchUp { get; set; }
+    [ObservableProperty] public partial bool ShowTimingDetails { get; set; }
     [ObservableProperty] public partial string? MaximumDelayText { get; set; } = Defaults.MaximumDelayMilliseconds.ToString(CultureInfo.CurrentCulture);
     [ObservableProperty, NotifyPropertyChangedFor(nameof(OutputFolderLabel), nameof(CanUseInputFolders))]
     public partial string? OutputFolder { get; set; } = outputFolder;
@@ -76,6 +77,9 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
     [ObservableProperty] public partial StatusKind StatusSeverity { get; private set; } = StatusKind.Info;
     [ObservableProperty] public partial string MaximumHelp { get; private set; } = MaximumSpeedHelp(Defaults.ToleranceMilliseconds);
     [ObservableProperty] public partial IReadOnlyList<TempoPreviewRow> Rows { get; private set; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasIssues))]
+    public partial IReadOnlyList<TempoPreviewRow> Issues { get; private set; } = [];
+    public bool HasIssues => Issues.Count > 0;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApply), nameof(CanRefresh)), NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial bool IsBusy { get; private set; }
     public string TempoHelp => $"100% is the input tempo. Enter 50–200% in steps of {0.1m:0.0}%.";
@@ -162,6 +166,7 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
             {
                 Selection.SetChoices([]);
                 Rows = [];
+                Issues = [];
                 Status = error.Message;
                 StatusSeverity = StatusKind.Failure;
             }
@@ -183,9 +188,13 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
         string[] ready = rows.Where(row => row.IsSelectable && !row.Row.UsedCatchUp).Select(row => row.Row.Source).ToArray();
         string[] catchUp = rows.Where(row => row.IsSelectable && row.Row.UsedCatchUp).Select(row => row.Row.Source).ToArray();
         Selection.SetChoices(ready, catchUp);
-        Rows = rows.Select(row => row.IsSelectable ? row with { Approval = Selection.Choice(row.Row.Source) } : row).ToArray();
+        // At 100%, keep the capacity results visible for tracks that can be analysed.
+        bool IsIssue(TempoPreviewRow row) => !row.IsSelectable && (!unchangedTempo || row.Row.Status != AudioGainStatus.Skipped);
+        Rows = rows.Where(row => !IsIssue(row))
+            .Select(row => row with { Approval = row.IsSelectable ? Selection.Choice(row.Row.Source) : null }).ToArray();
+        Issues = rows.Where(IsIssue).ToArray();
         int unchanged = unchangedTempo ? rows.Count(row => row.Row.Status == AudioGainStatus.Skipped) : 0;
-        int unavailable = rows.Length - ready.Length - catchUp.Length - unchanged;
+        int unavailable = Issues.Count;
         if (unchanged > 0)
         {
             const string chooseTempo = "Choose a tempo above or below 100%.";

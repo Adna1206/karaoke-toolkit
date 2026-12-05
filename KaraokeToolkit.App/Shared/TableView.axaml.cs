@@ -13,10 +13,13 @@ public sealed partial class TableView : UserControl
         AvaloniaProperty.Register<TableView, Control?>(nameof(Rows));
     public static readonly StyledProperty<PreviewSelection?> SelectionProperty =
         AvaloniaProperty.Register<TableView, PreviewSelection?>(nameof(Selection));
+    public static readonly StyledProperty<bool> ReserveSelectionSpaceProperty =
+        AvaloniaProperty.Register<TableView, bool>(nameof(ReserveSelectionSpace));
 
     public Control? Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
     public Control? Rows { get => GetValue(RowsProperty); set => SetValue(RowsProperty, value); }
     public PreviewSelection? Selection { get => GetValue(SelectionProperty); set => SetValue(SelectionProperty, value); }
+    public bool ReserveSelectionSpace { get => GetValue(ReserveSelectionSpaceProperty); set => SetValue(ReserveSelectionSpaceProperty, value); }
 
     public TableView() => InitializeComponent();
 }

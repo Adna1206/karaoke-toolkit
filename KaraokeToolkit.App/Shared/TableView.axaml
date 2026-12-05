@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="using:Avalonia.Data.Converters"
              xmlns:shared="using:KaraokeToolkit.App.Shared" x:Class="KaraokeToolkit.App.Shared.TableView"
              x:Name="Table" x:DataType="shared:TableView">
   <UserControl.Styles>
@@ -16,6 +17,7 @@
     <Style Selector="Border.tableHeader TextBlock">
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="Border.tableHeader, Border.tableRow">
       <Setter Property="Padding" Value="12,6"/>
@@ -39,11 +41,19 @@
     <Grid RowDefinitions="Auto,*">
       <Border Classes="tableHeader">
         <DockPanel>
-          <CheckBox DockPanel.Dock="Left" Classes="approval" Width="32" Margin="0,0,12,0"
-                    IsVisible="{Binding !!#Table.Selection}" IsEnabled="{Binding #Table.Selection.HasChoices}"
-                    IsThreeState="True" IsChecked="{Binding #Table.Selection.AllIncluded, Mode=OneWay}"
-                    Command="{Binding #Table.Selection.ToggleAllCommand}" AutomationProperties.Name="Select all items"
-                    ToolTip.Tip="Select or clear all ready items"/>
+          <Panel DockPanel.Dock="Left" Width="44">
+            <Panel.IsVisible>
+              <MultiBinding Converter="{x:Static converters:BoolConverters.Or}">
+                <Binding Path="#Table.ReserveSelectionSpace"/>
+                <Binding Path="!!#Table.Selection"/>
+              </MultiBinding>
+            </Panel.IsVisible>
+            <CheckBox Classes="approval" Width="32" HorizontalAlignment="Left"
+                      IsVisible="{Binding !!#Table.Selection}" IsEnabled="{Binding #Table.Selection.HasChoices}"
+                      IsThreeState="True" IsChecked="{Binding #Table.Selection.AllIncluded, Mode=OneWay}"
+                      Command="{Binding #Table.Selection.ToggleAllCommand}" AutomationProperties.Name="Select all items"
+                      ToolTip.Tip="Select or clear all ready items"/>
+          </Panel>
           <ContentPresenter Content="{Binding #Table.Header}" VerticalAlignment="Center"/>
         </DockPanel>
       </Border>

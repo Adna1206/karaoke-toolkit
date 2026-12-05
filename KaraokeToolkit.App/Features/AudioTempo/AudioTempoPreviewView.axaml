@@ -4,7 +4,8 @@
              x:Class="KaraokeToolkit.App.Features.AudioTempo.AudioTempoPreviewView" x:DataType="vm:AudioTempoViewModel">
   <previews:OperationPreviewLayout Title="{Binding Title}" PreviewTitle="Tempo preview" SettingsWidth="220"
                                    Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
-                                   Progress="{Binding PreviewProgress}" Selection="{Binding Selection}">
+                                   Progress="{Binding PreviewProgress}" Selection="{Binding Selection}"
+                                   HasIssues="{Binding HasIssues}" IssuesTitle="Skipped items">
     <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="12">
         <StackPanel Spacing="5">
@@ -44,78 +45,20 @@
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>
-      <Button Content="Refresh" Command="{Binding RefreshCommand}"/>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <CheckBox Content="Show timing details" IsChecked="{Binding ShowTimingDetails}" IsVisible="{Binding !IsVideo}"/>
+        <Button Content="Refresh" Command="{Binding RefreshCommand}"/>
+      </StackPanel>
     </previews:OperationPreviewLayout.PreviewActions>
     <previews:OperationPreviewLayout.PreviewContent>
-      <Grid>
-      <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding !IsBusy}" IsVisible="{Binding !IsVideo}">
-        <shared:TableView.Header>
-          <Grid ColumnDefinitions="*,62,54,64,60,60,1.15*" ColumnSpacing="8">
-            <TextBlock Text="Track"/>
-            <TextBlock Grid.Column="1" Text="Current tempo" TextWrapping="Wrap"/>
-            <TextBlock Grid.Column="2" Text="Target tempo" TextWrapping="Wrap"/>
-            <TextBlock Grid.Column="3" Text="Max speed" TextWrapping="Wrap" ToolTip.Tip="{Binding MaximumHelp}"/>
-            <TextBlock Grid.Column="4" Text="Max early&#10;(ms)" TextWrapping="Wrap"/>
-            <TextBlock Grid.Column="5" Text="Max late&#10;(ms)" TextWrapping="Wrap"/>
-            <TextBlock Grid.Column="6" Text="Status"/>
-          </Grid>
-        </shared:TableView.Header>
-        <shared:TableView.Rows>
-          <ListBox Classes="tableItems" ItemsSource="{Binding Rows}" AutomationProperties.Name="Tempo preview">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:TempoPreviewRow">
-                <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="36,*,62,54,64,60,60,1.15*" ColumnSpacing="8" ToolTip.Tip="{Binding Details}">
-                    <CheckBox Classes="approval" IsVisible="{Binding IsSelectable}" IsChecked="{Binding Approval.Included, Mode=TwoWay}"
-                              AutomationProperties.Name="{Binding FileName}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="2" Text="{Binding Current}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="3" Text="{Binding Target}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="4" Text="{Binding Maximum}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="5" Text="{Binding Early}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="6" Text="{Binding Late}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="7" Text="{Binding Row.Message}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </shared:TableView.Rows>
-      </shared:TableView>
-      <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding !IsBusy}" IsVisible="{Binding IsVideo}">
-        <shared:TableView.Header>
-          <Grid ColumnDefinitions="2*,68,68,74,80,2*" ColumnSpacing="8">
-            <TextBlock Text="Video"/>
-            <TextBlock Grid.Column="1" Text="Current tempo" TextWrapping="Wrap"/>
-            <TextBlock Grid.Column="2" Text="Target tempo" TextWrapping="Wrap"/>
-            <TextBlock Grid.Column="3" Text="Current duration" TextWrapping="Wrap"/>
-            <TextBlock Grid.Column="4" Text="Estimated duration" TextWrapping="Wrap"/>
-            <TextBlock Grid.Column="5" Text="Status"/>
-          </Grid>
-        </shared:TableView.Header>
-        <shared:TableView.Rows>
-          <ListBox Classes="tableItems" ItemsSource="{Binding Rows}" AutomationProperties.Name="Video tempo preview">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:TempoPreviewRow">
-                <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="36,2*,68,68,74,80,2*" ColumnSpacing="8" ToolTip.Tip="{Binding Details}">
-                    <CheckBox Classes="approval" IsVisible="{Binding IsSelectable}" IsChecked="{Binding Approval.Included, Mode=TwoWay}"
-                              AutomationProperties.Name="{Binding FileName}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="2" Text="{Binding Current}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="3" Text="{Binding Target}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="4" Text="{Binding CurrentDuration}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="5" Text="{Binding EstimatedDuration}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="6" Text="{Binding Row.Message}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </shared:TableView.Rows>
-      </shared:TableView>
-      </Grid>
+      <vm:TempoPreviewTable Items="{Binding Rows}" Selection="{Binding Selection}"
+                            ShowTimingDetails="{Binding ShowTimingDetails}"
+                            TableName="Tempo preview" IsEnabled="{Binding !IsBusy}"/>
     </previews:OperationPreviewLayout.PreviewContent>
+    <previews:OperationPreviewLayout.IssuesContent>
+      <vm:TempoPreviewTable Items="{Binding Issues}" ShowTimingDetails="{Binding ShowTimingDetails}"
+                            TableName="Skipped items" IsEnabled="{Binding !IsBusy}"/>
+    </previews:OperationPreviewLayout.IssuesContent>
     <previews:OperationPreviewLayout.FooterActions>
       <StackPanel Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
         <Button Content="Back" Click="Back_Click" MinWidth="90"/>
