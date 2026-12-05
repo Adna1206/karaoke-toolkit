@@ -1,8 +1,15 @@
-<h1><img src="KaraokeToolkit.App/Assets/karaoke-toolkit.png" alt="" width="44" align="middle"> Karaoke Toolkit</h1>
+<h1 align="center">
+  <img src="KaraokeToolkit.App/Assets/karaoke-toolkit.png" alt="" width="56"><br>
+  Karaoke Toolkit
+</h1>
+
+<div align="center">
 
 [![GitHub release](https://img.shields.io/github/v/release/Adna1206/karaoke-toolkit?include_prereleases&label=release)](https://github.com/Adna1206/karaoke-toolkit/releases)
 [![Windows tests](https://github.com/Adna1206/karaoke-toolkit/actions/workflows/windows-tests.yml/badge.svg?branch=master)](https://github.com/Adna1206/karaoke-toolkit/actions/workflows/windows-tests.yml?query=branch%3Amaster)
 [![GPL-3.0-or-later licence](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](NOTICE.txt)
+
+</div>
 
 Karaoke Toolkit is a desktop app with tools for converting karaoke files,
 adjusting key and tempo, and organizing files and folders. It supports
