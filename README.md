@@ -11,6 +11,8 @@
 
 <div align="center">
 
+[![Language: C#](https://img.shields.io/badge/language-C%23-512BD4)](docs/development/core-structure.md)
+[![Build targets: Windows x64, Linux x64, and macOS arm64](https://img.shields.io/badge/builds-Windows%20x64%20%C2%B7%20Linux%20x64%20%C2%B7%20macOS%20arm64-blue)](docs/distribution/publishing.md)
 [![GitHub release](https://img.shields.io/github/v/release/Adna1206/karaoke-toolkit?include_prereleases&label=release)](https://github.com/Adna1206/karaoke-toolkit/releases)
 [![Windows tests](https://github.com/Adna1206/karaoke-toolkit/actions/workflows/windows-tests.yml/badge.svg?branch=master)](https://github.com/Adna1206/karaoke-toolkit/actions/workflows/windows-tests.yml?query=branch%3Amaster)
 [![GPL-3.0-or-later licence](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](NOTICE.txt)
