@@ -28,8 +28,8 @@ branch adds audio and file workflows after that tag. [Release history](changelog
   zero warnings and both `OperationSectionTests` passed.
 - The README follow-up used GitHub's `create-readme` skill. All 30 local README
   references passed, and the built CLI successfully listed operations.
-- Added linked release, Windows tests, and licence badges. The README diff
-  check passed. Live badge rendering was unavailable in this environment.
+- The README shows the logo beside the title and links the release, Windows
+  tests, and licence badges. The live release badge returned `v2026.11.19`.
 - Before committing, the Windows Release test runner passed 141 focused tempo,
   key, grouping, catalogue and transaction cases. The staged diff check passed.
 - Verify live desktop use and separate-volume original removal. Check Audio+G

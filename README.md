@@ -1,8 +1,6 @@
-<img src="KaraokeToolkit.App/Assets/karaoke-toolkit.png" alt="" width="96">
+<h1><img src="KaraokeToolkit.App/Assets/karaoke-toolkit.png" alt="" width="44" align="middle"> Karaoke Toolkit</h1>
 
-# Karaoke Toolkit
-
-[![GitHub release](https://img.shields.io/github/v/release/Adna1206/karaoke-toolkit?include_prereleases=true&label=release)](https://github.com/Adna1206/karaoke-toolkit/releases)
+[![GitHub release](https://img.shields.io/github/v/release/Adna1206/karaoke-toolkit?include_prereleases&label=release)](https://github.com/Adna1206/karaoke-toolkit/releases)
 [![Windows tests](https://github.com/Adna1206/karaoke-toolkit/actions/workflows/windows-tests.yml/badge.svg?branch=master)](https://github.com/Adna1206/karaoke-toolkit/actions/workflows/windows-tests.yml?query=branch%3Amaster)
 [![GPL-3.0-or-later licence](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](NOTICE.txt)
 
