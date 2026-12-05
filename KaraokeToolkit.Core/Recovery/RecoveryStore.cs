@@ -8,6 +8,8 @@ namespace KaraokeToolkit.Core.Recovery;
 public sealed record RecoveryJob(string JournalPath, string Folder, string Action, int Completed, int Total, string? Problem = null)
 {
     public RecoveryKind Kind { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public OperationId? OperationId { get; init; }
     public bool ContinueBatchAfterRecovery { get; init; } = true;
 }
 
@@ -78,9 +80,15 @@ public sealed class RecoveryStore
                                 workflow.Moves!.Count(g => g.Results != null), workflow.Moves!.Count, MoveRecoveryProblem(workflow))
                             { Kind = workflow.Kind, ContinueBatchAfterRecovery = workflow.SaveResumableRun });
                         else if (!workflow.Finished && workflow.Kind == RecoveryKind.AudioGain)
-                            jobs.Add(new(path, workflow.Roots[0], workflow.OperationId == OperationId.ChangeAudioKey ? "Change Audio Key" : "Normalize Audio Gain",
+                            jobs.Add(new(path, workflow.Roots[0], workflow.OperationId switch
+                                {
+                                    OperationId.ChangeVideoTempo => "Change Tempo for Video",
+                                    OperationId.ChangeAudioTempo => "Change Tempo for Audio+G",
+                                    OperationId.ChangeAudioKey => "Change Audio Key",
+                                    _ => "Normalize Audio Gain"
+                                },
                                 workflow.GainResults.Count, workflow.GainRows!.Length)
-                            { Kind = workflow.Kind });
+                            { Kind = workflow.Kind, OperationId = workflow.OperationId });
                         else if (!workflow.Finished)
                             jobs.Add(new(path, workflow.Roots[0], workflow.Kind == RecoveryKind.Recipe ? "Recipe — " + workflow.Recipe!.Name : "Tag Karaoke Files",
                                 workflow.Kind == RecoveryKind.Recipe ? workflow.Steps.Count : workflow.TagResults.Count,

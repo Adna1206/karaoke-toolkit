@@ -64,7 +64,8 @@ public sealed partial class FilenameRenameService(RecoveryStore? recovery = null
             return moveGroup;
         }).ToList();
 
-        var result = WorkflowMoves.RunApproved(recovery, OperationId.RenameByPattern, moves,
+        var operation = request.TrackIdSeparator.HasValue ? OperationId.ChangeTrackIdSeparator : OperationId.RenameByPattern;
+        var result = WorkflowMoves.RunApproved(recovery, operation, moves,
             verification, saveResumableRun, progress, token, timing);
         return result with { Files = result.Files.Concat(issues).ToArray(), Found = approved.Items.Count };
     }

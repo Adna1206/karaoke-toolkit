@@ -9,6 +9,49 @@ namespace KaraokeToolkit.Tests.FileOperations;
 
 public class TrackGroupingExecutionTests
 {
+    [Fact]
+    public async Task ResumesPreparedCopyFromItsSelectedDestinationRoot()
+    {
+        string root = TestMediaFixture.NewFolder();
+        string first = Directory.CreateDirectory(Path.Combine(root, "First")).FullName;
+        string second = Directory.CreateDirectory(Path.Combine(root, "Second")).FullName;
+        string group = Directory.CreateDirectory(Path.Combine(second, "ABC-123xx")).FullName;
+        string audio = Path.Combine(second, "ABC-12345.mp3");
+        string graphics = Path.Combine(second, "ABC-12345.cdg");
+        string audioTarget = Path.Combine(group, Path.GetFileName(audio));
+        string graphicsTarget = Path.Combine(group, Path.GetFileName(graphics));
+        File.WriteAllText(audio, "audio");
+        File.WriteAllText(graphics, "graphics");
+        var store = new RecoveryStore(Path.Combine(root, "index"));
+        var items = new[] { WorkflowMoves.Move(audio, audioTarget), WorkflowMoves.Move(graphics, graphicsTarget) };
+        string stagingWorkspace;
+        using (var session = new WorkflowSession(store, new WorkflowData
+        {
+            Kind = RecoveryKind.TrackGrouping, OperationId = OperationId.GroupByTrackId, Roots = [first, second],
+            TrackGroupingRoots = [first, second], CopyGrouping = true, Moves = [new() { Items = items }]
+        }))
+        {
+            stagingWorkspace = Path.Combine(second, Path.GetFileName(Path.GetDirectoryName(session.Journal)!));
+            string staging = Directory.CreateDirectory(Path.Combine(stagingWorkspace, "copy-0")).FullName;
+            session.BeginMoveGroup(0);
+            File.Copy(graphics, Path.Combine(staging, "1"));
+            session.PrepareCopyGroup(0, items);
+            File.Copy(audio, audioTarget);
+        }
+
+        var job = Assert.Single(store.Find(second, true));
+        Assert.Null(job.Problem);
+        var result = await new OperationExecutionService(store).ResumeAsync(job.JournalPath);
+
+        Assert.False(result.HasIssues);
+        Assert.Equal("audio", File.ReadAllText(audioTarget));
+        Assert.Equal("graphics", File.ReadAllText(graphicsTarget));
+        Assert.True(File.Exists(audio));
+        Assert.True(File.Exists(graphics));
+        Assert.False(Directory.Exists(stagingWorkspace));
+        Assert.Empty(store.Find());
+    }
+
     [Theory]
     [InlineData(false, FileCheckTiming.BeforeItem)]
     [InlineData(true, FileCheckTiming.BeforeItem)]

@@ -16,7 +16,7 @@ internal static class CliHelp
             if (operation.OperationId == OperationId.ChangeAudioKey)
                 return """
                     Usage: karaoke-toolkit run change-audio-key PATH... --output EXISTING_FOLDER --semitones NUMBER [options]
-                    Shifts pitch while preserving tempo. Accepts loose audio, single-track karaoke ZIPs and folders.
+                    Shifts pitch while preserving tempo. Accepts loose audio, single-track karaoke ZIPs, MP4, AVI and folders.
                     --semitones NUMBER         Whole number from -12 to +12. Zero skips the tracks.
                     --dry-run                 Inspect the planned shift without publishing adjusted copies.
                     Other options: --recurse, --no-recurse, --overwrite fail|skip|replace, --input PATH, --json, --quiet, --report NEW.json|NEW.txt.
@@ -51,9 +51,13 @@ internal static class CliHelp
             {
                 OperationId.TagKaraoke or OperationId.PreviewTags => "Tagging: --pattern, --fill-empty-only, --preserve-comments, --preserve-other-tags. Use preview-tags before applying metadata.",
                 OperationId.KaraokeToVideo => "Video: --video-container, --video-resolution, --video-smoothing, --video-frame-rate, --video-bitrate, --video-audio-bitrate, --video-audio-fallback-only.",
-                OperationId.OrganizeFiles => "Folder tools: --ignore-leading-the. This operation always recurses and moves files.",
+                OperationId.ChangeTrackIdSeparator => "Track IDs: --separator-mode add|remove (default add), --rename-zip-members, --zip-algorithm, --zip-level, --recurse, --no-recurse.",
+                OperationId.OrganizeFiles => "Alphabetical grouping: --ignore-leading-the, --alphabetical-track-id-separator TEXT|whitespace. Selected folders are scanned recursively.",
                 OperationId.OrganizeFolders => "Groups immediate child folders. This operation moves directories; --no-recurse does not change its scope.",
-                OperationId.FlattenOneLayer or OperationId.FlattenAllLayers => "Moves entries into selected roots. Depth follows the operation, not --no-recurse.",
+                OperationId.FlattenOneLayer => "Moves entries into selected roots. Use --levels N|all. The default is 1.",
+                OperationId.FlattenAllLayers => "Moves entries into selected roots. Use --levels N|all. The default is all.",
+                OperationId.GroupByDiscId => "Disc grouping: --filename-pattern PATTERN, --no-normalize-folders, --normalize-filenames, --uppercase-disc, --no-rename-zip-members, --recurse, --no-recurse, --write-recovery-verification MODE.",
+                OperationId.RenameByPattern => "Rename: --source-pattern PATTERN, --destination-pattern PATTERN, --keep-disc-case, --keep-disc-spaces, --rename-zip-members, --recurse, --no-recurse, --write-recovery-verification MODE.",
                 OperationId.RestoreQuarantined => "Inputs must be Damaged batch manifest.json files. Existing originals are protected.",
                 OperationId.QuarantineInvalid => "Validate first, then move only eligible failures to Damaged with restoration manifests. --dry-run reports candidates without moving them.",
                 OperationId.ValidateKaraoke => "Read-only structural, pairing and archive checks. Use quarantine to explicitly move eligible failures.",

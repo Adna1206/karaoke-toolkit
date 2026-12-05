@@ -70,16 +70,23 @@ public class ProcessingRunTests
         Assert.Equal(new ProcessingEstimate(77, 1), Assert.Single(estimates));
         Report(27);
         Tick();
+        double expectedRate = 1.618898422; // Four items in one second get about 21% of the weight.
+        Assert.Equal(expectedRate, estimates.Last()!.Value.ItemsPerSecond, 6);
+        Assert.Equal(73 / expectedRate, estimates.Last()!.Value.RemainingSeconds, 6);
+
         Tick();
-        Assert.Single(estimates);
         Tick();
-        Assert.Equal(7.0 / 6, estimates.Last()!.Value.ItemsPerSecond, 6);
-        Assert.Equal(73 / (7.0 / 6), estimates.Last()!.Value.RemainingSeconds, 6);
+        Assert.Equal(2, estimates.Count);
+        Report(28);
+        Tick();
+        expectedRate = (expectedRate + 1.0 / 3) / 2; // A three-second interval gets half the weight.
+        Assert.Equal(expectedRate, estimates.Last()!.Value.ItemsPerSecond, 6);
+        Assert.Equal(72 / expectedRate, estimates.Last()!.Value.RemainingSeconds, 6);
 
         run.StopProgress();
         Assert.Null(estimates.Last());
         Tick();
-        Assert.Equal(3, estimates.Count);
+        Assert.Equal(4, estimates.Count);
 
         void Report(int completed)
         {

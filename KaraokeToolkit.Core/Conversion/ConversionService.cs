@@ -170,7 +170,7 @@ public sealed partial class ConversionService
                 if (review is { IsApplying: true })
                     result = review.Publish(source, token);
                 else if (OperationCapabilities.RenamesFilenames(request.Action))
-                    result = await FilenameCleanup.RunAsync(source, request.Action, token);
+                    result = await FilenameCleanup.RunAsync(source, request.Action, request.Options, token);
                 else if (request.Action == Action.CreateCueAndTextFiles)
                     result = await WriteMetadataAsync(source, request.Options, overwrite, token, resolveConflict,
                         writing: label => ReportWriting(0, source, label), review: review);

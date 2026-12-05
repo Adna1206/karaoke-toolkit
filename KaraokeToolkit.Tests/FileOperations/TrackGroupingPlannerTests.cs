@@ -176,6 +176,24 @@ public class TrackGroupingPlannerTests
     }
 
     [Fact]
+    public void GroupingInsideAnExistingLeafSkipsTracksAlreadyThere()
+    {
+        string root = Directory.CreateDirectory(Path.Combine(TestMediaFixture.NewFolder(), "ABC-2012x")).FullName;
+        string alreadyGrouped = FileAt(root, "ABC-20123.zip");
+        string nested = Directory.CreateDirectory(Path.Combine(root, "Loose tracks")).FullName;
+        string track = FileAt(nested, "ABC-20124.zip");
+
+        var plan = TrackGroupingPlanner.Plan([root], root, new()
+        {
+            Recurse = true, TrailingDigits = 1, CreateParents = true, SkipSingleChildParents = false
+        });
+
+        Assert.Equal(Path.Combine(root, Path.GetFileName(track)), Assert.Single(plan.Items).Destination);
+        Assert.Equal(alreadyGrouped, Assert.Single(plan.Issues, issue => !issue.IsConflict).Source);
+        Assert.DoesNotContain(plan.Issues, issue => issue.IsConflict);
+    }
+
+    [Fact]
     public void RecursiveScanSkipsItsOutputAndReportsConflictingPaths()
     {
         string root = TestMediaFixture.NewFolder();

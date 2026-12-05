@@ -10,7 +10,8 @@ internal static class ZipFilenameRename
 {
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
-    internal static async Task<ZipMemberRename[]> PlanAsync(string source, string destination, CancellationToken token)
+    internal static async Task<ZipMemberRename[]> PlanAsync(string source, string destination, CancellationToken token,
+        bool requireMatchingPair = false)
     {
         token.ThrowIfCancellationRequested();
         await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
@@ -33,6 +34,9 @@ internal static class ZipFilenameRename
         }
         if (audio.Count != 1 || graphics.Count != 1)
             throw new InvalidDataException("The ZIP must contain exactly one audio file and one CDG file.");
+        if (requireMatchingPair && !Names.Equals(Path.GetFileNameWithoutExtension(audio[0]),
+            Path.GetFileNameWithoutExtension(graphics[0])))
+            throw new InvalidDataException("The ZIP audio and CDG must share a filename stem.");
 
         var names = new[] { audio[0], graphics[0] };
         var renames = names.Select(name => new ZipMemberRename(name, NewName(name, destination))).ToArray();

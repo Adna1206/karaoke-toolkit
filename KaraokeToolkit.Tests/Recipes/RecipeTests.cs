@@ -5,6 +5,7 @@ using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Recipes;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 using Action = KaraokeToolkit.Core.Execution.OperationId;
 
 namespace KaraokeToolkit.Tests.Recipes;
@@ -25,7 +26,9 @@ public class RecipeTests
         string original = Path.Combine(folder, "ABC123 - Artist - Title.zip");
         string hyphenated = Path.Combine(folder, "ABC-123 - Artist - Title.zip");
         File.WriteAllText(original, "payload");
-        var recipe = Recipe(Step(nameof(Action.AddTrackIdSeparator)), Step(nameof(Action.RemoveTrackIdSeparator)));
+        var first = Step(nameof(Action.ChangeTrackIdSeparator));
+        var recipe = Recipe(first, first with { Options = first.Options with { TrackIdSeparator = TrackIdSeparatorMode.Remove } });
+        recipe = RecipeJson.Deserialize(RecipeJson.Serialize(recipe));
         var runner = new RecipeRunner(recovery: new RecoveryStore(TestMediaFixture.NewFolder()));
 
         var result = await runner.RunAsync(recipe, [folder]);

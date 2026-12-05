@@ -1,6 +1,7 @@
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.App.Features.Main;
 using KaraokeToolkit.App.Features.TrackGrouping;
+using KaraokeToolkit.App.Shared.Previews;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Settings;
@@ -191,10 +192,135 @@ public class OperationFlowTests
         Assert.True(model.StartCommand.CanExecute(null));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TrackGroupingUsesEachSelectedFolderAsItsOwnDestination(bool move)
+    {
+        string first = TestMediaFixture.NewFolder();
+        string second = Directory.CreateDirectory(Path.Combine(first, "Selected child")).FullName;
+        string deeper = Directory.CreateDirectory(Path.Combine(second, "Other folder")).FullName;
+        const string name = "ABC-29123.zip";
+        string firstTrack = Path.Combine(first, name);
+        string secondTrack = Path.Combine(deeper, name);
+        File.WriteAllText(firstTrack, "first");
+        File.WriteAllText(secondTrack, "second");
+
+        var model = new MainViewModel(Settings());
+        model.SelectedOperation = model.Operations.Single(operation => operation.IsTrackGrouping);
+        model.AddInputs([first, second]);
+        bool picked = false;
+        model.PickTrackGroupingDestinationAsync = () =>
+        {
+            picked = true;
+            return Task.FromResult<string?>(null);
+        };
+        model.ConfigureTrackGroupingAsync = async dialog =>
+        {
+            try
+            {
+                await dialog.PreviewAsync();
+                Assert.Equal(firstTrack, Assert.Single(dialog.GetSubmission()!.Plan.Items).Source);
+                dialog.Recurse = true;
+                dialog.Move = move;
+                dialog.TrailingDigits = 1;
+                dialog.CreateParents = true;
+                dialog.MaxParentLevels = 1;
+                dialog.SkipSingleChildParents = false;
+                await dialog.PreviewAsync();
+                Assert.Equal(2, dialog.Tree.Count);
+                return dialog.GetSubmission();
+            }
+            finally { dialog.StopPreview(); }
+        };
+
+        await model.StartCommand.ExecuteAsync(null);
+
+        Assert.False(picked);
+        Assert.Equal(2, model.LastReport!.Entries.Count(entry => entry.Status == "Succeeded"));
+        Assert.Equal("first", File.ReadAllText(Path.Combine(first, "ABC-291xx", "ABC-2912x", name)));
+        Assert.Equal("second", File.ReadAllText(Path.Combine(second, "ABC-291xx", "ABC-2912x", name)));
+        Assert.Equal(!move, File.Exists(firstTrack));
+        Assert.Equal(!move, File.Exists(secondTrack));
+        Assert.Empty(Directory.EnumerateDirectories(second, ".karaoke-job-workflow-*"));
+    }
+
+    [Fact]
+    public async Task TrackGroupingShowsSiblingDestinationsInOnePreviewBranch()
+    {
+        string parent = Directory.CreateDirectory(Path.Combine(TestMediaFixture.NewFolder(), "ABC-2xxxx")).FullName;
+        string first = Directory.CreateDirectory(Path.Combine(parent, "ABC-20xxx")).FullName;
+        string second = Directory.CreateDirectory(Path.Combine(parent, "ABC-21xxx")).FullName;
+        string separate = Directory.CreateDirectory(Path.Combine(TestMediaFixture.NewFolder(), "ABC-29xxx")).FullName;
+        File.WriteAllText(Path.Combine(first, "ABC-20123.zip"), "first");
+        File.WriteAllText(Path.Combine(second, "ABC-21123.zip"), "second");
+        File.WriteAllText(Path.Combine(separate, "ABC-29123.zip"), "separate");
+
+        await CheckPreview([first, second], tree => Assert.Equal(["ABC-20xxx", "ABC-21xxx"], tree.Select(node => node.Detail)));
+        await CheckPreview([first, second, separate], tree =>
+        {
+            Assert.Equal(2, tree.Count);
+            var siblings = Assert.Single(tree, node => node.Detail == parent);
+            Assert.Equal(["ABC-20xxx", "ABC-21xxx"], siblings.Children.Select(node => node.Detail));
+            var other = Assert.Single(tree, node => node.Detail == separate);
+            Assert.Equal("ABC-291xx", Assert.Single(other.Children).Detail);
+        });
+
+        async Task CheckPreview(string[] folders, System.Action<IReadOnlyList<DestinationPreviewNode>> checkTree)
+        {
+            var dialog = new TrackGroupingViewModel(folders)
+            {
+                TrailingDigits = 1, CreateParents = true, SkipSingleChildParents = false
+            };
+            try
+            {
+                await dialog.PreviewAsync();
+                checkTree(dialog.Tree);
+                var item = Assert.Single(dialog.GetSubmission()!.Plan.Items, item => item.DestinationRoot == first);
+                Assert.Equal(Path.Combine(first, "ABC-201xx", "ABC-2012x", "ABC-20123.zip"), item.Destination);
+            }
+            finally { dialog.StopPreview(); }
+        }
+    }
+
+    [Fact]
+    public async Task TrackGroupingCanChooseASharedDestinationForWholeFolders()
+    {
+        string first = Directory.CreateDirectory(Path.Combine(TestMediaFixture.NewFolder(), "ABC-1234")).FullName;
+        string second = Directory.CreateDirectory(Path.Combine(TestMediaFixture.NewFolder(), "ABC-1244")).FullName;
+        string output = TestMediaFixture.NewFolder();
+        var dialog = new TrackGroupingViewModel([first, second]) { FolderHandling = 1 };
+        try
+        {
+            Assert.True(dialog.NeedsWholeFolderDestination);
+            await dialog.PreviewAsync();
+            Assert.False(dialog.CanApply);
+
+            dialog.SetSelectedDestination(output);
+            await dialog.PreviewAsync(refresh: true);
+            Assert.All(dialog.GetSubmission()!.Plan.Items, item =>
+            {
+                Assert.True(item.IsDirectory);
+                Assert.StartsWith(output + Path.DirectorySeparatorChar, item.Destination);
+            });
+            Assert.False(dialog.NeedsWholeFolderDestination);
+
+            dialog.FolderHandling = 0;
+            Assert.True(dialog.UsesSelectedFolderRoots);
+            Assert.Null(dialog.OutputFolder);
+            dialog.FolderHandling = 1;
+            Assert.Equal(output, dialog.OutputFolder);
+        }
+        finally { dialog.StopPreview(); }
+    }
+
     [Fact]
     public async Task TrackGroupingAsksForAnAmbiguousDestinationBeforeOpeningPreview()
     {
-        string first = TestMediaFixture.NewFolder(), second = TestMediaFixture.NewFolder();
+        string first = Path.Combine(TestMediaFixture.NewFolder(), "ABC-12345.zip");
+        string second = Path.Combine(TestMediaFixture.NewFolder(), "ABC-12346.zip");
+        File.WriteAllText(first, "first");
+        File.WriteAllText(second, "second");
         string destination = TestMediaFixture.NewFolder();
         var model = new MainViewModel(Settings());
         model.SelectedOperation = model.Operations.Single(operation => operation.IsTrackGrouping);

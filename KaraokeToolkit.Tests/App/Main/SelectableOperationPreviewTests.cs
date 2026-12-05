@@ -70,11 +70,15 @@ public class SelectableOperationPreviewTests
         Assert.Equal(zip, Assert.Single(approved.Plan.Items).Source);
     }
 
-    [Fact]
-    public async Task AlphabeticalGroupingKeepsTheSameLetterSeparateUnderEachDestinationRoot()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AlphabeticalGroupingKeepsTheSameLetterSeparateUnderEachDestinationRoot(bool shareParent)
     {
-        string first = TestMediaFixture.NewFolder();
-        string second = TestMediaFixture.NewFolder();
+        string firstParent = TestMediaFixture.NewFolder();
+        string secondParent = shareParent ? firstParent : TestMediaFixture.NewFolder();
+        string first = Directory.CreateDirectory(Path.Combine(firstParent, "First")).FullName;
+        string second = Directory.CreateDirectory(Path.Combine(secondParent, "Second")).FullName;
         string firstFolder = Directory.CreateDirectory(Path.Combine(first, "Albums")).FullName;
         string secondFolder = Directory.CreateDirectory(Path.Combine(second, "Albums")).FullName;
         var model = new AlphabeticalGroupingViewModel([first, second], false, new AlphabeticalOrganizer())
@@ -84,8 +88,8 @@ public class SelectableOperationPreviewTests
         await model.RefreshAsync();
 
         Assert.Equal(2, model.Tree.Count);
-        var firstRoot = Assert.Single(model.Tree, node => node.Detail == first);
-        var secondRoot = Assert.Single(model.Tree, node => node.Detail == second);
+        var firstRoot = Assert.Single(model.Tree, node => node.Detail == (shareParent ? "First" : first));
+        var secondRoot = Assert.Single(model.Tree, node => node.Detail == (shareParent ? "Second" : second));
         Assert.Equal(firstFolder, Assert.Single(Leaves([firstRoot])).Detail);
         var secondLeaf = Assert.Single(Leaves([secondRoot]));
         Assert.Equal("Albums (whole folder)", secondLeaf.Label);
@@ -94,7 +98,9 @@ public class SelectableOperationPreviewTests
         Assert.Single(firstRoot.Children).ToggleApprovalCommand.Execute(null);
         Assert.False(firstRoot.ApprovalState);
         Assert.True(secondRoot.ApprovalState);
-        Assert.Equal(secondFolder, Assert.Single(model.BuildSubmission()!.Plan.Items).Source);
+        var approved = Assert.Single(model.BuildSubmission()!.Plan.Items);
+        Assert.Equal(secondFolder, approved.Source);
+        Assert.Equal(Path.Combine(second, "A", "Albums"), approved.Destination);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.App.Features.AlphabeticalGrouping;
+using KaraokeToolkit.App.Features.DiscGrouping;
 using KaraokeToolkit.App.Features.Flattening;
 using KaraokeToolkit.App.Features.Main.Activity;
 using KaraokeToolkit.Core.Audio;
@@ -13,6 +14,7 @@ using KaraokeToolkit.Core.Settings;
 using KaraokeToolkit.Core.Validation;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.FileOperations.Flattening;
+using KaraokeToolkit.Core.FileOperations.DiscGrouping;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -88,7 +90,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         var normalized = SelectedOperation?.IsTagging == true ? KaraokeToolkit.Core.Tagging.KaraokeTaggingService.NormalizeInputs(paths)
             : SelectedOperation?.Recipe is { } recipe
             ? KaraokeToolkit.Core.Recipes.RecipeOperations.NormalizeInputs(recipe, paths)
-            : SelectedOperation is { IsOrganizer: true } or { IsFlatten: true } or { IsTrackGrouping: true } or { IsAudioAdjustment: true }
+            : SelectedOperation is { IsOrganizer: true } or { IsFlatten: true } or { IsTrackGrouping: true } or { IsDiscGrouping: true } or { IsAudioAdjustment: true }
             ? paths.Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).ToArray()
             : InputSelection.Normalize(paths, allowKma: suggestOperation || SelectedOperation?.Action == Action.KmaToMp3G);
         if (normalized.Length == 0 || normalized.Any(p => !File.Exists(p) && !Directory.Exists(p)))
@@ -106,7 +108,8 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         InputSummary = normalized.Length == 1 ? "Selected: " + normalized[0] : normalized.Length + " selected inputs: " + string.Join("; ", normalized.Select(Path.GetFileName));
         var extensions = normalized.Where(File.Exists).Select(p => Path.GetExtension(p).ToLowerInvariant()).Distinct().ToArray();
         if (suggestOperation && SelectedOperation is not { IsOrganizer: true } and not { IsFlatten: true } and not { IsRecipe: true } and
-            not { IsTagging: true } and not { IsTrackGrouping: true } and not { IsFilenameRename: true } and not { IsAudioAdjustment: true } && normalized.All(File.Exists))
+            not { IsTagging: true } and not { IsTrackGrouping: true } and not { IsDiscGrouping: true } and
+            not { IsFilenameRename: true } and not { IsAudioAdjustment: true } && normalized.All(File.Exists))
         {
             if (extensions.All(e => e == ".zip") && SelectedOperation?.Action != Action.RepackZip)
                 SelectedOperation = Operations.First(x => x.Action == Action.ZipToAudioG);
@@ -555,7 +558,12 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             await RunTrackGroupingAsync();
             return;
         }
-        if (SelectedOperation?.IsFilenameRename == true)
+        if (SelectedOperation?.IsDiscGrouping == true)
+        {
+            await ReviewDiscGroupingAsync();
+            return;
+        }
+        if (SelectedOperation is { IsFilenameRename: true } or { IsTrackIdSeparator: true })
         {
             await RunFilenameRenameAsync();
             return;
@@ -831,7 +839,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     }
 
     private async Task RunFileOperationAsync(RecoveryJob? job = null, AlphabeticalGroupingSubmission? alphabetical = null,
-        FlattenSubmission? flatten = null)
+        FlattenSubmission? flatten = null, DiscGroupingSubmission? discGrouping = null)
     {
         var run = BeginRun(job == null ? SelectedOperation?.Label ?? "File Operation" : "Recovery — " + job.Action,
             job == null ? "Preparing file moves…" : "Checking interrupted file moves…", isIndeterminate: true);
@@ -863,7 +871,10 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         }
         try
         {
-            var result = alphabetical != null
+            var result = discGrouping != null
+                ? await new DiscGroupingService(recovery).ApplyAsync(discGrouping.Request, discGrouping.Plan,
+                    MoveRecoveryVerification, RecoveryVerification, SaveResumableRun, CheckTiming, Options, run.Progress, run.Token)
+                : alphabetical != null
                 ? await new AlphabeticalOrganizer(recovery).ApplyPlanAsync(CurrentInputs, alphabetical.Scope, alphabetical.Plan,
                     run.Progress, run.Token, alphabetical.IgnoreLeadingThe, MoveRecoveryVerification, SaveResumableRun, CheckTiming,
                     alphabetical.TrackIdSeparator)

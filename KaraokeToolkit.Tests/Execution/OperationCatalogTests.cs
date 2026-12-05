@@ -5,6 +5,7 @@ using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recipes;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Mcp;
 
 namespace KaraokeToolkit.Tests.Execution;
 
@@ -135,6 +136,22 @@ public class OperationCatalogTests
         Assert.Equal("group-by-alphabet-folders", CliOperationCatalog.Get(OperationId.OrganizeFolders).Name);
         Assert.Equal(Enum.GetValues<OperationId>().Length, Enum.GetValues<OperationId>().Select(OperationCommandNames.Get)
             .Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Theory]
+    [InlineData(OperationId.ChangeAudioTempo)]
+    [InlineData(OperationId.ChangeVideoTempo)]
+    public async Task TempoChangesRequireTheDesktopPreview(OperationId operation)
+    {
+        var request = new OperationRequest(operation, []);
+
+        Assert.Equal(OperationSupport.Supported, OperationCapabilities.Describe(operation));
+        Assert.False(OperationCapabilities.CanRunUnattended(operation));
+        Assert.False(CliOperationCatalog.Get(operation).Exposed);
+        Assert.False(McpOperationCatalog.Get(operation).Included);
+        Assert.False(RecipeOperations.Supports(operation.ToString()));
+        await Assert.ThrowsAsync<NotSupportedException>(() => new OperationPlanner().PlanAsync(request));
+        await Assert.ThrowsAsync<NotSupportedException>(() => new OperationExecutionService().ExecuteAsync(request));
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.FileOperations.TrackGrouping;
 
 namespace KaraokeToolkit.Core.Recovery;
 
@@ -15,6 +16,7 @@ internal static class TrackGroupingCopies
         int found = groups.Sum(g => g.Items.Length);
         int completed = groups.Where(g => g.Results != null).Sum(g => g.Items.Length);
         string workspace = Path.GetDirectoryName(session.Journal)!;
+        var groupingRoots = session.Data.TrackGroupingRoots?.ToHashSet(InputSelection.Paths);
 
         for (int index = 0; index < groups.Count; index++)
         {
@@ -23,11 +25,16 @@ internal static class TrackGroupingCopies
             if (interruptedOnly && index != session.Data.ActiveMoveGroup) continue;
             if (token.IsCancellationRequested && !group.CopyPrepared) break;
             session.BeginMoveGroup(index);
-            string staging = Path.Combine(workspace, "copy-" + index);
+            string destinationRoot = groupingRoots == null ? session.Data.Roots[0]
+                : TrackGroupingPlanner.FindSelectedRoot(group.Items[0].Source, groupingRoots)!;
+            bool localWorkspace = InputSelection.Paths.Equals(session.Data.Roots[0], destinationRoot);
+            // Keep every staged copy on its destination volume, even when the journal is elsewhere.
+            string copyWorkspace = localWorkspace ? workspace : Path.Combine(destinationRoot, Path.GetFileName(workspace));
+            string staging = Path.Combine(copyWorkspace, "copy-" + index);
             RunSession.CheckPlainPath(staging);
             if (!group.CopyPrepared)
             {
-                if (Directory.Exists(staging)) RecoveryWorkspaceCleanup.DeleteGroupingCopy(workspace, index);
+                if (Directory.Exists(staging)) RecoveryWorkspaceCleanup.DeleteGroupingCopy(copyWorkspace, index);
                 bool capture = WorkflowMoves.NeedsFingerprints(group);
                 var verified = capture ? (WorkflowMove[])group.Items.Clone() : group.Items;
                 try
@@ -36,6 +43,8 @@ internal static class TrackGroupingCopies
                         WorkflowMoves.CheckApprovedGroup(group, filenameRename: false, session.Data.VerificationMode, verifyFingerprints: false);
                     else if (group.Items.Any(m => WorkflowMoves.Exists(m.Target!)))
                         throw new IOException("A destination appeared after planning. Resolve the collision and resume grouping.");
+                    if (!Directory.Exists(destinationRoot))
+                        throw new DirectoryNotFoundException("The grouping destination is missing: " + destinationRoot);
                     Directory.CreateDirectory(staging);
                     for (int i = 0; i < group.Items.Length; i++)
                     {
@@ -60,7 +69,7 @@ internal static class TrackGroupingCopies
                 catch (Exception error) when (session.Data.SkipUnavailableMoveGroups && (error is IOException or UnauthorizedAccessException))
                 {
                     // No copy can reach a destination before CopyPrepared is persisted.
-                    if (Directory.Exists(staging)) RecoveryWorkspaceCleanup.DeleteGroupingCopy(workspace, index);
+                    if (Directory.Exists(staging)) RecoveryWorkspaceCleanup.DeleteGroupingCopy(copyWorkspace, index);
                     CompleteGroup(WorkflowMoves.Skipped(group, error.Message));
                     continue;
                 }
@@ -100,6 +109,11 @@ internal static class TrackGroupingCopies
 
             void CompleteGroup(List<ConversionFileResult> results)
             {
+                if (!localWorkspace && Directory.Exists(copyWorkspace))
+                {
+                    RecoveryWorkspaceCleanup.DeleteGroupingCopy(copyWorkspace, index);
+                    Directory.Delete(copyWorkspace);
+                }
                 session.CompleteMoveGroup(index, results);
                 completed += group.Items.Length;
                 progress?.Report(new(100, completed * 100 / found, found, completed,

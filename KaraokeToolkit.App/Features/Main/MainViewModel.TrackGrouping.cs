@@ -28,7 +28,7 @@ public partial class MainViewModel
                 IsBusy = true;
                 if (ConfigureTrackGroupingAsync == null) throw new InvalidOperationException("The grouping preview is unavailable.");
                 var preview = new TrackGroupingViewModel(CurrentInputs);
-                if (preview.OutputFolder == null)
+                if (preview.OutputFolder == null && !preview.UsesSelectedFolderRoots)
                 {
                     if (PickTrackGroupingDestinationAsync == null)
                         throw new InvalidOperationException("The grouping destination picker is unavailable.");

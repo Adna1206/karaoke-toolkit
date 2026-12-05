@@ -34,8 +34,10 @@ public enum OperationId
     DiscRip,
     RenameFilesFromInternet,
     PlayAudioG,
-    AddTrackIdSeparator,
-    RemoveTrackIdSeparator,
+    ChangeTrackIdSeparator,
     CheckForUpdates,
-    RenameByPattern
+    RenameByPattern,
+    GroupByDiscId,
+    ChangeAudioTempo,
+    ChangeVideoTempo
 }

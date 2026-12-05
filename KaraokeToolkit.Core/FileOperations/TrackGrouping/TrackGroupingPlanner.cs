@@ -9,6 +9,7 @@ namespace KaraokeToolkit.Core.FileOperations.TrackGrouping;
 
 public sealed record TrackGroupingOptions
 {
+    public bool UseSelectedFolderRoots { get; init; }
     public bool WholeFolders { get; init; }
     public bool Recurse { get; init; }
     public bool Move { get; init; }
@@ -59,7 +60,7 @@ public static partial class TrackGroupingPlanner
     private static partial Regex ReservedFolderName();
 
     private sealed record Interval(string Prefix, long First, long Last, int Width);
-    private sealed record Candidate(string Source, bool IsDirectory, Interval Group, string[] Levels);
+    private sealed record Candidate(string Source, bool IsDirectory, Interval Group, string[] Levels, string Root);
 
     public static string? GetInputError(string path)
     {
@@ -92,17 +93,26 @@ public static partial class TrackGroupingPlanner
         CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report, InputScan? scan)
     {
         Validate(options);
-        ArgumentException.ThrowIfNullOrWhiteSpace(outputFolder);
-        string output = FullPath(outputFolder);
-        if (scan == null) CheckUsablePath(output);
-        else CheckProtectedPath(output);
-        bool checkDestination = scan == null || scan.CanCheckDestination(output);
-        if (checkDestination && (scan?.CheckDestinationPath(output) == false || scan == null && File.Exists(output)))
-            throw new IOException("The output folder is an existing file: " + output);
-
         var selected = inputs.Select(FullPath).Distinct(Paths).Order(Paths).ToArray();
         if (selected.Length == 0)
             throw new ArgumentException("Select at least one file or folder.", nameof(inputs));
+
+        var selectedRoots = options.UseSelectedFolderRoots ? selected.ToHashSet(Paths) : null;
+        string? output = null;
+        if (selectedRoots == null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(outputFolder);
+            output = FullPath(outputFolder);
+            if (scan == null) CheckUsablePath(output);
+            else CheckProtectedPath(output);
+            if ((scan == null || scan.CanCheckDestination(output)) && (scan?.CheckDestinationPath(output) == false || scan == null && File.Exists(output)))
+                throw new IOException("The output folder is an existing file: " + output);
+        }
+        bool checkDestination = selectedRoots != null || scan == null || scan.CanCheckDestination(output!);
+        var inPlaceRoots = selectedRoots ?? (!options.WholeFolders && selected.Length == 1 && Paths.Equals(selected[0], output)
+            ? selected.ToHashSet(Paths) : null);
+        var existingLevels = inPlaceRoots?.ToDictionary(root => root,
+            root => Ancestors(root).Prepend(root).Select(Path.GetFileName).ToHashSet(Paths), Paths);
 
         var sources = new HashSet<string>(Paths);
         var issues = new List<TrackGroupingIssue>();
@@ -118,6 +128,8 @@ public static partial class TrackGroupingPlanner
                 else
                     Scan(path);
             }
+            else if (selectedRoots != null)
+                throw new ArgumentException("Each selected input must be a folder when grouping into selected folders.", nameof(inputs));
             else if (scan != null || File.Exists(path))
             {
                 AddFile(path);
@@ -148,12 +160,13 @@ public static partial class TrackGroupingPlanner
             token.ThrowIfCancellationRequested();
             report?.Invoke(TrackGroupingPlanningStage.Grouping, grouped++, sources.Count);
             bool directory = scan?.IsDirectory(source) ?? Directory.Exists(source);
+            string root = selectedRoots == null ? output! : FindSelectedRoot(source, selectedRoots)!;
             if (Ancestors(source).Any(sources.Contains))
             {
                 issues.Add(new(source, "The item is also inside a selected folder.", true));
                 continue;
             }
-            if (directory && WorkflowSession.IsWithin(source, output))
+            if (directory && WorkflowSession.IsWithin(source, root))
             {
                 issues.Add(new(source, "The output folder is inside a selected folder.", true));
                 continue;
@@ -172,7 +185,7 @@ public static partial class TrackGroupingPlanner
                 continue;
             }
             if (options.Move && OperatingSystem.IsWindows() &&
-                !Paths.Equals(Path.GetPathRoot(source), Path.GetPathRoot(output)))
+                !Paths.Equals(Path.GetPathRoot(source), Path.GetPathRoot(root)))
             {
                 issues.Add(new(source, "Move requires the source and output to be on the same drive or share. Use Copy to group across drives.", true));
                 continue;
@@ -180,20 +193,27 @@ public static partial class TrackGroupingPlanner
             if (directory)
                 CheckFolderContents(source, token, scan);
             string[] levels = Levels(group, options);
+            if (existingLevels != null)
+            {
+                int matchedLevel = Array.FindLastIndex(levels, existingLevels[root].Contains);
+                if (matchedLevel >= 0) levels = levels[(matchedLevel + 1)..];
+            }
             if (levels.Any(level => level.Length > 255 || ReservedFolderName().IsMatch(level)))
             {
                 issues.Add(new(source, "The naming settings generate an invalid folder name for this item.", true));
                 continue;
             }
-            candidates.Add(new(source, directory, group, levels));
+            candidates.Add(new(source, directory, group, levels, root));
         }
 
         report?.Invoke(TrackGroupingPlanningStage.BuildingGroups, 0, 0);
-        var children = new Dictionary<string, HashSet<string>>(Paths);
+        var childrenByRoot = new Dictionary<string, Dictionary<string, HashSet<string>>>(Paths);
         foreach (var candidate in candidates)
         {
             token.ThrowIfCancellationRequested();
-            string parent = output;
+            if (!childrenByRoot.TryGetValue(candidate.Root, out var children))
+                childrenByRoot[candidate.Root] = children = new(Paths);
+            string parent = candidate.Root;
             foreach (string level in candidate.Levels)
             {
                 string current = Path.Combine(parent, level);
@@ -212,14 +232,14 @@ public static partial class TrackGroupingPlanner
         {
             token.ThrowIfCancellationRequested();
             report?.Invoke(TrackGroupingPlanningStage.CheckingDestinations, checkedDestinations++, candidates.Count);
-            string logicalParent = output;
-            string destinationParent = output;
+            string logicalParent = candidate.Root;
+            string destinationParent = candidate.Root;
             for (int i = 0; i < candidate.Levels.Length; i++)
             {
                 string level = candidate.Levels[i];
                 logicalParent = Path.Combine(logicalParent, level);
                 if (options.SkipSingleChildParents && i < candidate.Levels.Length - 1 &&
-                    children[logicalParent].Count == 1)
+                    childrenByRoot[candidate.Root][logicalParent].Count == 1)
                     continue;
                 destinationParent = Path.Combine(destinationParent, level);
                 groupFolders.Add(destinationParent);
@@ -233,7 +253,12 @@ public static partial class TrackGroupingPlanner
                 issues.Add(new(candidate.Source, "The item is already in its destination group.", false));
                 continue;
             }
-            items.Add(new(candidate.Source, target, candidate.IsDirectory));
+            if (selectedRoots != null && (selectedRoots.Contains(target) || !Paths.Equals(candidate.Root, FindSelectedRoot(target, selectedRoots))))
+            {
+                issues.Add(new(candidate.Source, "The destination would be inside another selected folder: " + target, true));
+                continue;
+            }
+            items.Add(new(candidate.Source, target, candidate.IsDirectory) { DestinationRoot = selectedRoots == null ? null : candidate.Root });
             if (scan == null) RunSession.CheckPlainPath(target);
             if (checkDestination && (scan == null ? File.Exists(target) || Directory.Exists(target) : scan.CheckDestinationPath(target) != null))
                 issues.Add(new(candidate.Source, "Destination already exists: " + target, true));
@@ -280,7 +305,7 @@ public static partial class TrackGroupingPlanner
                     AddFile(file);
                 if (options.Recurse)
                     foreach (string child in scan?.Directories(folder) ?? Directory.EnumerateDirectories(folder))
-                        if (!Paths.Equals(child, output) && !IsProtected(Path.GetFileName(child)))
+                        if (!Paths.Equals(child, output) && selectedRoots?.Contains(child) != true && !IsProtected(Path.GetFileName(child)))
                         {
                             if (scan == null) RunSession.CheckPlainPath(child);
                             else scan.CheckPath(child);
@@ -399,6 +424,8 @@ public static partial class TrackGroupingPlanner
     private static void Validate(TrackGroupingOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        if (options.UseSelectedFolderRoots && options.WholeFolders)
+            throw new ArgumentException("Grouping into selected folders requires grouping files.", nameof(options));
         if (options.TrailingDigits is < 1 or >= MaximumDigits)
             throw new ArgumentOutOfRangeException(nameof(options), "Trailing digits must be between 1 and 8.");
         if (options.RangeSize < 0 || options.RangeStart < 0 || options.MaxParentLevels is < 0 or >= MaximumDigits)
@@ -586,6 +613,13 @@ public static partial class TrackGroupingPlanner
         for (string? parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
             yield return parent;
     }
+
+    internal static string? FindSelectedRoot(string path, HashSet<string> roots) =>
+        Ancestors(path).FirstOrDefault(roots.Contains);
+
+    internal static bool HasGroupingRoot(string source, string target, HashSet<string> roots) =>
+        FindSelectedRoot(source, roots) is { } root && Paths.Equals(root, FindSelectedRoot(target, roots)) &&
+        !roots.Contains(target);
 
     private static string FullPath(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

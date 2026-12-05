@@ -33,9 +33,12 @@
         </StackPanel>
         <StackPanel Spacing="5">
           <TextBlock Text="Output folder"/>
-          <TextBlock Text="{Binding OutputFolder}" TextWrapping="Wrap" Opacity="0.8"/>
+          <TextBlock Text="{Binding OutputFolderLabel}" TextWrapping="Wrap" Opacity="0.8"/>
           <Button Content="Browse…" Click="Browse_Click"/>
+          <Button Content="Use input folders" Click="UseInputFolders_Click" IsVisible="{Binding CanUseInputFolders}"/>
         </StackPanel>
+        <CheckBox Content="Delete originals" IsChecked="{Binding DeleteOriginals}" IsVisible="{Binding IsKeyChange}"
+                  ToolTip.Tip="Deletes originals after the adjusted files are verified."/>
         <StackPanel Spacing="5">
           <TextBlock Text="Existing output files"/>
           <ComboBox ItemsSource="{Binding OverwritePolicies}" SelectedItem="{Binding Overwrite}"
@@ -64,7 +67,7 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:GainPreviewRow">
                 <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="32,2*,93,93,73,2*" ColumnSpacing="12" ToolTip.Tip="{Binding Row.Source}">
+                  <Grid ColumnDefinitions="32,2*,93,93,73,2*" ColumnSpacing="12" ToolTip.Tip="{Binding Details}">
                     <CheckBox Classes="approval" IsChecked="{Binding Approval.Included, Mode=TwoWay}" AutomationProperties.Name="{Binding FileName}"/>
                     <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="2" Text="{Binding Current}" VerticalAlignment="Center"/>
@@ -93,7 +96,7 @@
               <DataTemplate x:DataType="vm:GainPreviewRow">
                 <Border Classes="tableRow">
                   <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
-                    <TextBlock Text="{Binding FileName}" ToolTip.Tip="{Binding Row.Source}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding FileName}" ToolTip.Tip="{Binding Details}" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Grid.Column="1" Text="{Binding Row.Message}" TextWrapping="Wrap"/>
                   </Grid>
                 </Border>

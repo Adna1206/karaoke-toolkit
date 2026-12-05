@@ -2,6 +2,8 @@ using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.FileOperations.Flattening;
+using KaraokeToolkit.Core.FileOperations.DiscGrouping;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Reporting;
 using KaraokeToolkit.Core.Tagging;
@@ -39,6 +41,7 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
     /// per-item failures; invalid requests and blocked recovery can throw before execution begins.</remarks>
     public async Task<ExecutionResult> ExecuteAsync(OperationRequest request, IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
     {
+        FileToolExecution.ValidateOptions(request);
         if (request.OperationId == Action.GroupByTrackId)
             return await ExecuteGroupingAsync(request, null, progress, token);
         if (request.OperationId is Action.NormalizeAudioGain or Action.ChangeAudioKey)
@@ -127,13 +130,50 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
             result = applied with { Files = applied.Files.Concat(rejected).ToArray(), Found = tagPlan.Count };
         }
         else if (operation.Id is Action.OrganizeFiles or Action.OrganizeFolders)
-            result = await new AlphabeticalOrganizer(recovery).RunAsync(inputs,
-                operation.Id == Action.OrganizeFiles ? AlphabeticalOrganizeScope.Files : AlphabeticalOrganizeScope.Folders, progress, token,
-                request.IgnoreLeadingThe, request.RecoveryVerification, request.SaveResumableRun, request.CheckTiming);
+        {
+            var organizer = new AlphabeticalOrganizer(recovery);
+            var scope = operation.Id == Action.OrganizeFiles ? AlphabeticalOrganizeScope.Files : AlphabeticalOrganizeScope.Folders;
+            if (request.AlphabeticalTrackIdSeparator is { } separator)
+            {
+                var plan = await organizer.PlanAsync(inputs, scope, token, request.IgnoreLeadingThe, separator);
+                result = await organizer.ApplyPlanAsync(inputs, scope, plan, progress, token, request.IgnoreLeadingThe,
+                    request.RecoveryVerification, request.SaveResumableRun, request.CheckTiming, separator);
+            }
+            else
+                result = await organizer.RunAsync(inputs, scope, progress, token,
+                    request.IgnoreLeadingThe, request.RecoveryVerification, request.SaveResumableRun, request.CheckTiming);
+        }
         else if (operation.Id is Action.FlattenOneLayer or Action.FlattenAllLayers)
-            result = await new FolderFlatteningService(recovery).RunAsync(inputs, progress, token,
-                operation.Id == Action.FlattenAllLayers ? FolderFlattenScope.AllLayers : FolderFlattenScope.OneLayer,
-                request.RecoveryVerification, request.SaveResumableRun, request.CheckTiming);
+        {
+            var service = new FolderFlatteningService(recovery);
+            var plan = await service.PlanAsync(inputs, FileToolExecution.FlattenDepth(request), token);
+            var groups = FileToolExecution.FlattenGroups(plan);
+            result = groups.Count == 0 && plan.FoldersToRemove(groups).Count == 0
+                ? new(plan.Issues, false) { Found = plan.Issues.Count }
+                : await service.ApplyPlanAsync(plan, groups, progress, token, request.RecoveryVerification,
+                    request.SaveResumableRun, request.CheckTiming);
+        }
+        else if (operation.Id == Action.RenameByPattern)
+        {
+            var service = new FilenameRenameService(recovery);
+            var rename = FileToolExecution.RenameRequest(request with { Inputs = inputs });
+            var plan = await service.PlanAsync(rename, token);
+            result = plan.CanApply
+                ? await service.ApplyAsync(rename, plan, request.RecoveryVerification, request.SaveResumableRun,
+                    progress, token, request.CheckTiming, request.WriteRecoveryVerification ?? OperationCapabilities.DefaultFileWriteRecoveryVerification,
+                    request.Options)
+                : FileToolExecution.SkippedRenames(plan.Items);
+        }
+        else if (operation.Id == Action.GroupByDiscId)
+        {
+            var disc = FileToolExecution.DiscRequest(request with { Inputs = inputs });
+            var plan = await FileToolExecution.PlanDiscAsync(disc, token);
+            result = plan.Items.Any(item => item.Destination != null)
+                ? await new DiscGroupingService(recovery).ApplyAsync(disc, plan, request.RecoveryVerification,
+                    request.WriteRecoveryVerification ?? OperationCapabilities.DefaultFileWriteRecoveryVerification, request.SaveResumableRun,
+                    request.CheckTiming, request.Options, progress, token)
+                : FileToolExecution.SkippedRenames(plan.Items);
+        }
         else if (operation.Id == Action.RestoreQuarantined)
         {
             var restored = new List<ConversionFileResult>();
@@ -153,9 +193,10 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
     public IReadOnlyList<RecoveryJob> FindRecovery(IEnumerable<string> folders)
     {
         var selection = folders.ToArray();
-        return selection.Length > 0
-            ? selection.SelectMany(folder => recovery.Find(Path.GetFullPath(folder))).DistinctBy(j => j.JournalPath, InputSelection.Paths).ToArray()
+        var jobs = selection.Length > 0
+            ? selection.SelectMany(folder => recovery.Find(Path.GetFullPath(folder))).DistinctBy(j => j.JournalPath, InputSelection.Paths)
             : recovery.Find();
+        return jobs.Where(job => job.OperationId is not (Action.ChangeAudioTempo or Action.ChangeVideoTempo)).ToArray();
     }
 
     /// <summary>Resumes the saved conversion, tagging workflow or unattended recipe identified by a journal.</summary>
@@ -166,6 +207,8 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
         string root = Path.GetDirectoryName(Path.GetDirectoryName(full))!;
         var job = recovery.Find(root).SingleOrDefault(j => InputSelection.Paths.Equals(j.JournalPath, full))
             ?? throw new ArgumentException("No available recovery job matches that journal. Use recovery-list first.");
+        if (job.OperationId is Action.ChangeAudioTempo or Action.ChangeVideoTempo)
+            throw new NotSupportedException("Resume this tempo change from the desktop application.");
         if (job.Problem != null) throw new IOException(job.Problem);
         if (job.Kind == RecoveryKind.FileMoves)
             return FromConversion("Recovery — " + job.Action, await Task.Run(() => WorkflowMoves.Resume(recovery, job, progress, token), token));
@@ -200,7 +243,8 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
             throw new ArgumentException("Choose overwrite fail, skip or replace for the output copies.");
         if (string.IsNullOrWhiteSpace(request.OutputFolder) || !Path.IsPathFullyQualified(request.OutputFolder) || !Directory.Exists(request.OutputFolder))
             throw new ArgumentException("Choose an existing absolute output folder.");
-        var scan = await service.ScanAsync(request.Inputs, request.Options.RecurseFolders, progress, token);
+        var scan = key ? await service.ScanKeyAsync(request.Inputs, request.Options.RecurseFolders, progress, token) :
+            await service.ScanAsync(request.Inputs, request.Options.RecurseFolders, progress, token);
         return key ? service.PlanKey(scan, request.AudioKey!, request.OutputFolder, request.OverwritePolicy) :
             service.Plan(scan, request.AudioGain, request.OutputFolder, request.OverwritePolicy);
     }

@@ -1,9 +1,11 @@
 using System.Text.Json;
+using System.IO.Compression;
 using KaraokeToolkit.Cli;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recipes;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 using KaraokeToolkit.Tests.DiscRipping;
 
 namespace KaraokeToolkit.Tests.Cli;
@@ -13,6 +15,23 @@ public class CliWorkflowTests
     private static CliApplication App(RecoveryStore? store = null) => new(new OperationExecutionService(store ?? new(TestMediaFixture.NewFolder())));
     private static Dictionary<string, string> Snapshot(string root) => Directory.GetFiles(root, "*", SearchOption.AllDirectories)
         .ToDictionary(p => Path.GetRelativePath(root, p), FileTransaction.Hash);
+
+    [Fact]
+    public void CombinedSeparatorCommandAcceptsRemovalAndZipMembers()
+    {
+        var request = CliArguments.Parse(["run", "change-track-id-separator", ".", "--separator-mode", "remove", "--rename-zip-members"]).Request;
+        Assert.Equal(OperationId.ChangeTrackIdSeparator, request!.OperationId);
+        Assert.Equal(TrackIdSeparatorMode.Remove, request.Options.TrackIdSeparator);
+        Assert.True(request.Options.RenameTrackIdZipMembers);
+    }
+
+    [Fact]
+    public void FlattenCommandAcceptsFixedDepthAndAllLevels()
+    {
+        Assert.Equal(2, CliArguments.Parse(["run", "flatten-folders", ".", "--levels", "2"]).Request!.FlattenLevels);
+        Assert.Equal(0, CliArguments.Parse(["run", "flatten-folders", ".", "--levels", "all"]).Request!.FlattenLevels);
+        Assert.Throws<CliUsageException>(() => CliArguments.Parse(["run", "flatten-folders", ".", "--levels", "0"]));
+    }
 
     [Fact]
     public async Task TrackGroupingPreviewsAndCopiesWholeBatches()
@@ -122,11 +141,10 @@ public class CliWorkflowTests
     [Theory]
     [InlineData("group-by-alphabet-files")]
     [InlineData("group-by-alphabet-folders")]
-    [InlineData("flatten-one-folder-level")]
+    [InlineData("flatten-folders")]
     [InlineData("flatten-all-folder-levels")]
     [InlineData("clean-up-filenames")]
-    [InlineData("add-track-id-separator")]
-    [InlineData("remove-track-id-separator")]
+    [InlineData("change-track-id-separator")]
     [InlineData("create-cue-txt-files")]
     public async Task FolderToolDryRunsDoNotCreateOrMoveFiles(string operation)
     {
@@ -138,6 +156,74 @@ public class CliWorkflowTests
         var before = Snapshot(root); string[] directories = Directory.GetDirectories(root, "*", SearchOption.AllDirectories);
         Assert.Equal(0, await App().RunAsync(["run", operation, root, "--dry-run", "--quiet"], new StringWriter(), new StringWriter()));
         Assert.Equal(before, Snapshot(root)); Assert.Equal(directories, Directory.GetDirectories(root, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task DiscGroupingDryRunListsZipMembersAndCanOptOutOfRewritingThem()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string source = Path.Combine(folder, "Abc-1234-01 - Artist - Song.zip");
+        using (var zip = ZipFile.Open(source, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("track.mp3");
+            zip.CreateEntry("track.cdg");
+        }
+        string[] args = ["run", "group-by-disc-id", source, "--normalize-filenames", "--uppercase-disc", "--quiet"];
+        byte[] original = File.ReadAllBytes(source);
+        var output = new StringWriter();
+        var error = new StringWriter();
+        var cli = App();
+
+        Assert.Equal(0, await cli.RunAsync([.. args, "--dry-run", "--json"], output, error));
+        using var plan = JsonDocument.Parse(output.ToString());
+        var row = Assert.Single(plan.RootElement.GetProperty("Report").GetProperty("Entries").EnumerateArray());
+        string destination = Path.Combine(folder, "ABC1234", "ABC1234-01 - Artist - Song.zip");
+        Assert.Equal(destination, Assert.Single(row.GetProperty("Outputs").EnumerateArray()).GetString());
+        Assert.Contains(row.GetProperty("ZipMemberRenames").EnumerateArray(),
+            member => member.GetProperty("Destination").GetString() == "ABC1234-01 - Artist - Song.cdg");
+        Assert.False(Directory.Exists(Path.GetDirectoryName(destination)));
+
+        string duplicate = Path.Combine(folder, Path.GetFileName(destination));
+        File.Copy(source, duplicate);
+        var conflicts = new StringWriter();
+        Assert.Equal(0, await cli.RunAsync([.. args, duplicate, "--dry-run", "--json"], conflicts, error));
+        using var blockedPlan = JsonDocument.Parse(conflicts.ToString());
+        var skipped = blockedPlan.RootElement.GetProperty("Report").GetProperty("Entries").EnumerateArray().ToArray();
+        Assert.Equal(2, skipped.Length);
+        Assert.All(skipped, entry =>
+        {
+            Assert.Equal("Skipped", entry.GetProperty("Status").GetString());
+            Assert.False(entry.TryGetProperty("ZipMemberRenames", out _));
+        });
+        File.Delete(duplicate);
+
+        Assert.Equal(0, await cli.RunAsync([.. args, "--no-rename-zip-members"], new StringWriter(), error));
+        Assert.False(File.Exists(source));
+        Assert.Equal(original, File.ReadAllBytes(destination));
+    }
+
+    [Theory]
+    [InlineData("rename-by-filename-pattern", "ABC123-01 - Artist - Zebra.bin", "Zebra.bin", "--destination-pattern", "%TITLE%")]
+    [InlineData("group-by-alphabet-files", "ABC123 - Zebra.bin", "Z/ABC123 - Zebra.bin", "--alphabetical-track-id-separator", " - ")]
+    public async Task FileToolFlagsReachPlanningAndExecution(string operation, string filename, string expected, string flag, string value)
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string source = Path.Combine(folder, filename);
+        File.WriteAllText(source, "media");
+        string destination = Path.GetFullPath(Path.Combine(folder, expected));
+        string[] args = ["run", operation, source, flag, value, "--quiet"];
+        var output = new StringWriter();
+        var cli = App();
+
+        Assert.Equal(0, await cli.RunAsync([.. args, "--dry-run", "--json"], output, new StringWriter()));
+        using var plan = JsonDocument.Parse(output.ToString());
+        var row = Assert.Single(plan.RootElement.GetProperty("Report").GetProperty("Entries").EnumerateArray());
+        Assert.Equal(destination, Assert.Single(row.GetProperty("Outputs").EnumerateArray()).GetString());
+        Assert.True(File.Exists(source));
+
+        Assert.Equal(0, await cli.RunAsync(args, new StringWriter(), new StringWriter()));
+        Assert.Equal("media", File.ReadAllText(destination));
+        Assert.False(File.Exists(source));
     }
 
     [Fact]

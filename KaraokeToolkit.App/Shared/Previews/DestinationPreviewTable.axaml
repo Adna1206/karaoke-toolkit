@@ -28,7 +28,11 @@
                            IsVisible="{Binding $parent[previews:DestinationPreviewTable].ShowSourceColumn}"
                            Width="{Binding $parent[previews:DestinationPreviewTable].Bounds.Width, Converter={x:Static previews:DestinationPreviewTable.DestinationWidth}}"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Tooltip}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Tooltip}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding MemberChanges}" IsVisible="{Binding !!MemberChanges}"
+                             FontSize="{DynamicResource SmallTextSize}" TextWrapping="Wrap"/>
+                </StackPanel>
               </DockPanel>
             </Border>
           </TreeDataTemplate>

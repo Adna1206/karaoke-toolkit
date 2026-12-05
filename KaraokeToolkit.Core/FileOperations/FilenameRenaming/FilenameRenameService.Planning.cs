@@ -22,6 +22,9 @@ public sealed partial class FilenameRenameService
         internal IReadOnlyList<FolderScan> Shallow { get; }
         internal IReadOnlyList<FolderScan>? Recursive { get; }
         internal string? RecursiveError { get; }
+
+        internal IReadOnlyList<FolderScan> Folders(bool recurse) =>
+            recurse ? Recursive ?? throw new IOException(RecursiveError) : Shallow;
     }
     internal sealed record FolderScan(string Path, Dictionary<string, int> Existing, HashSet<string> PairedStems, RenameGroup[] Groups,
         string[] Children);
@@ -49,7 +52,13 @@ public sealed partial class FilenameRenameService
     }
 
     public static FilenameRenamePlan Plan(FilenameRenameRequest request, InputSnapshot snapshot, CancellationToken token) =>
-        Plan(request, token, request.Recurse ? snapshot.Recursive ?? throw new IOException(snapshot.RecursiveError) : snapshot.Shallow);
+        Plan(request, token, snapshot.Folders(request.Recurse));
+
+    internal static InputSnapshot ReadInputs(IReadOnlyList<string> inputs, bool recurse, CancellationToken token)
+    {
+        var folders = Scan(inputs, recurse, folder => ReadDirectory(folder, token), token);
+        return recurse ? new([], folders, null) : new(folders, null, null);
+    }
 
     private static IReadOnlyList<FolderScan> Scan(IReadOnlyList<string> inputs, bool recurse,
         Func<string, FolderScan> readFolder, CancellationToken token)
@@ -119,15 +128,38 @@ public sealed partial class FilenameRenameService
 
     private static FilenameRenamePlan Plan(FilenameRenameRequest request, CancellationToken token, IReadOnlyList<FolderScan>? snapshot = null)
     {
-        var sourcePattern = new KaraokeFilenamePattern(request.SourcePattern);
-        var destinationPattern = new KaraokeFilenamePattern(request.DestinationPattern);
+        Func<string, string> rename;
+        if (request.TrackIdSeparator is { } separator)
+        {
+            if (!Enum.IsDefined(separator)) throw new ArgumentOutOfRangeException(nameof(request.TrackIdSeparator));
+            rename = stem => FilenameCleanup.FormatTrackId(stem, separator == TrackIdSeparatorMode.Add);
+        }
+        else
+        {
+            var sourcePattern = new KaraokeFilenamePattern(request.SourcePattern);
+            var destinationPattern = new KaraokeFilenamePattern(request.DestinationPattern);
+            rename = stem =>
+            {
+                var parts = sourcePattern.Parse(stem);
+                if (parts.DiscId is { } disc)
+                {
+                    if (request.RemoveDiscWhitespace)
+                        disc = string.Concat(disc.Where(character => !char.IsWhiteSpace(character)));
+                    if (request.UppercaseDisc)
+                        disc = disc.ToUpperInvariant();
+                    parts = parts with { DiscId = disc };
+                }
+                return destinationPattern.Format(parts);
+            };
+        }
         var folders = snapshot ?? Scan(request.Inputs, request.Recurse, folder => ReadDirectory(folder, token), token);
         var items = new List<FilenameRenameItem>();
         foreach (var folder in folders)
         foreach (var group in folder.Groups)
         {
             token.ThrowIfCancellationRequested();
-            items.AddRange(PlanGroup(folder, group, sourcePattern, destinationPattern, request, checkLiveDestination: snapshot == null));
+            items.AddRange(PlanGroup(folder, group, rename, useEachStem: request.TrackIdSeparator.HasValue,
+                checkLiveDestination: snapshot == null));
         }
         var occupiedGroups = items.Where(item => item.Destination != null && item.Issue != null)
             .Select(item => item.Group).ToHashSet(InputSelection.Paths);
@@ -148,12 +180,12 @@ public sealed partial class FilenameRenameService
         }).ToArray());
     }
 
-    private static FilenameRenameItem PlanZip(FilenameRenameItem item, CancellationToken token)
+    internal static FilenameRenameItem PlanZip(FilenameRenameItem item, CancellationToken token, bool requireMatchingPair = false)
     {
         try
         {
             string before = RecoveryFingerprint.Hash(item.Source, RecoveryVerificationMode.MetadataOnly);
-            var members = ZipFilenameRename.PlanAsync(item.Source, item.Destination!, token).GetAwaiter().GetResult();
+            var members = ZipFilenameRename.PlanAsync(item.Source, item.Destination!, token, requireMatchingPair).GetAwaiter().GetResult();
             if (RecoveryFingerprint.Hash(item.Source, RecoveryVerificationMode.MetadataOnly) != before)
                 throw new IOException("The ZIP changed during preview. Refresh and try again.");
             return item with { ZipMembers = Array.AsReadOnly(members), ZipSourceMetadata = before };
@@ -165,8 +197,7 @@ public sealed partial class FilenameRenameService
     }
 
     private static FilenameRenameItem[] PlanGroup(FolderScan folder, RenameGroup group,
-        KaraokeFilenamePattern sourcePattern, KaraokeFilenamePattern destinationPattern,
-        FilenameRenameRequest request, bool checkLiveDestination)
+        Func<string, string> rename, bool useEachStem, bool checkLiveDestination)
     {
         var sources = group.Sources;
         string first = sources[0];
@@ -174,21 +205,13 @@ public sealed partial class FilenameRenameService
             return sources.Select(path => new FilenameRenameItem(path, null, first, issue)).ToArray();
         try
         {
-            var parts = sourcePattern.Parse(Path.GetFileNameWithoutExtension(first));
-            if (parts.DiscId is { } disc)
-            {
-                if (request.RemoveDiscWhitespace)
-                    disc = string.Concat(disc.Where(character => !char.IsWhiteSpace(character)));
-                if (request.UppercaseDisc)
-                    disc = disc.ToUpperInvariant();
-                parts = parts with { DiscId = disc };
-            }
-            string stem = destinationPattern.Format(parts);
+            string stem = rename(Path.GetFileNameWithoutExtension(first));
             return sources.Select(path =>
             {
-                string target = Path.Combine(folder.Path, MetadataFileNames.ValidateAndAppendExtension(stem, Path.GetExtension(path)));
+                string proposed = useEachStem && path != first ? rename(Path.GetFileNameWithoutExtension(path)) : stem;
+                string target = Path.Combine(folder.Path, MetadataFileNames.ValidateAndAppendExtension(proposed, Path.GetExtension(path)));
                 if (StringComparer.Ordinal.Equals(path, target))
-                    return new FilenameRenameItem(path, null, first, "Name already matches.");
+                    return new FilenameRenameItem(path, null, first, "Name already matches pattern.");
                 bool occupied = Names.Equals(path, target)
                     ? folder.Existing.GetValueOrDefault(target) > 1
                     : folder.Existing.ContainsKey(target) || (checkLiveDestination && WorkflowMoves.Exists(target));

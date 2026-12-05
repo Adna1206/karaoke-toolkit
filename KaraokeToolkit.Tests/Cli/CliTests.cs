@@ -30,6 +30,8 @@ public class CliTests
             "--semitones", "-3", "--dry-run", "--json"], output, error));
         using var json = JsonDocument.Parse(output.ToString());
         Assert.Equal(-3, json.RootElement.GetProperty("AudioKeyPreview")[0].GetProperty("Semitones").GetInt32());
+        Assert.Equal(Path.Combine(folder, "ABC-001 (Key -3 st).wav"),
+            json.RootElement.GetProperty("AudioKeyPreview")[0].GetProperty("Output").GetString());
         Assert.Empty(Directory.GetFileSystemEntries(folder));
         Assert.Throws<CliUsageException>(() => CliArguments.Parse(["run", "change-audio-key", source, "--output", folder]));
         Assert.Throws<CliUsageException>(() => CliArguments.Parse(["run", "change-audio-key", source, "--output", folder, "--gain-db", "-3"]));

@@ -8,6 +8,17 @@ namespace KaraokeToolkit.Core.Archives;
 internal static class AudioGainArchive
 {
     internal static async Task<ZipMemberReplacement> ExtractAudioAsync(string path, string workspace, CancellationToken token)
+        => (await ExtractAsync(path, workspace, includeGraphics: false, token)).Audio;
+
+    internal static async Task<(ZipMemberReplacement Audio, ZipMemberReplacement Graphics)> ExtractPairAsync(
+        string path, string workspace, CancellationToken token)
+    {
+        var pair = await ExtractAsync(path, workspace, includeGraphics: true, token);
+        return (pair.Audio, pair.Graphics!);
+    }
+
+    private static async Task<(ZipMemberReplacement Audio, ZipMemberReplacement? Graphics)> ExtractAsync(
+        string path, string workspace, bool includeGraphics, CancellationToken token)
     {
         // A stream prevents SharpCompress from looking for other volumes on disk.
         await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
@@ -31,13 +42,21 @@ internal static class AudioGainArchive
                 StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("The ZIP must contain one audio file and its matching CDG.");
         if (!AudioGainService.IsLooseAudio(audio[0].Name))
-            throw new NotSupportedException($"Audio gain does not support {Path.GetExtension(audio[0].Name)} inside a ZIP.");
+            throw new NotSupportedException($"Audio adjustment does not support {Path.GetExtension(audio[0].Name)} inside a ZIP.");
         if (graphics[0].Entry.Size <= 0 || graphics[0].Entry.Size % 24 != 0)
             throw new InvalidDataException("CDG must contain complete 24-byte packets.");
-        await KaraokeArchive.ReadEntryAsync(graphics[0].Entry, Stream.Null, token);
-        string extracted = Path.Combine(workspace, Guid.NewGuid().ToString("N") + Path.GetExtension(audio[0].Name).ToLowerInvariant());
-        await using var target = new FileStream(extracted, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true);
-        await KaraokeArchive.ReadEntryAsync(audio[0].Entry, target, token);
-        return new(audio[0].Name, extracted);
+        async Task<ZipMemberReplacement> ExtractMemberAsync((SharpCompress.Archives.IArchiveEntry Entry, string Name) member)
+        {
+            string extracted = Path.Combine(workspace, Guid.NewGuid().ToString("N") + Path.GetExtension(member.Name).ToLowerInvariant());
+            await using var target = new FileStream(extracted, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true);
+            await KaraokeArchive.ReadEntryAsync(member.Entry, target, token);
+            return new(member.Name, extracted);
+        }
+        ZipMemberReplacement? cdg = null;
+        if (includeGraphics)
+            cdg = await ExtractMemberAsync(graphics[0]);
+        else
+            await KaraokeArchive.ReadEntryAsync(graphics[0].Entry, Stream.Null, token);
+        return (await ExtractMemberAsync(audio[0]), cdg);
     }
 }

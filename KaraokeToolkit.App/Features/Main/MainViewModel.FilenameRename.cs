@@ -14,7 +14,8 @@ public partial class MainViewModel
 
     private async Task RunFilenameRenameAsync()
     {
-        const string title = "Rename by Filename Pattern";
+        bool trackIdSeparator = SelectedOperation?.IsTrackIdSeparator == true;
+        string title = SelectedOperation?.Label ?? "Rename by Filename Pattern";
         ProcessingRun? run = null;
         try
         {
@@ -24,7 +25,8 @@ public partial class MainViewModel
 
             if (ConfigureFilenameRenameAsync == null) throw new InvalidOperationException("The rename preview is unavailable.");
             IsBusy = true;
-            var model = new FilenameRenameViewModel(CurrentInputs, Options.RecurseFolders, store.LoadTaggingPatterns());
+            var model = new FilenameRenameViewModel(CurrentInputs, Options.RecurseFolders,
+                trackIdSeparator ? [] : store.LoadTaggingPatterns(), trackIdSeparator);
             var submission = await ConfigureFilenameRenameAsync(model);
             if (submission == null) return;
 

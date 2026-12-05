@@ -3,6 +3,7 @@ using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.Video;
 
 namespace KaraokeToolkit.Core.Audio.Adjustment;
 
@@ -10,6 +11,8 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
 {
     private static readonly string[] LooseAudioExtensions = [".mp3", ".m4a", ".aac", ".wav", ".flac", ".wma", ".ogg"];
     public static IReadOnlyList<string> Extensions { get; } = Array.AsReadOnly<string>([.. LooseAudioExtensions, ".zip"]);
+    public static IReadOnlyList<string> KeyExtensions { get; } = Array.AsReadOnly<string>([.. Extensions, .. VideoTempoMedia.Extensions]);
+    public static IReadOnlyList<string> TempoExtensions { get; } = Array.AsReadOnly<string>([.. Extensions, ".cdg"]);
     private readonly RecoveryStore recovery = recovery ?? new();
     private const RecoveryVerificationMode Verification = RecoveryVerificationMode.XxHash128;
 
@@ -24,9 +27,11 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
         WorkflowMoves.CheckApprovedRecovery(recovery, roots, token);
         using var session = new WorkflowSession(recovery, new WorkflowData
         {
-            Kind = RecoveryKind.AudioGain, OperationId = plan.Key == null ? OperationId.NormalizeAudioGain : OperationId.ChangeAudioKey,
+            Kind = RecoveryKind.AudioGain, OperationId = plan.Operation,
             Roots = roots, VerificationMode = Verification, GainItems = plan.Items, GainRows = plan.Rows.ToArray(),
-            GainOptions = plan.Options, KeyOptions = plan.Key, GainPolicy = plan.Policy
+            GainOptions = plan.Options, KeyOptions = plan.Key, TempoOptions = plan.Tempo, GainPolicy = plan.Policy,
+            NameAdjustedCopies = plan.Key != null || plan.Tempo != null, LabelKeyInCopyNames = plan.Key != null,
+            GainUseInputFolders = plan.UseInputFolders, GainDeleteOriginals = plan.DeleteOriginals
         });
         session.Enter();
         return await ApplySavedAsync(session, progress, token);
@@ -38,7 +43,16 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
         using var session = new WorkflowSession(recovery, job);
         if (session.Data.Kind != RecoveryKind.AudioGain) throw new IOException("This recovery job is not audio gain normalization.");
         session.Enter();
+        if (session.Data.TempoOptions != null) session.VerifyExpected();
         session.RecoverTransaction();
+        if (session.Data.GainPendingDeletion)
+        {
+            var row = session.Data.GainRows!.Single(row => InputSelection.Paths.Equals(row.Source, session.Data.GainCurrent));
+            RetireOriginals(session, row);
+            session.Data.GainCurrent = null;
+            session.Data.Workspace = null;
+            session.Save();
+        }
         return await ApplySavedAsync(session, progress, token);
     }, token);
 
@@ -47,7 +61,10 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
         var data = session.Data;
         var clock = Stopwatch.StartNew();
         int total = data.GainRows!.Length;
-        Report(progress, clock, total, data.GainResults.Count, data.KeyOptions == null ? "Applying audio gain…" : "Changing audio key…");
+        string action = data.OperationId == OperationId.ChangeVideoTempo ? "Changing video tempo…" :
+            data.TempoOptions != null ? "Changing audio and graphics tempo…" :
+            data.KeyOptions == null ? "Applying audio gain…" : "Changing audio key…";
+        Report(progress, clock, total, data.GainResults.Count, action);
         for (int i = 0; i < total; i++)
         {
             var row = data.GainRows[i];
@@ -63,11 +80,18 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
                 try
                 {
                     result = await PublishAsync(session, i, token);
+                    if (data.GainPendingDeletion)
+                    {
+                        Report(progress, clock, total, data.GainResults.Count, "Removing originals: " + row.Source,
+                            row.Source, "Removing originals");
+                        RetireOriginals(session, row);
+                        result = data.GainResults[row.Source];
+                    }
                 }
-                catch (OperationCanceledException) when (token.IsCancellationRequested && !session.HasPendingPublication) { break; }
-                catch (OutputSkippedException) when (!session.HasPendingPublication)
+                catch (OperationCanceledException) when (token.IsCancellationRequested && !session.HasPendingPublication && !data.GainPendingDeletion) { break; }
+                catch (OutputSkippedException) when (!session.HasPendingPublication && !data.GainPendingDeletion)
                 { result = new(row.Source, ConversionStatus.Skipped, [], "Existing output retained."); }
-                catch (Exception error) when (IsItemError(error) && !session.HasPendingPublication)
+                catch (Exception error) when (IsItemError(error) && !session.HasPendingPublication && !data.GainPendingDeletion)
                 { result = new(row.Source, ConversionStatus.Failed, [], error.Message); }
                 data.Workspace = null;
                 data.GainCurrent = null;
@@ -88,23 +112,59 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
         var data = session.Data;
         var item = data.GainItems![index];
         var row = data.GainRows![index];
-        string folder = data.Roots[0];
+        string folder = Path.GetDirectoryName(row.Output!)!;
         using var transaction = new FileTransaction(folder, Verification);
         string[] targets = Outputs(row);
         foreach (string output in targets)
             RunSession.CheckPlainPath(output);
         transaction.ObserveTargets(targets);
+        if (data.TempoOptions != null)
+        {
+            var observed = transaction.Observation.Targets;
+            if (item.ApprovedTargets != null && !targets.Select(target => observed[target]).SequenceEqual(item.ApprovedTargets))
+                throw new IOException("An output changed after the tempo preview. Refresh the preview before replacing it.");
+            if (targets.Any(target => observed[target] != null))
+            {
+                if (data.GainPolicy == OverwritePolicy.Skip) throw new OutputSkippedException();
+                if (data.GainPolicy == OverwritePolicy.Fail) throw new IOException("An output file already exists.");
+            }
+        }
         RunSession.CheckPlainPath(item.Source);
-        string staged = await transaction.CopyInputAsync(item.Source, token, item.SourceHash);
+        string staged = await transaction.CopyInputAsync(item.Source, token, item.SourceHash, Path.GetFileName(row.Output));
         string? graphics = null;
         if (item.Graphics != null)
         {
             RunSession.CheckPlainPath(item.Graphics);
-            graphics = await transaction.CopyInputAsync(item.Graphics, token, item.GraphicsHash);
+            graphics = await transaction.CopyInputAsync(item.Graphics, token, item.GraphicsHash, Path.GetFileName(row.GraphicsOutput));
         }
-        if (row.Semitones != null || Math.Abs(row.GainDb!.Value) > 0.00001)
+        string suffix = data.NameAdjustedCopies ? AudioAdjustmentNames.Suffix(data.KeyOptions, data.TempoOptions, data.LabelKeyInCopyNames) : "";
+        if (data.OperationId == OperationId.ChangeVideoTempo)
+            await StageVideoTempoAsync(transaction.Workspace, staged, row, token);
+        else if (data.TempoOptions != null)
+            await StageTempoAsync(transaction.Workspace, staged, graphics, item, row, data.TempoOptions, suffix, token);
+        else if (row.Semitones is int shift && VideoTempoMedia.IsSupportedPath(staged))
         {
-            var member = IsZip(staged) ? await AudioGainArchive.ExtractAudioAsync(staged, transaction.Workspace, token) : null;
+            var info = await VideoKeyMedia.ReadAsync(staged, token);
+            if (info.Duration != row.SourceDuration)
+                throw new InvalidDataException("Video duration differs from the approved preview.");
+            string encoded = Path.Combine(transaction.Workspace, Guid.NewGuid().ToString("N") + Path.GetExtension(staged));
+            await VideoKeyMedia.EncodeAsync(staged, encoded, info, item.Measurement!, shift, token);
+            File.Move(encoded, staged, overwrite: true);
+        }
+        else if (row.Semitones != null || Math.Abs(row.GainDb!.Value) > 0.00001)
+        {
+            (ZipMemberReplacement Audio, ZipMemberReplacement Graphics)? pair = null;
+            ZipMemberReplacement? member = null;
+            if (IsZip(staged))
+            {
+                if (suffix.Length == 0)
+                    member = await AudioGainArchive.ExtractAudioAsync(staged, transaction.Workspace, token);
+                else
+                {
+                    pair = await AudioGainArchive.ExtractPairAsync(staged, transaction.Workspace, token);
+                    member = pair.Value.Audio;
+                }
+            }
             string audio = member?.Path ?? staged;
             string encoded = Path.Combine(transaction.Workspace, Guid.NewGuid().ToString("N") + Path.GetExtension(audio));
             if (row.Semitones is int semitones)
@@ -128,14 +188,34 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
             else
             {
                 string rebuilt = Path.Combine(transaction.Workspace, Guid.NewGuid().ToString("N") + ".zip");
+                var changed = AudioAdjustmentNames.Rename(member with { Path = encoded }, suffix);
                 await ArchiveZipConverter.ConvertAsync(staged, rebuilt, new(), token, repackZip: true,
-                    verification: Verification, replacement: member with { Path = encoded });
+                    verification: Verification, replacements: pair is { } tracks
+                        ? [changed, AudioAdjustmentNames.Rename(tracks.Graphics, suffix, member.Name)]
+                        : [changed]);
                 File.Move(rebuilt, staged, overwrite: true);
             }
         }
-        var outputs = transaction.Commit(graphics == null ? [staged] : [staged, graphics], [], data.GainPolicy, token);
-        return new(row.Source, ConversionStatus.Succeeded, outputs, GainMessage(row));
+        string[] originals = OriginalsToRemove(item, data.GainDeleteOriginals && !AudioGainRecovery.UsesSeparateRetirement(data, row));
+        foreach (string original in originals) RunSession.CheckPlainPath(original);
+        var outputs = transaction.Commit(graphics == null ? [staged] : [staged, graphics], originals, data.GainPolicy, token);
+        return new(row.Source, ConversionStatus.Succeeded, outputs, GainMessage(row, originals.Length != 0));
     }
+
+    private static void RetireOriginals(WorkflowSession session, AudioGainRow row)
+    {
+        var data = session.Data;
+        var item = data.GainItems!.Single(item => InputSelection.Paths.Equals(item.Source, row.Source));
+        using var destinationLease = AudioGainRecovery.VerifyPublishedOutputs(data, row);
+        using var transaction = new FileTransaction(Path.GetDirectoryName(row.Source)!, Verification);
+        transaction.ExpectOriginal(item.Source, item.SourceHash!);
+        if (item.Graphics != null) transaction.ExpectOriginal(item.Graphics, item.GraphicsHash!);
+        // Finish the active group once its adjusted files have been published.
+        transaction.Commit([], OriginalsToRemove(item, true), OverwritePolicy.Fail, CancellationToken.None, retireOnly: true);
+    }
+
+    internal static string[] OriginalsToRemove(AudioGainItem item, bool deleteOriginals) => !deleteOriginals ? [] :
+        item.Graphics == null ? [item.Source] : [item.Source, item.Graphics];
 
     private static async Task<AudioGainRow> EncodeWithPeakCheckAsync(string input, string output, AudioGainRow row,
         AudioGainOptions options, AudioGainMeasurement source, CancellationToken token)
@@ -166,8 +246,18 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
             throw new InvalidDataException("Encoded audio duration differs from the source by more than 80 ms.");
     }
 
-    internal static string GainMessage(AudioGainRow row)
+    internal static string GainMessage(AudioGainRow row, bool deletedOriginals) =>
+        GainMessage(row) + (deletedOriginals ? " Originals deleted." : "");
+
+    private static string GainMessage(AudioGainRow row)
     {
+        if (row.VideoTiming is { } video)
+            return FormattableString.Invariant($"Video tempo {video.TempoPercent:0.#}%. Pitch preserved.");
+        if (row.Timing is { } timing)
+        {
+            string mode = timing.UsedCatchUp ? "Catch-up" : "Bounded timing";
+            return FormattableString.Invariant($"Tempo {timing.TempoPercent:0.#}%. {mode}. Worst early {timing.WorstEarlyMilliseconds:0.###} ms, worst late {timing.WorstLateMilliseconds:0.###} ms.");
+        }
         if (row.Semitones is int semitones) return FormattableString.Invariant($"Key shift {semitones:+0;-0;0} semitones.");
         return FormattableString.Invariant(
             $"Gain {row.GainDb:+0.00;-0.00;0.00} dB. {(row.Status == AudioGainStatus.Limited ? row.Message : "Audio verified and published.")}");
@@ -180,7 +270,7 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
     private static void CheckScope(string path)
     {
         if (path.Split(Path.DirectorySeparatorChar).Any(InputSelection.IsExcludedFolder))
-            throw new IOException("Recovery and Damaged folders cannot be used for audio gain: " + path);
+            throw new IOException("Recovery and Damaged folders cannot be used for media adjustments: " + path);
     }
     private static bool IsItemError(Exception error) => error is IOException or InvalidDataException or UnauthorizedAccessException
         or NotSupportedException or TimeoutException or ArgumentException or System.ComponentModel.Win32Exception or SharpCompress.Common.ArchiveException;

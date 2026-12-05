@@ -1,4 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.FileOperations;
 
 namespace KaraokeToolkit.Core.Recovery;
 
@@ -8,6 +11,8 @@ internal sealed class TransactionJournal
 {
     public string VerificationMode { get; set; } = RecoveryFingerprint.Sha256;
     public int Version { get; set; } = 1;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DestinationSubfolder { get; set; }
     public string Phase { get; set; } = "Publishing";
     public RecoveryOutput[] Outputs { get; set; } = [];
     public RecoveryBackup[] Backups { get; set; } = [];
@@ -24,11 +29,25 @@ internal static class FileTransactionRecovery
         return name;
     }
 
+    internal static string DestinationFolder(string folder, string? subfolder, bool requireExisting = true)
+    {
+        if (subfolder == null) return folder;
+        Leaf(subfolder);
+        MetadataFileNames.ValidateAndAppendExtension(subfolder, "");
+        if (InputSelection.IsExcludedFolder(subfolder)) throw new IOException("The destination folder is protected.");
+        string destination = Path.Combine(folder, subfolder);
+        var attributes = RunSession.CheckPlainPath(destination);
+        if (attributes == null ? requireExisting : (attributes & FileAttributes.Directory) == 0)
+            throw new IOException("The destination folder is missing or occupied: " + destination);
+        return destination;
+    }
+
     /// <summary>Finishes interrupted publication, or resumes rollback when its journal requests it.</summary>
     /// <returns>Verified published paths, or null for interrupted staging or a rolled-back group.</returns>
     /// <remarks>Retains the workspace for owner receipts and subsequent cleanup. Repeated recovery is supported;
     /// edited files or unsafe journal paths block recovery rather than being overwritten.</remarks>
-    internal static IReadOnlyList<string>? Recover(string workspace, Action<TransactionJournal>? validate = null)
+    internal static IReadOnlyList<string>? Recover(string workspace, Action<TransactionJournal>? validate = null,
+        bool retireOnly = false)
     {
         RunSession.CheckPlainPath(workspace);
         string folder = Path.GetDirectoryName(workspace)!;
@@ -41,7 +60,10 @@ internal static class FileTransactionRecovery
         validate?.Invoke(journal);
         if (!RecoveryFingerprint.IsContentVerified(RecoveryFingerprint.Parse(journal.VerificationMode)))
             throw new IOException("Interrupted publication has no content fingerprints. Keep the workspace for manual recovery: " + workspace);
-        if (journal.Version != 1 || journal.Outputs == null || journal.Backups == null || journal.Outputs.Length == 0 ||
+        bool validVersion = journal.DestinationSubfolder == null ? journal.Version == 1 : journal.Version == 2 && validate != null;
+        if (!validVersion || journal.Outputs == null || journal.Backups == null ||
+            (retireOnly ? validate == null || journal.Outputs.Length != 0 || journal.Backups.Length == 0 || journal.DestinationSubfolder != null
+                : journal.Outputs.Length == 0) ||
             journal.Outputs.Any(x => x == null) || journal.Backups.Any(x => x == null) ||
             journal.Phase is not ("Publishing" or "Committed" or "RollingBack" or "RolledBack"))
             throw new IOException("This journal needs manual recovery: " + workspace);
@@ -56,6 +78,7 @@ internal static class FileTransactionRecovery
             Leaf(item.Slot);
             ValidateHash(item.Hash, journal.VerificationMode);
         }
+        string destination = DestinationFolder(folder, journal.DestinationSubfolder);
         if (journal.Outputs.Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != journal.Outputs.Length ||
             journal.Backups.Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != journal.Backups.Length ||
             journal.Backups.Select(x => x.Slot).Distinct(StringComparer.OrdinalIgnoreCase).Count() != journal.Backups.Length)
@@ -70,13 +93,13 @@ internal static class FileTransactionRecovery
             // Publication is durable. Cleanup may already have deleted some old
             // backups; do not require deleted originals or attempt publication again.
             foreach (var output in journal.Outputs)
-                RequireHash(Path.Combine(folder, output.Name), output.Hash, journal.VerificationMode);
+                RequireHash(Path.Combine(destination, output.Name), output.Hash, journal.VerificationMode);
             foreach (var backup in journal.Backups)
             {
                 string old = Path.Combine(workspace, "backups", backup.Slot);
                 if (Exists(old)) RequireHash(old, backup.Hash, journal.VerificationMode);
             }
-            return journal.Outputs.Select(output => Path.Combine(folder, output.Name)).ToArray();
+            return journal.Outputs.Select(output => Path.Combine(destination, output.Name)).ToArray();
         }
 
         // Preflight every file before moving anything. An unrelated or edited file blocks recovery.
@@ -86,7 +109,7 @@ internal static class FileTransactionRecovery
             if (Exists(backup))
             {
                 RequireHash(backup, old.Hash, journal.VerificationMode);
-                if (Exists(original) && !journal.Outputs.Any(x => x.Name.Equals(old.Name, StringComparison.OrdinalIgnoreCase)))
+                if (Exists(original) && !SharesOriginal(journal, old.Name))
                     throw new IOException("A source reappeared during recovery: " + original);
             }
             else
@@ -94,11 +117,11 @@ internal static class FileTransactionRecovery
         }
         foreach (var output in journal.Outputs)
         {
-            string staged = Path.Combine(workspace, output.Name), target = Path.Combine(folder, output.Name);
+            string staged = Path.Combine(workspace, output.Name), target = Path.Combine(destination, output.Name);
             if (Exists(staged))
             {
                 RequireHash(staged, output.Hash, journal.VerificationMode);
-                var old = journal.Backups.FirstOrDefault(x => x.Name.Equals(output.Name, StringComparison.OrdinalIgnoreCase));
+                var old = OriginalForOutput(journal, output.Name);
                 if (Exists(target) && (old == null || Exists(Path.Combine(workspace, "backups", old.Slot))))
                     throw new IOException("A new file blocks recovery: " + target);
             }
@@ -110,19 +133,27 @@ internal static class FileTransactionRecovery
             string backup = Path.Combine(workspace, "backups", old.Slot), original = Path.Combine(folder, old.Name);
             if (!File.Exists(backup))
                 File.Move(original, backup);
-            else if (Exists(original) && !journal.Outputs.Any(x => x.Name.Equals(old.Name, StringComparison.OrdinalIgnoreCase)))
+            else if (Exists(original) && !SharesOriginal(journal, old.Name))
                 throw new IOException("A source reappeared during recovery: " + original);
         }
         foreach (var output in journal.Outputs)
         {
-            string staged = Path.Combine(workspace, output.Name), target = Path.Combine(folder, output.Name);
+            string staged = Path.Combine(workspace, output.Name), target = Path.Combine(destination, output.Name);
             if (File.Exists(staged))
-                File.Move(staged, target);
+            {
+                if (journal.DestinationSubfolder == null)
+                    File.Move(staged, target);
+                else
+                {
+                    DestinationFolder(folder, journal.DestinationSubfolder);
+                    GroupingRename.Move(staged, target);
+                }
+            }
             RequireHash(target, output.Hash, journal.VerificationMode);
         }
         journal.Phase = "Committed";
         DurableJson.Write(path, journal);
-        return journal.Outputs.Select(x => Path.Combine(folder, x.Name)).ToArray();
+        return journal.Outputs.Select(x => Path.Combine(destination, x.Name)).ToArray();
     }
 
     /// <summary>Restores verified originals and removes verified new outputs, recording restartable rollback progress.</summary>
@@ -133,20 +164,21 @@ internal static class FileTransactionRecovery
         if (!RecoveryFingerprint.IsContentVerified(RecoveryFingerprint.Parse(journal.VerificationMode)))
             throw new IOException("Interrupted publication has no content fingerprints. Keep the workspace for manual recovery: " + workspace);
         string folder = Path.GetDirectoryName(workspace)!;
+        string destination = DestinationFolder(folder, journal.DestinationSubfolder);
         // This is also restartable: restored originals have their original hash and no backup.
         foreach (var old in journal.Backups)
         {
             string backup = Path.Combine(workspace, "backups", old.Slot);
             RequireHash(File.Exists(backup) ? backup : Path.Combine(folder, old.Name), old.Hash, journal.VerificationMode);
-            if (File.Exists(backup) && Exists(Path.Combine(folder, old.Name)) && !journal.Outputs.Any(x => x.Name.Equals(old.Name, StringComparison.OrdinalIgnoreCase)))
+            if (File.Exists(backup) && Exists(Path.Combine(folder, old.Name)) && !SharesOriginal(journal, old.Name))
                 throw new IOException("A source reappeared during rollback: " + old.Name);
         }
         foreach (var output in journal.Outputs)
         {
-            string target = Path.Combine(folder, output.Name), staged = Path.Combine(workspace, output.Name);
+            string target = Path.Combine(destination, output.Name), staged = Path.Combine(workspace, output.Name);
             if (!Exists(target))
                 continue;
-            var old = journal.Backups.FirstOrDefault(x => x.Name.Equals(output.Name, StringComparison.OrdinalIgnoreCase));
+            var old = OriginalForOutput(journal, output.Name);
             if (old != null && !File.Exists(Path.Combine(workspace, "backups", old.Slot)))
                 RequireHash(target, old.Hash, journal.VerificationMode);
             else if (!File.Exists(staged))
@@ -158,8 +190,8 @@ internal static class FileTransactionRecovery
         DurableJson.Write(Path.Combine(workspace, "recovery.json"), journal);
         foreach (var output in journal.Outputs)
         {
-            string target = Path.Combine(folder, output.Name);
-            var old = journal.Backups.FirstOrDefault(x => x.Name.Equals(output.Name, StringComparison.OrdinalIgnoreCase));
+            string target = Path.Combine(destination, output.Name);
+            var old = OriginalForOutput(journal, output.Name);
             if (File.Exists(target) && (old == null || File.Exists(Path.Combine(workspace, "backups", old.Slot))))
                 File.Delete(target);
         }
@@ -172,6 +204,12 @@ internal static class FileTransactionRecovery
         journal.Phase = "RolledBack";
         DurableJson.Write(Path.Combine(workspace, "recovery.json"), journal);
     }
+
+    private static bool SharesOriginal(TransactionJournal journal, string name) =>
+        journal.DestinationSubfolder == null && journal.Outputs.Any(output => output.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static RecoveryBackup? OriginalForOutput(TransactionJournal journal, string name) =>
+        journal.DestinationSubfolder == null ? journal.Backups.FirstOrDefault(backup => backup.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) : null;
 
     private static bool Exists(string path)
     {

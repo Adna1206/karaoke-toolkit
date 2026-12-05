@@ -1,10 +1,20 @@
 using KaraokeToolkit.Core.Archives;
+using KaraokeToolkit.Core.Naming;
 
 namespace KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 
+public sealed record FilenameRenameOptions(string SourcePattern = KaraokeFilenamePattern.DiscIdTrackArtistTitle,
+    string DestinationPattern = KaraokeFilenamePattern.DiscIdTrackArtistTitle,
+    bool RemoveDiscWhitespace = FilenameRenameRequest.DefaultRemoveDiscWhitespace, bool UppercaseDisc = true,
+    bool RenameZipMembers = false)
+{
+    internal FilenameRenameRequest ForInputs(IReadOnlyList<string> inputs, bool recurse) =>
+        new(inputs, SourcePattern, DestinationPattern, RemoveDiscWhitespace, recurse, UppercaseDisc, RenameZipMembers);
+}
+
 public sealed record FilenameRenameRequest(IReadOnlyList<string> Inputs, string SourcePattern, string DestinationPattern,
     bool RemoveDiscWhitespace = FilenameRenameRequest.DefaultRemoveDiscWhitespace, bool Recurse = false, bool UppercaseDisc = true,
-    bool RenameZipMembers = false)
+    bool RenameZipMembers = false, TrackIdSeparatorMode? TrackIdSeparator = null)
 {
     public const bool DefaultRemoveDiscWhitespace = true;
 }

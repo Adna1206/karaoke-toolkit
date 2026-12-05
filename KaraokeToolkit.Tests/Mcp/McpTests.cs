@@ -1,6 +1,7 @@
 using System.Text.Json;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Settings;
 using KaraokeToolkit.Mcp;
@@ -13,6 +14,94 @@ namespace KaraokeToolkit.Tests.Mcp;
 /// <summary>Checks MCP exposure and write policy with fakes, plus schemas, reports and recovery through real stdio children.</summary>
 public class McpTests
 {
+    [Fact]
+    public async Task FlattenDepthIsUsedByPlanningAndConfirmedWrites()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string child = Directory.CreateDirectory(Path.Combine(folder, "A", "B", "C")).FullName;
+        string input = Path.Combine(child, "song.bin");
+        File.WriteAllText(input, "media");
+        var request = JsonSerializer.Deserialize<McpOperationRequest>(JsonSerializer.Serialize(new
+        {
+            operationId = "flatten-folders", inputs = new[] { folder }, flattenLevels = 2
+        }), Program.JsonOptions)!;
+        var policy = new McpAccessPolicy(true);
+        var executor = new OperationExecutionService(new RecoveryStore(TestMediaFixture.NewFolder()));
+        using var service = new McpOperationsService(policy, executor, executor);
+        var tools = new McpTools(service, policy,
+            new SharedSettingsStore(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml")));
+        string expected = Path.Combine(folder, "C", "song.bin");
+
+        var plan = await tools.PlanOperation(request, default);
+        Assert.Contains(plan.Report.Entries, row => row.Outputs.Contains(Path.Combine(folder, "C")));
+        Assert.DoesNotContain(plan.Report.Entries, row => row.Outputs.Contains(Path.Combine(folder, "song.bin")));
+        await Assert.ThrowsAsync<McpException>(() => tools.RunOperation(request, new ProgressSink(), default));
+        Assert.True(File.Exists(input));
+
+        await tools.RunOperation(request, new ProgressSink(), default, true);
+
+        Assert.Equal("media", File.ReadAllText(expected));
+        Assert.False(File.Exists(input));
+    }
+
+    [Fact]
+    public async Task DiscGroupingAndFilenamePatternsAreAvailableToMcpPlanning()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string source = Path.Combine(folder, "Abc-1234-01 - Artist - Zebra.bin");
+        File.WriteAllText(source, "media");
+        var policy = new McpAccessPolicy(false);
+        var executor = new FakeExecutor();
+        using var service = new McpOperationsService(policy, executor, new());
+        var tools = new McpTools(service, policy,
+            new SharedSettingsStore(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml")));
+
+        var disc = JsonSerializer.Deserialize<McpOperationRequest>(JsonSerializer.Serialize(new
+        {
+            operationId = "group-by-disc-id", inputs = new[] { source },
+            discGrouping = new { normalizeFolders = false, normalizeFiles = true, uppercaseDisc = true, renameZipMembers = false }
+        }), Program.JsonOptions)!;
+        var rename = JsonSerializer.Deserialize<McpOperationRequest>(JsonSerializer.Serialize(new
+        {
+            operationId = "rename-by-filename-pattern", inputs = new[] { source },
+            filenameRename = new { destinationPattern = "%TITLE%" }
+        }), Program.JsonOptions)!;
+        foreach (var (request, destination) in new[]
+        {
+            (disc, Path.Combine(folder, "Abc-1234", "ABC1234-01 - Artist - Zebra.bin")),
+            (rename, Path.Combine(folder, "Zebra.bin"))
+        })
+        {
+            var plan = await tools.PlanOperation(request, default);
+            Assert.Equal(destination, Assert.Single(Assert.Single(plan.Report.Entries).Outputs));
+            await Assert.ThrowsAsync<McpException>(() => tools.RunOperation(request, new ProgressSink(), default, true));
+            Assert.False(File.Exists(destination));
+        }
+        Assert.True(File.Exists(source));
+        Assert.Equal(0, executor.Calls);
+    }
+
+    [Fact]
+    public async Task SeparatorOptionsReachTheAuthorizedExecutor()
+    {
+        var access = new McpAccessPolicy(true);
+        var executor = new FakeExecutor();
+        using var service = new McpOperationsService(access, executor, new());
+        var tools = new McpTools(service, access, new SharedSettingsStore(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml")));
+        string json = JsonSerializer.Serialize(new
+        {
+            operationId = "change-track-id-separator", inputs = new[] { TestMediaFixture.NewFolder() },
+            options = new { trackIdSeparator = "Remove", renameTrackIdZipMembers = true }
+        });
+        var request = JsonSerializer.Deserialize<McpOperationRequest>(json, Program.JsonOptions)!;
+
+        await tools.RunOperation(request, new ProgressSink(), default, true);
+
+        Assert.Equal(OperationId.ChangeTrackIdSeparator, executor.LastRequest!.OperationId);
+        Assert.Equal(TrackIdSeparatorMode.Remove, executor.LastRequest.Options.TrackIdSeparator);
+        Assert.True(executor.LastRequest.Options.RenameTrackIdZipMembers);
+    }
+
     [Fact]
     public async Task AudioKeyPlansAreReadOnlyAndWritesRequireConfirmation()
     {

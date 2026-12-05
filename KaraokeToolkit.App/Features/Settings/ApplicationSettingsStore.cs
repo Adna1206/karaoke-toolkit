@@ -112,6 +112,11 @@ public sealed class ApplicationSettingsStore(string path, bool persistRenameBins
         processing.ReadDesktopPreferences()?.Element("FavouriteOperations")?.Elements("Operation")
             .Select(element => element.Value).Distinct(StringComparer.Ordinal).ToArray() ?? [];
 
+    internal void PruneFavouriteOperations(IReadOnlySet<string> recognized) =>
+        processing.Save(options: null, updateAdditionalPreferences: desktop =>
+            desktop.Element("FavouriteOperations")?.Elements("Operation")
+                .Where(element => !recognized.Contains(element.Value)).Remove());
+
     public SettingsWindowSize LoadSettingsWindowSize()
     {
         var desktop = processing.ReadDesktopPreferences();

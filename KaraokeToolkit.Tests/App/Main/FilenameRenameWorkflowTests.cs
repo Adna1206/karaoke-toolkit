@@ -8,6 +8,47 @@ namespace KaraokeToolkit.Tests.App.Main;
 public class FilenameRenameWorkflowTests
 {
     [Fact]
+    public async Task CombinedSeparatorOperationPreviewsBothModesAndCanRenameZipMembers()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string zipPath = Path.Combine(folder, "ABC-001 - Artist - Song.zip");
+        using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("media/old.mp3");
+            zip.CreateEntry("media/old.cdg");
+            zip.CreateEntry("cover.jpg");
+        }
+        var model = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml"));
+        var operation = Assert.Single(model.Operations, item => item.IsTrackIdSeparator);
+        model.SelectedOperation = operation;
+        model.SetInputs([folder]);
+        Assert.Same(operation, model.SelectedOperation);
+        model.ConfigureFilenameRenameAsync = async preview =>
+        {
+            await preview.RefreshAsync();
+            Assert.True(preview.IsTrackIdSeparator);
+            Assert.False(preview.RenameZipMembers);
+            Assert.Empty(preview.Changes);
+            preview.SeparatorModeIndex = 1;
+            await preview.PendingPreview;
+            Assert.False(Assert.Single(preview.Changes).HasZipChanges);
+            preview.RenameZipMembers = true;
+            await preview.PendingPreview;
+            Assert.True(Assert.Single(preview.Changes).HasZipChanges);
+            return preview.BuildSubmission();
+        };
+
+        await model.StartCommand.ExecuteAsync(null);
+
+        Assert.Equal(RunStatus.Success, model.StatusOutcome);
+        Assert.False(File.Exists(zipPath));
+        using var result = ZipFile.OpenRead(Path.Combine(folder, "ABC001 - Artist - Song.zip"));
+        Assert.NotNull(result.GetEntry("media/ABC001 - Artist - Song.mp3"));
+        Assert.NotNull(result.GetEntry("media/ABC001 - Artist - Song.cdg"));
+        Assert.NotNull(result.GetEntry("cover.jpg"));
+    }
+
+    [Fact]
     public async Task ZipMemberToggleRefreshesThePreviewAndStartsOffForEachRun()
     {
         string source = Path.Combine(TestMediaFixture.NewFolder(), "ABC-02 - Artist - Song.zip");

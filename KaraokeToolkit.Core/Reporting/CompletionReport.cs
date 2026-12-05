@@ -1,11 +1,16 @@
 using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Validation;
 using System.Text;
 using System.Text.Json;
 
 namespace KaraokeToolkit.Core.Reporting;
 
-public sealed record ReportEntry(string Source, string Status, string Message, IReadOnlyList<string> Outputs);
+public sealed record ReportEntry(string Source, string Status, string Message, IReadOnlyList<string> Outputs)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ZipMemberRename>? ZipMemberRenames { get; init; }
+}
 public sealed record CompletionReport(string Operation, DateTimeOffset CompletedAt, bool Cancelled, IReadOnlyList<ReportEntry> Entries)
 {
     public string ReportType { get; init; } = "Operation Report";
@@ -25,6 +30,8 @@ public sealed record CompletionReport(string Operation, DateTimeOffset Completed
             text.AppendLine($"{item.Status}: {item.Source}").AppendLine(item.Message);
             foreach (string output in item.Outputs)
                 text.AppendLine("  Output: " + output);
+            foreach (var member in item.ZipMemberRenames ?? [])
+                text.AppendLine($"  ZIP member: {member.Source} → {member.Destination}");
             text.AppendLine();
         }
         return text.ToString();

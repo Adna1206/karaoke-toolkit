@@ -34,21 +34,23 @@ public static class OperationCommandNames
         OperationId.TagKaraoke => "tag-karaoke-files",
         OperationId.NormalizeAudioGain => "normalize-audio-gain",
         OperationId.ChangeAudioKey => "change-audio-key",
+        OperationId.ChangeAudioTempo => "change-audio-tempo",
+        OperationId.ChangeVideoTempo => "change-video-tempo",
         OperationId.PreviewTags => "preview-tags",
         OperationId.OrganizeFiles => "group-by-alphabet-files",
         OperationId.OrganizeFolders => "group-by-alphabet-folders",
         OperationId.GroupByTrackId => "group-by-track-id",
-        OperationId.FlattenOneLayer => "flatten-one-folder-level",
+        OperationId.FlattenOneLayer => "flatten-folders",
         OperationId.FlattenAllLayers => "flatten-all-folder-levels",
         OperationId.RestoreQuarantined => "restore-quarantined-files",
         OperationId.QuarantineInvalid => "quarantine-invalid",
         OperationId.DiscRip => "rip-cdg",
         OperationId.RenameFilesFromInternet => "rename-files-from-internet",
         OperationId.PlayAudioG => "play-audiog",
-        OperationId.AddTrackIdSeparator => "add-track-id-separator",
-        OperationId.RemoveTrackIdSeparator => "remove-track-id-separator",
+        OperationId.ChangeTrackIdSeparator => "change-track-id-separator",
         OperationId.CheckForUpdates => "check-for-updates",
-        OperationId.RenameByPattern => "rename-by-filename-pattern"
+        OperationId.RenameByPattern => "rename-by-filename-pattern",
+        OperationId.GroupByDiscId => "group-by-disc-id"
     };
 #pragma warning restore CS8524
 }

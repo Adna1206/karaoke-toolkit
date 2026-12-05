@@ -42,9 +42,13 @@ public partial class ActionChoice(OperationDefinition definition, RecipeDefiniti
     public bool IsTagging => Definition.IsTagging;
     public bool IsAudioGain => Definition.IsAudioGain;
     public bool IsAudioKey => Definition.IsAudioKey;
-    public bool IsAudioAdjustment => IsAudioGain || IsAudioKey;
+    public bool IsAudioTempo => Definition.IsAudioTempo;
+    public bool IsVideoTempo => Definition.IsVideoTempo;
+    public bool IsAudioAdjustment => IsAudioGain || IsAudioKey || IsAudioTempo || IsVideoTempo;
     public bool IsTrackGrouping => Definition.IsTrackGrouping;
+    public bool IsDiscGrouping => Definition.IsDiscGrouping;
     public bool IsFilenameRename => Definition.IsFilenameRename;
+    public bool IsTrackIdSeparator => Definition.IsTrackIdSeparator;
     public AlphabeticalOrganizeScope? OrganizeMode => Definition.OrganizeMode;
     public bool IsOrganizer => OrganizeMode.HasValue;
     public FolderFlattenScope? FlattenScope => Definition.FlattenScope;
@@ -56,8 +60,11 @@ public partial class ActionChoice(OperationDefinition definition, RecipeDefiniti
         Recipe is { } recipe ? RecipeOperations.FileExtensions(recipe.Steps[0].OperationId) :
         IsOrganizer || IsTrackGrouping ? null :
         IsTagging ? KaraokeTaggingService.InputExtensions :
+        IsVideoTempo ? AudioGainService.VideoTempoExtensions :
+        IsAudioTempo ? AudioGainService.TempoExtensions :
+        IsAudioKey ? AudioGainService.KeyExtensions :
         IsAudioAdjustment ? AudioGainService.Extensions :
-        IsFilenameRename ? FilenameRenameService.Extensions :
+        IsFilenameRename || IsDiscGrouping ? FilenameRenameService.Extensions :
         Action is { } action && OperationCapabilities.IsConversion(action) ? InputSelection.ConversionFileExtensions(action) :
         InputSelection.Extensions.Concat(ArchiveZipConverter.Extensions).ToArray();
     public OperationSection Section => Definition.Section;

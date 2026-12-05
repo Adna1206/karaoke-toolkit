@@ -43,9 +43,11 @@ public class AudioKeyTests
         };
         var preview = await new OperationPlanner().PlanAsync(request);
         var row = Assert.Single(preview.AudioKeyPreview!);
+        string stem = FormattableString.Invariant($"ABC-001 (Key {shift:+0;-0;0} st)");
         Assert.Equal(AudioGainStatus.Ready, row.Status);
         Assert.Equal(shift, row.Semitones);
         Assert.Null(row.GainDb);
+        Assert.Equal(Path.Combine(output, stem + Path.GetExtension(source)), row.Output);
         Assert.Empty(Directory.EnumerateFileSystemEntries(output));
 
         var service = new OperationExecutionService(new RecoveryStore(TestMediaFixture.NewFolder()));
@@ -54,17 +56,23 @@ public class AudioKeyTests
         Assert.Contains(FormattableString.Invariant($"{shift:+0;-0;0} semitones"), result.Message);
         Assert.Equal(original, File.ReadAllBytes(source));
         string adjusted = result.Outputs[0];
+        Assert.Equal(row.Output, adjusted);
         if (zipped)
         {
             Assert.Single(result.Outputs);
             using var zip = ZipFile.OpenRead(adjusted);
-            using var entry = zip.GetEntry("tracks/ABC-001.cdg")!.Open();
+            Assert.NotNull(zip.GetEntry("tracks/" + stem + ".wav"));
+            using var entry = zip.GetEntry("tracks/" + stem + ".cdg")!.Open();
             using var bytes = new MemoryStream();
             entry.CopyTo(bytes);
             Assert.Equal(graphics, bytes.ToArray());
             adjusted = (await AudioGainArchive.ExtractAudioAsync(adjusted, TestMediaFixture.NewFolder(), default)).Path;
         }
-        else Assert.Equal(graphics, File.ReadAllBytes(result.Outputs[1]));
+        else
+        {
+            Assert.Equal(Path.Combine(output, stem + ".cdg"), result.Outputs[1]);
+            Assert.Equal(graphics, File.ReadAllBytes(result.Outputs[1]));
+        }
 
         string pcm = Path.Combine(TestMediaFixture.NewFolder(), "adjusted.pcm");
         await AudioDecoderService.DecodeAsync(adjusted, pcm, default);
@@ -83,6 +91,26 @@ public class AudioKeyTests
                 .First(frame => Math.Abs((int)Sample(frame)) > 2000);
             Assert.InRange((double)first / SampleRate, cue - 0.045, cue + 0.045);
         }
+    }
+
+    [Fact]
+    public async Task InPlaceKeyChangeNeverReplacesAnotherSelectedOriginal()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string first = Path.Combine(folder, "ABC-001.wav");
+        string second = Path.Combine(folder, "ABC-001 (Key +2 st).wav");
+        WriteCueTrack(first);
+        File.Copy(first, second);
+        var service = new AudioGainService(new RecoveryStore(TestMediaFixture.NewFolder()));
+        var scan = await service.ScanKeyAsync([first, second], false);
+        var plan = service.PlanKey(scan, new() { Semitones = 2 }, null, OverwritePolicy.Replace);
+        var blocked = Assert.Single(plan.Rows, row => row.Source == first);
+        Assert.Equal(AudioGainStatus.Blocked, blocked.Status);
+        Assert.Contains("selected original", blocked.Message);
+        var result = await service.ApplyAsync(plan);
+        Assert.Equal(1, result.Succeeded);
+        Assert.True(File.Exists(first));
+        Assert.Equal(File.ReadAllBytes(first), File.ReadAllBytes(second));
     }
 
     [Fact]
@@ -129,10 +157,52 @@ public class AudioKeyTests
         Assert.False(result.HasIssues);
         Assert.Equal(2, result.Report.Entries.Count);
         Assert.All(result.Report.Entries, entry => Assert.Contains("-3 semitones", entry.Message));
+        Assert.Equal(Path.Combine(output, "ABC-002 (Key -3 st).wav"), Assert.Single(result.Report.Entries[1].Outputs));
         Assert.Empty(recovery.Find());
     }
 
-    private static void WriteCueTrack(string path, int amplitude = 16000)
+    [Theory]
+    [InlineData(false, "ABC-001")]
+    [InlineData(true, "ABC-001 (+2 st)")]
+    public async Task RecoveryKeepsTheOriginalOutputNamesApprovedByOlderCheckpoints(bool namedCopies, string stem)
+    {
+        string folder = TestMediaFixture.NewFolder(), output = TestMediaFixture.NewFolder();
+        string wav = Path.Combine(folder, "ABC-001.wav");
+        WriteCueTrack(wav);
+        string source = Path.ChangeExtension(wav, ".zip");
+        using (var archive = ZipFile.Open(source, ZipArchiveMode.Create))
+        {
+            archive.CreateEntryFromFile(wav, "tracks/ABC-001.wav");
+            using var entry = archive.CreateEntry("tracks/ABC-001.cdg").Open();
+            entry.Write(new byte[24]);
+        }
+
+        var store = new RecoveryStore(TestMediaFixture.NewFolder());
+        var service = new AudioGainService(store);
+        var scan = await service.ScanAsync([source], false);
+        var plan = service.PlanKey(scan, new() { Semitones = 2 }, output, OverwritePolicy.Fail);
+        var interrupt = new SynchronousProgress<ConversionProgress>(value =>
+        {
+            if (value.ActivityLabel == "Processing") throw new IOException("Worker interrupted.");
+        });
+        await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(plan, interrupt));
+        var job = Assert.Single(store.Find());
+        var saved = WorkflowSession.Read(job.JournalPath);
+        saved.NameAdjustedCopies = namedCopies;
+        saved.LabelKeyInCopyNames = false;
+        string legacyOutput = Path.Combine(output, stem + ".zip");
+        saved.GainRows![0] = saved.GainRows[0] with { Output = legacyOutput };
+        DurableJson.Write(job.JournalPath, saved);
+
+        var result = Assert.Single((await service.ResumeAsync(job)).Files);
+        Assert.True(result.Status == ConversionStatus.Succeeded, result.Message);
+        Assert.Equal(legacyOutput, Assert.Single(result.Outputs));
+        using var published = ZipFile.OpenRead(legacyOutput);
+        Assert.Equal(new[] { $"tracks/{stem}.cdg", $"tracks/{stem}.wav" },
+            published.Entries.Select(entry => entry.FullName).Order());
+    }
+
+    internal static void WriteCueTrack(string path, int amplitude = 16000)
     {
         const int frames = 8 * SampleRate;
         using var output = new BinaryWriter(File.Create(path));

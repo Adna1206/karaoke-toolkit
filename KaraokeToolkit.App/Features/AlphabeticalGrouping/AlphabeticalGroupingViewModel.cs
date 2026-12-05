@@ -115,7 +115,7 @@ public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> 
                     else
                         issues.Add(new(item));
                 }
-                return (plan, moves, issues, tree: DestinationPreview.Build(moves, cancellation));
+                return (plan, moves, issues, tree: DestinationPreview.Build(moves, cancellation, groupSiblingRoots: true));
             }, cancellation);
             cancellation.ThrowIfCancellationRequested();
             preview = new(scope, ignoreArticle, separator, result.plan);

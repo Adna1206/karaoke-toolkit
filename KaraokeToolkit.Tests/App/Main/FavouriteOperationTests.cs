@@ -74,13 +74,16 @@ public class FavouriteOperationTests
     }
 
     [Fact]
-    public void StableIdsIgnoreDisplayLabelsAndUnknownSavedIds()
+    public void StartupPrunesUnknownFavouriteIdsButKeepsRecognizedIds()
     {
         string path = SettingsPath();
-        new ApplicationSettingsStore(path).Save(new(), favouriteOperations: ["ZipToBin", "ZipToBin", "unknown-operation", "RenameFilesFromInternet"]);
+        var store = new ApplicationSettingsStore(path);
+        store.Save(new(), favouriteOperations: ["ZipToBin", "ZipToBin", "unknown-operation", "RenameFilesFromInternet",
+            "AddTrackIdSeparator", "RemoveTrackIdSeparator", "Recipe:" + Guid.NewGuid().ToString("D")]);
         var model = new MainViewModel(path);
         var operation = Assert.Single(model.FavouriteOperations);
         Assert.Equal(operation.Id, new ActionChoice(operation.Definition with { Label = "Changed display name" }).Id);
         Assert.Equal(model.Operations.Count, model.Operations.Select(choice => choice.Id).Distinct().Count());
+        Assert.Equal(new[] { "ZipToBin", "RenameFilesFromInternet" }, store.LoadFavouriteOperations());
     }
 }

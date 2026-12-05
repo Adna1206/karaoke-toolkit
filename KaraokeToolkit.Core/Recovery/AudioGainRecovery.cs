@@ -2,6 +2,7 @@ using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Audio.Adjustment;
+using KaraokeToolkit.Core.Video;
 
 namespace KaraokeToolkit.Core.Recovery;
 
@@ -10,16 +11,26 @@ internal static class AudioGainRecovery
     internal static void Validate(WorkflowData data)
     {
         bool key = data.OperationId == OperationId.ChangeAudioKey;
-        if (data.OperationId is not (OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey) || key != (data.KeyOptions != null) ||
+        bool video = data.OperationId == OperationId.ChangeVideoTempo;
+        bool tempo = video || data.OperationId == OperationId.ChangeAudioTempo;
+        if (data.OperationId is not (OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey or
+                OperationId.ChangeAudioTempo or OperationId.ChangeVideoTempo) ||
+            key != (data.KeyOptions != null) || tempo != (data.TempoOptions != null) ||
+            data.NameAdjustedCopies && !key && !tempo || data.LabelKeyInCopyNames && (!key || !data.NameAdjustedCopies) ||
+            (data.GainUseInputFolders || data.GainDeleteOriginals) && !data.NameAdjustedCopies ||
             data.GainItems is not { Length: > 0 } items || data.GainRows is not { } rows || rows.Length != items.Length ||
             data.GainOptions == null || data.GainResults == null || data.VerificationMode != RecoveryVerificationMode.XxHash128 ||
             data.GainPolicy is not (OverwritePolicy.Fail or OverwritePolicy.Skip or OverwritePolicy.Replace))
             throw new IOException("Invalid audio gain checkpoint.");
         data.GainOptions.Validate();
         data.KeyOptions?.Validate();
+        data.TempoOptions?.Validate();
         var sources = new HashSet<string>(InputSelection.Paths);
         var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var originals = items.SelectMany(item => AudioGainService.OriginalsToRemove(item, true))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         string root = data.Roots[0];
+        string suffix = data.NameAdjustedCopies ? AudioAdjustmentNames.Suffix(data.KeyOptions, data.TempoOptions, data.LabelKeyInCopyNames) : "";
         for (int i = 0; i < rows.Length; i++)
         {
             var row = rows[i];
@@ -28,39 +39,152 @@ internal static class AudioGainRecovery
                 throw new IOException("Invalid saved audio gain source.");
             if (!AudioGainService.CanApply(row)) continue;
             string? folder = Path.GetDirectoryName(item.Source);
-            if (folder == null || InputSelection.Paths.Equals(folder, root) || !data.Roots.Contains(folder, InputSelection.Paths) ||
-                !AudioGainService.Extensions.Contains(Path.GetExtension(item.Source), StringComparer.OrdinalIgnoreCase) ||
-                !RecoveryFingerprint.IsValid(item.SourceHash ?? "", data.VerificationMode) || item.Measurement is not { DurationUs: > 0 } ||
-                (key ? item.Measurement.Samples <= 0 || row.Semitones is null or 0 || row.Semitones != data.KeyOptions!.Semitones ||
-                    row.GainDb != null :
-                    row.Semitones != null || row.GainDb is not double gain || !double.IsFinite(gain)) ||
-                !InputSelection.Paths.Equals(row.Output, Path.Combine(root, Path.GetFileName(item.Source))))
+            string destination = data.GainUseInputFolders ? folder! : root;
+            bool videoKey = key && VideoTempoMedia.IsSupportedPath(item.Source);
+            if (folder == null || !data.NameAdjustedCopies && InputSelection.Paths.Equals(folder, root) ||
+                !data.Roots.Contains(folder, InputSelection.Paths) ||
+                (video ? !VideoTempoMedia.IsSupportedPath(item.Source) :
+                    !videoKey && !AudioGainService.Extensions.Contains(Path.GetExtension(item.Source), StringComparer.OrdinalIgnoreCase) ||
+                    item.Measurement is not { DurationUs: > 0 }) ||
+                !RecoveryFingerprint.IsValid(item.SourceHash ?? "", data.VerificationMode) ||
+                !InputSelection.Paths.Equals(row.Output, Path.Combine(destination, AudioAdjustmentNames.FileName(item.Source, suffix))))
                 throw new IOException("Invalid saved audio gain output.");
+            bool validAdjustment = data.OperationId switch
+            {
+                OperationId.ChangeVideoTempo => ValidVideoTempo(data, item, row),
+                OperationId.ChangeAudioTempo => row.VideoTiming == null && ValidTempo(data, item, row),
+                OperationId.ChangeAudioKey => row.VideoTiming == null && row.Timing == null && row.GainDb == null &&
+                    item.Measurement!.Samples > 0 && row.Semitones is not (null or 0) && row.Semitones == data.KeyOptions!.Semitones &&
+                    (!videoKey || data.LabelKeyInCopyNames && item.Graphics == null && item.Measurement.HasSignal == true && row.SourceDuration > TimeSpan.Zero),
+                _ => row.VideoTiming == null && row.Timing == null && row.Semitones == null &&
+                    row.GainDb is double gain && double.IsFinite(gain)
+            };
+            if (!validAdjustment) throw new IOException("Invalid saved audio adjustment.");
             if (item.Graphics == null ? row.GraphicsOutput != null : AudioGainService.IsZip(item.Source) ||
                 !InputSelection.Paths.Equals(Path.GetDirectoryName(item.Graphics), folder) ||
                 !Path.GetExtension(item.Graphics).Equals(".cdg", StringComparison.OrdinalIgnoreCase) ||
                 !Path.GetFileNameWithoutExtension(item.Source).Equals(Path.GetFileNameWithoutExtension(item.Graphics), StringComparison.OrdinalIgnoreCase) ||
                 !RecoveryFingerprint.IsValid(item.GraphicsHash ?? "", data.VerificationMode) ||
-                !InputSelection.Paths.Equals(row.GraphicsOutput, Path.Combine(root, Path.GetFileName(item.Graphics))))
+                !InputSelection.Paths.Equals(row.GraphicsOutput,
+                    Path.Combine(destination, AudioAdjustmentNames.FileName(item.Graphics, suffix, item.Source))))
                 throw new IOException("Invalid saved audio gain companion.");
-            if (AudioGainService.Outputs(row).Any(output => !destinations.Add(output)))
+            if (AudioGainService.Outputs(row).Any(output => originals.Contains(output) || !destinations.Add(output)))
                 throw new IOException("Duplicate saved audio gain output.");
         }
+        var current = rows.SingleOrDefault(row => InputSelection.Paths.Equals(row.Source, data.GainCurrent));
         if (data.GainResults.Any(pair => !sources.Contains(pair.Key) || !InputSelection.Paths.Equals(pair.Key, pair.Value.Source) ||
                 pair.Value.Outputs.Any(path => !destinations.Contains(path))) ||
-            data.GainCurrent != null && !rows.Any(row => AudioGainService.CanApply(row) && InputSelection.Paths.Equals(row.Source, data.GainCurrent)) ||
-            data.Workspace != null && (data.GainCurrent == null || !InputSelection.Paths.Equals(Path.GetDirectoryName(data.Workspace), root)))
+            data.GainCurrent != null && (current == null || !AudioGainService.CanApply(current)) ||
+            data.GainPendingDeletion && (current == null || !UsesSeparateRetirement(data, current) ||
+                data.GainResults.ContainsKey(current.Source) || !HasOutputReceipt(data, current)) ||
+            data.Workspace != null && (current == null ||
+                !InputSelection.Paths.Equals(Path.GetDirectoryName(data.Workspace), Path.GetDirectoryName(current.Output)) &&
+                (!IsRetirementWorkspace(data, current) || !HasOutputReceipt(data, current) ||
+                    !data.GainPendingDeletion && !data.GainResults.ContainsKey(current.Source))))
             throw new IOException("Invalid audio gain publication checkpoint.");
         data.GainResults = new(data.GainResults, InputSelection.Paths);
     }
 
-    internal static void ValidateTransaction(WorkflowData data, TransactionJournal journal)
+    private static bool ValidTempo(WorkflowData data, AudioGainItem item, AudioGainRow row)
     {
-        var row = data.GainRows!.Single(r => InputSelection.Paths.Equals(r.Source, data.GainCurrent));
-        var names = AudioGainService.Outputs(row).Select(Path.GetFileName).ToArray();
-        if (journal.Outputs == null || !journal.Outputs.Select(o => o?.Name).SequenceEqual(names, InputSelection.Paths) ||
-            journal.Backups == null || journal.Backups.Any(b => b == null || !names.Contains(b.Name, InputSelection.Paths)) ||
-            data.GainPolicy != OverwritePolicy.Replace && journal.Backups.Length != 0)
+        var options = data.TempoOptions!;
+        if (row.Semitones != null || row.GainDb != null || row.Timing is not { } timing ||
+            item.Measurement is not { Samples: > 0, HasSignal: not null } ||
+            !RecoveryFingerprint.IsValid(item.SlotHash ?? "", RecoveryVerificationMode.Sha256) ||
+            (item.Graphics == null) != AudioGainService.IsZip(item.Source) ||
+            timing.TempoPercent == 100 || timing.TempoPercent != options.TempoPercent ||
+            timing.InputPacketCount <= 0 || timing.OutputPacketCount != decimal.Ceiling(timing.InputPacketCount * 100m / options.TempoPercent) ||
+            timing.CommandCount < 0 || timing.CommandCount > Math.Min(timing.InputPacketCount, timing.OutputPacketCount) ||
+            timing.MaximumSupportedTempoPercent is < 100 or > 200 || string.IsNullOrWhiteSpace(timing.AudioFormat) ||
+            timing.WorstEarlyMilliseconds is not decimal early || timing.WorstLateMilliseconds is not decimal late ||
+            timing.MinimumWorstShiftMilliseconds is not decimal minimum || minimum < 0 || early < 0 || late < 0)
+            return false;
+        // The saved decimal minimum may round down to the exact tolerance boundary.
+        // Staging repeats the scheduler's exact rational comparison before encoding.
+        if (timing.UsedCatchUp ? !options.AllowCatchUp || early != 0 || late > options.MaximumDelayMilliseconds ||
+                minimum < options.ToleranceMilliseconds || row.Status != AudioGainStatus.Limited :
+                Math.Max(early, late) != minimum || minimum > options.ToleranceMilliseconds || row.Status != AudioGainStatus.Ready)
+            return false;
+        return ValidTempoTargets(data, item, row);
+    }
+
+    private static bool ValidVideoTempo(WorkflowData data, AudioGainItem item, AudioGainRow row) =>
+        data.TempoOptions is { AllowCatchUp: false, TempoPercent: not 100 } options &&
+        row is { Status: AudioGainStatus.Ready, Semitones: null, GainDb: null, Timing: null, GraphicsOutput: null } &&
+        item is { Graphics: null, GraphicsHash: null, SlotHash: null } &&
+        row.VideoTiming is { } timing && timing.TempoPercent == options.TempoPercent &&
+        row.SourceDuration is { Ticks: > 0 } duration && duration.Ticks <= TimeSpan.MaxValue.Ticks / 2 &&
+        timing.OutputDuration == AudioGainService.ScaleVideoDuration(duration, options.TempoPercent) &&
+        ValidTempoTargets(data, item, row);
+
+    private static bool ValidTempoTargets(WorkflowData data, AudioGainItem item, AudioGainRow row) =>
+        data.GainPolicy == OverwritePolicy.Replace
+            ? item.ApprovedTargets is { } targets && targets.Length == AudioGainService.Outputs(row).Length &&
+                targets.All(hash => hash == null || RecoveryFingerprint.IsValid(hash, data.VerificationMode))
+            : item.ApprovedTargets == null;
+
+    internal static bool UsesSeparateRetirement(WorkflowData data, AudioGainRow row) =>
+        data.GainDeleteOriginals && !InputSelection.Paths.Equals(Path.GetDirectoryName(row.Source), Path.GetDirectoryName(row.Output));
+
+    internal static bool IsRetirementWorkspace(WorkflowData data, AudioGainRow row) =>
+        data.Workspace != null && UsesSeparateRetirement(data, row) &&
+        InputSelection.Paths.Equals(Path.GetDirectoryName(row.Source), Path.GetDirectoryName(data.Workspace));
+
+    private static bool HasOutputReceipt(WorkflowData data, AudioGainRow row) =>
+        AudioGainService.Outputs(row).Length > 0 && AudioGainService.Outputs(row).All(path =>
+            data.Expected.TryGetValue(path, out string? hash) && RecoveryFingerprint.IsValid(hash, data.VerificationMode));
+
+    /// <summary>Holds the destination lease while the verified receipts authorize source retirement.</summary>
+    internal static FileStream VerifyPublishedOutputs(WorkflowData data, AudioGainRow row)
+    {
+        var outputs = AudioGainService.Outputs(row);
+        if (!HasOutputReceipt(data, row)) throw new IOException("The adjusted files have no saved publication receipt.");
+        string destination = Path.GetDirectoryName(row.Output!)!;
+        RunSession.CheckPlainPath(destination);
+        var lease = FileTransaction.AcquireLease(destination);
+        try
+        {
+            foreach (string output in outputs)
+            {
+                var attributes = RunSession.CheckPlainPath(output);
+                if (attributes == null || (attributes & FileAttributes.Directory) != 0 ||
+                    RecoveryFingerprint.Hash(output, data.VerificationMode) != data.Expected[output])
+                    throw new IOException("An adjusted file changed before its original could be removed: " + output);
+            }
+            return lease;
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    internal static void ValidateTransaction(WorkflowData data, TransactionJournal journal, bool retiring = false)
+    {
+        int index = Array.FindIndex(data.GainRows!, r => InputSelection.Paths.Equals(r.Source, data.GainCurrent));
+        var row = data.GainRows![index];
+        string?[] names = retiring ? [] : AudioGainService.Outputs(row).Select(Path.GetFileName).ToArray();
+        var item = data.GainItems![index];
+        var originals = AudioGainService.OriginalsToRemove(item,
+                data.GainDeleteOriginals && (retiring || !UsesSeparateRetirement(data, row)))
+            .ToDictionary(path => Path.GetFileName(path), path => InputSelection.Paths.Equals(path, item.Source)
+                ? item.SourceHash : item.GraphicsHash, InputSelection.Paths);
+        if (journal.DestinationSubfolder != null || journal.Outputs == null || !journal.Outputs.Select(o => o?.Name).SequenceEqual(names, InputSelection.Paths) ||
+            journal.Backups == null || journal.Backups.Any(b => b == null || !originals.ContainsKey(b.Name) &&
+                (data.GainPolicy != OverwritePolicy.Replace || !names.Contains(b.Name, InputSelection.Paths))) ||
+            originals.Any(original => !journal.Backups.Any(b => InputSelection.Paths.Equals(b.Name, original.Key) && b.Hash == original.Value)))
             throw new IOException("Interrupted publication differs from the saved audio gain plan.");
+        if (journal.VerificationMode != data.VerificationMode.ToString())
+            throw new IOException("Interrupted publication differs from the approved verification mode.");
+        if (!retiring && item.ApprovedTargets is { } hashes)
+        {
+            var expected = names.Select((name, i) => (Name: name!, Hash: hashes[i]))
+                .Where(target => target.Hash != null).ToDictionary(target => target.Name, target => target.Hash, InputSelection.Paths);
+            var replaced = journal.Backups.Where(backup => !originals.ContainsKey(backup.Name)).ToArray();
+            if (replaced.Length != expected.Count ||
+                replaced.Any(backup => !expected.TryGetValue(backup.Name, out string? hash) || hash != backup.Hash))
+                throw new IOException("A transaction backup differs from the approved tempo replacement.");
+        }
     }
 }

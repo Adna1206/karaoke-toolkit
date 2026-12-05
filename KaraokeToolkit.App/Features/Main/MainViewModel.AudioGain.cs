@@ -3,7 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using KaraokeToolkit.App.Features.AudioGain;
-using KaraokeToolkit.Core.Audio;
+using KaraokeToolkit.App.Features.AudioTempo;
+using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Reporting;
 using KaraokeToolkit.Core.Audio.Adjustment;
@@ -14,13 +15,20 @@ public partial class MainViewModel
 {
     internal Func<Task<string?>>? PickAudioGainDestinationAsync { get; set; }
     internal Func<AudioGainViewModel, Task<AudioGainPlan?>>? ConfigureAudioGainAsync { get; set; }
+    internal Func<AudioTempoViewModel, Task<AudioGainPlan?>>? ConfigureAudioTempoAsync { get; set; }
 
     private async Task RunAudioGainAsync(RecoveryJob? job = null)
     {
-        bool key = job == null ? SelectedOperation?.IsAudioKey == true : job.Action == "Change Audio Key";
-        string title = key ? "Change Audio Key" : "Normalize Audio Gain";
-        string action = key ? "Key change" : "Audio gain";
-        string reportType = key ? "Audio Key Report" : "Audio Gain Report";
+        var operation = job == null ? SelectedOperation! : Operations.Single(choice => choice.Definition.Operation ==
+            (job.OperationId ?? (job.Action == "Change Audio Key" ? OperationId.ChangeAudioKey : OperationId.NormalizeAudioGain)));
+        string title = operation.Label;
+        var (action, reportType) = operation.Definition.Operation switch
+        {
+            OperationId.ChangeVideoTempo => ("Video tempo change", "Video Tempo Report"),
+            OperationId.ChangeAudioTempo => ("Tempo change", "Audio Tempo Report"),
+            OperationId.ChangeAudioKey => ("Key change", "Audio Key Report"),
+            _ => ("Audio gain", "Audio Gain Report")
+        };
         ProcessingRun? run = null;
         IsBusy = true;
         try
@@ -28,18 +36,29 @@ public partial class MainViewModel
             AudioGainPlan? plan = null;
             if (job == null)
             {
-                if (PickAudioGainDestinationAsync == null || ConfigureAudioGainAsync == null)
-                    throw new InvalidOperationException("The audio gain preview is unavailable.");
-                if (await PickAudioGainDestinationAsync() is not { } outputFolder) return;
-                plan = await ConfigureAudioGainAsync(new(CurrentInputs, Options.RecurseFolders, outputFolder, key));
+                string? outputFolder = null;
+                if (operation.IsAudioGain)
+                {
+                    if (PickAudioGainDestinationAsync == null)
+                        throw new InvalidOperationException("The output folder picker is unavailable.");
+                    outputFolder = await PickAudioGainDestinationAsync();
+                    if (outputFolder == null) return;
+                }
+                bool tempo = operation.IsAudioTempo || operation.IsVideoTempo;
+                if (tempo && ConfigureAudioTempoAsync is { } reviewTempo)
+                    plan = await reviewTempo(new(CurrentInputs, Options.RecurseFolders, outputFolder, operation.IsVideoTempo));
+                else if (!tempo && ConfigureAudioGainAsync is { } reviewGain)
+                    plan = await reviewGain(new(CurrentInputs, Options.RecurseFolders, outputFolder, operation.IsAudioKey));
+                else throw new InvalidOperationException("The audio preview is unavailable.");
                 if (plan == null) return;
             }
-            else SelectedOperation = Operations.Single(choice => key ? choice.IsAudioKey : choice.IsAudioGain);
+            else SelectedOperation = operation;
 
+            string media = operation.IsVideoTempo ? "video" : "audio";
             run = BeginRun(job == null ? title : "Recovery — " + title,
-                job == null ? "Preparing audio copies…" : "Checking interrupted audio processing…", isIndeterminate: true);
+                job == null ? $"Preparing {media} copies…" : $"Checking interrupted {media} processing…", isIndeterminate: true);
             IsRecoveryMode = job != null;
-            if (job != null) RecoveryMessage = "Recovery mode — resuming the approved audio plan.";
+            if (job != null) RecoveryMessage = $"Recovery mode — resuming the approved {media} plan.";
             var service = new AudioGainService(recovery);
             var result = job == null
                 ? await service.ApplyAsync(plan!, run.Progress, run.Token)

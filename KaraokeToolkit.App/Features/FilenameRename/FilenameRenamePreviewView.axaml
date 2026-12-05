@@ -7,28 +7,38 @@
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
   </UserControl.Styles>
-  <previews:OperationPreviewLayout Title="Rename by Filename Pattern" PreviewTitle="Filename preview" IssuesTitle="Skipped items" SettingsWidth="365"
+  <previews:OperationPreviewLayout Title="{Binding Title}" PreviewTitle="Filename preview" IssuesTitle="Skipped items" SettingsWidth="365"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="10">
-        <StackPanel Spacing="4">
-          <TextBlock Text="Source pattern"/>
-          <ComboBox Classes="filenamePattern" ItemsSource="{Binding SourcePatterns}" Text="{Binding SourcePattern, Mode=TwoWay}"
-                    IsEditable="True" Padding="11,5" HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Source pattern" ToolTip.Tip="{Binding SourcePattern}"/>
+        <StackPanel Spacing="4" IsVisible="{Binding IsTrackIdSeparator}">
+          <TextBlock Text="Track ID separator"/>
+          <ComboBox SelectedIndex="{Binding SeparatorModeIndex}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Track ID separator">
+            <ComboBoxItem Content="Add hyphen (ABC123 → ABC-123)"/>
+            <ComboBoxItem Content="Remove hyphen (ABC-123 → ABC123)"/>
+          </ComboBox>
         </StackPanel>
-        <StackPanel Spacing="4">
-          <TextBlock Text="Destination pattern"/>
-          <ComboBox Classes="filenamePattern" ItemsSource="{Binding DestinationPatterns}" Text="{Binding DestinationPattern, Mode=TwoWay}"
-                    IsEditable="True" Padding="11,5" HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Destination pattern" ToolTip.Tip="{Binding DestinationPattern}"/>
+        <StackPanel Spacing="10" IsVisible="{Binding !IsTrackIdSeparator}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Source pattern"/>
+            <ComboBox Classes="filenamePattern" ItemsSource="{Binding SourcePatterns}" Text="{Binding SourcePattern, Mode=TwoWay}"
+                      IsEditable="True" Padding="11,5" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Source pattern" ToolTip.Tip="{Binding SourcePattern}"/>
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Destination pattern"/>
+            <ComboBox Classes="filenamePattern" ItemsSource="{Binding DestinationPatterns}" Text="{Binding DestinationPattern, Mode=TwoWay}"
+                      IsEditable="True" Padding="11,5" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Destination pattern" ToolTip.Tip="{Binding DestinationPattern}"/>
+          </StackPanel>
+          <TextBlock Text="%DISC% · %TRACK% · %ARTIST% · %TITLE%&#10;Match separators. Omit the extension."
+                     TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
+          <Separator Margin="0,4"/>
+          <CheckBox Content="Uppercase Disc ID" IsChecked="{Binding UppercaseDisc}"/>
+          <CheckBox Content="Remove spaces from Disc ID" IsChecked="{Binding RemoveDiscWhitespace}"/>
         </StackPanel>
-        <TextBlock Text="%DISC% · %TRACK% · %ARTIST% · %TITLE%&#10;Match separators. Omit the extension."
-                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
-        <Separator Margin="0,4"/>
-        <CheckBox Content="Uppercase Disc ID" IsChecked="{Binding UppercaseDisc}"/>
-        <CheckBox Content="Remove spaces from Disc ID" IsChecked="{Binding RemoveDiscWhitespace}"/>
         <CheckBox Content="Include subfolders" IsChecked="{Binding IncludeSubfolders}"/>
         <StackPanel Spacing="4">
           <CheckBox Content="Rename audio and CDG inside ZIPs" IsChecked="{Binding RenameZipMembers}"/>

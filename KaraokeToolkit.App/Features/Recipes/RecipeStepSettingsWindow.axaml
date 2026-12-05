@@ -8,6 +8,14 @@
   </StackPanel>
   <TabControl Grid.Row="1">
    <TabItem Header="Processing"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
+    <StackPanel Spacing="6" IsVisible="{Binding HasTrackIdSeparatorSettings}">
+      <TextBlock Text="Track ID separator" FontWeight="SemiBold"/>
+      <ComboBox SelectedIndex="{Binding TrackIdSeparator}" HorizontalAlignment="Stretch" AutomationProperties.Name="Track ID separator">
+        <ComboBoxItem Content="Add hyphen"/>
+        <ComboBoxItem Content="Remove hyphen"/>
+      </ComboBox>
+      <CheckBox Content="Rename audio and CDG inside ZIPs" IsChecked="{Binding RenameTrackIdZipMembers}"/>
+    </StackPanel>
     <CheckBox Content="{Binding Definitions.RecurseFolders.Label}" IsChecked="{Binding RecurseFolders}" IsVisible="{Binding HasRecursionSettings}" ToolTip.Tip="{Binding Definitions.RecurseFolders.Description}"/>
     <CheckBox Content="{Binding Definitions.DeleteOriginals.Label}" IsChecked="{Binding DeleteOriginals}" IsVisible="{Binding CanDeleteOriginals}" ToolTip.Tip="{Binding Definitions.DeleteOriginals.Description}"/>
     <CheckBox Content="{Binding Definitions.AutoCreateCueText.Label}" IsChecked="{Binding AutoCreateCueText}" IsVisible="{Binding CanAutoCreateMetadata}" ToolTip.Tip="{Binding Definitions.AutoCreateCueText.Description}"/>

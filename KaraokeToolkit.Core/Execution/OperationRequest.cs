@@ -1,6 +1,8 @@
 using KaraokeToolkit.Core.Audio.Adjustment;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.FileOperations.TrackGrouping;
+using KaraokeToolkit.Core.FileOperations.DiscGrouping;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Tagging;
 
@@ -17,6 +19,11 @@ public sealed record OperationRequest(OperationId OperationId, IReadOnlyList<str
     public OverwritePolicy OverwritePolicy { get; init; } = OverwritePolicy.Fail;
     public bool ValidateBeforeConversion { get; init; }
     public bool IgnoreLeadingThe { get; init; }
+    public string? AlphabeticalTrackIdSeparator { get; init; }
+    public int? FlattenLevels { get; init; }
+    public DiscGroupingOptions? DiscGrouping { get; init; }
+    public FilenameRenameOptions? FilenameRename { get; init; }
+    public RecoveryVerificationMode? WriteRecoveryVerification { get; init; }
     public string TaggingPattern { get; init; } = FilenameTagPattern.Default;
     public TaggingOptions Tagging { get; init; } = new();
     public bool SaveResumableRun { get; init; } = true;

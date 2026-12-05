@@ -75,7 +75,7 @@ internal static class VideoEncoderService
         return supported.Last(rate => rate <= Math.Min(sourceKbps, 320));
     }
 
-    private static async Task<string> ChooseH264Async(string ffmpeg, CancellationToken token)
+    internal static async Task<string> ChooseH264Async(string ffmpeg, CancellationToken token)
     {
         string encoders = await RunAsync(ffmpeg, ["-hide_banner", "-encoders"], Path.GetDirectoryName(ffmpeg)!, token, readStdout: true);
         if (encoders.Contains(" libopenh264 ", StringComparison.Ordinal)) return "libopenh264";
@@ -84,7 +84,7 @@ internal static class VideoEncoderService
         return "mpeg4";
     }
 
-    private static async Task<string> RunAsync(string executable, IEnumerable<string> arguments, string workingDirectory,
+    internal static async Task<string> RunAsync(string executable, IEnumerable<string> arguments, string workingDirectory,
         CancellationToken token, bool readStdout = false)
     {
         var start = new ProcessStartInfo(executable)

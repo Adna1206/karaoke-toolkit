@@ -10,12 +10,13 @@ using CommunityToolkit.Mvvm.Input;
 namespace KaraokeToolkit.App.Shared.Previews;
 
 public sealed partial class DestinationPreviewNode(string label, string detail, IReadOnlyList<DestinationPreviewNode> children,
-    string destination, string? approvalKey = null) : ObservableObject
+    string destination, string? approvalKey = null, string? memberChanges = null) : ObservableObject
 {
     public string Label { get; } = label;
     public string Detail { get; } = detail;
     public string? Destination { get; } = approvalKey == null ? null : destination;
     public string Tooltip { get; } = approvalKey == null ? destination : $"From {detail}\nTo {destination}";
+    public string? MemberChanges { get; } = memberChanges;
     public IReadOnlyList<DestinationPreviewNode> Children { get; } = children;
     public PreviewChoice? Approval { get; private set; }
     private PreviewSelection? selection;
@@ -77,29 +78,37 @@ public sealed partial class DestinationPreviewNode(string label, string detail, 
     }
 }
 
-internal sealed record DestinationPreviewItem(string Source, string Destination, string Root, bool WholeFolder, string ApprovalKey);
+internal sealed record DestinationPreviewItem(string Source, string Destination, string Root, bool WholeFolder,
+    string ApprovalKey, string? MemberChanges = null);
 
 internal static class DestinationPreview
 {
     private static readonly StringComparer Paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     internal static IReadOnlyList<DestinationPreviewNode> Build(IEnumerable<DestinationPreviewItem> items, CancellationToken token,
-        bool groupBySource = false)
+        bool groupBySource = false, bool groupSiblingRoots = false)
     {
-        var roots = items.GroupBy(item => item.Root, Paths).OrderBy(group => group.Key, Paths).ToArray();
-        if (roots.Length == 1) return BuildRoot(roots[0]);
-        return roots.Select(root =>
-            new DestinationPreviewNode($"{root.Key} ({root.Count()})", root.Key, BuildRoot(root), root.Key)).ToArray();
-
-        IReadOnlyList<DestinationPreviewNode> BuildRoot(IGrouping<string, DestinationPreviewItem> root)
+        var roots = items.GroupBy(item => item.Root, Paths).ToArray();
+        var parentGroups = groupSiblingRoots ? roots.ToLookup(root => Path.GetDirectoryName(root.Key), Paths) : null;
+        var sections = roots.GroupBy(root =>
         {
-            var entries = root.Select(item =>
+            string? parent = parentGroups == null ? null : Path.GetDirectoryName(root.Key);
+            return parent != null && parentGroups![parent].Skip(1).Any() ? parent : root.Key;
+        }, Paths).OrderBy(section => section.Key, Paths).ToArray();
+        if (sections.Length == 1) return BuildRoot(sections[0].SelectMany(root => root), sections[0].Key);
+        return sections.Select(section => new DestinationPreviewNode(
+            $"{section.Key} ({section.Sum(root => root.Count())})", section.Key,
+            BuildRoot(section.SelectMany(root => root), section.Key), section.Key)).ToArray();
+
+        IReadOnlyList<DestinationPreviewNode> BuildRoot(IEnumerable<DestinationPreviewItem> section, string root)
+        {
+            var entries = section.Select(item =>
             {
                 token.ThrowIfCancellationRequested();
                 string path = groupBySource ? item.Source : item.Destination;
-                return (Item: item, Parts: Path.GetRelativePath(root.Key, path).Split(Path.DirectorySeparatorChar));
+                return (Item: item, Parts: Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar));
             }).ToArray();
-            return BuildLevel(entries, 0, root.Key);
+            return BuildLevel(entries, 0, root);
         }
 
         IReadOnlyList<DestinationPreviewNode> BuildLevel(
@@ -117,7 +126,7 @@ internal static class DestinationPreview
                 foreach (var leaf in group.Where(row => row.Parts.Length == index + 1))
                 {
                     string label = leaf.Item.WholeFolder ? $"{group.Key} (whole folder)" : group.Key;
-                    nodes.Add(new(label, leaf.Item.Source, [], leaf.Item.Destination, leaf.Item.ApprovalKey));
+                    nodes.Add(new(label, leaf.Item.Source, [], leaf.Item.Destination, leaf.Item.ApprovalKey, leaf.Item.MemberChanges));
                 }
             }
             return nodes;

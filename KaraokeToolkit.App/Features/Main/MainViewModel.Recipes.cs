@@ -7,6 +7,7 @@ using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Recipes;
 using KaraokeToolkit.App.Metadata;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.Execution;
 
 namespace KaraokeToolkit.App.Features.Main;
 
@@ -24,9 +25,10 @@ public partial class MainViewModel
             var favouriteIds = Operations.Concat(RecipeChoices).Where(choice => choice.IsFavourite).Select(choice => choice.Id).ToHashSet(StringComparer.Ordinal);
             var recipes = new RecipeStore(RecipeDirectory).Load();
             // A broken app settings file must not hide valid recipes or replace its existing error.
-            if (recipes.Count > 0)
-                try { favouriteIds.UnionWith(store.LoadFavouriteOperations()); }
-                catch (Exception error) when (error is System.Xml.XmlException or System.IO.IOException or UnauthorizedAccessException) { }
+            IReadOnlyList<string> savedFavourites = [];
+            try { savedFavourites = store.LoadFavouriteOperations(); }
+            catch (Exception error) when (error is System.Xml.XmlException or System.IO.IOException or UnauthorizedAccessException) { }
+            favouriteIds.UnionWith(savedFavourites);
             RecipeChoices = recipes.Select(recipe =>
             {
                 string summary = $"{recipe.Steps.Count} {(recipe.Steps.Count == 1 ? "step" : "steps")}: " + string.Join(" → ", recipe.Steps.Select(step => OperationDefinitions.All.Single(operation => operation.Id == step.OperationId).Label));
@@ -48,6 +50,10 @@ public partial class MainViewModel
                 SelectedOperation = RecipeChoices.FirstOrDefault(choice => choice.Recipe!.Id == selectedId)
                     ?? Operations.First(operation => operation.Available);
             RefreshNavigation();
+            var recognized = Operations.Concat(RecipeChoices).Select(choice => choice.Id).ToHashSet(StringComparer.Ordinal);
+            recognized.Add(nameof(OperationId.FlattenAllLayers)); // Desktop still resolves this favourite to Flatten Folders.
+            if (savedFavourites.Any(id => !recognized.Contains(id)))
+                store.PruneFavouriteOperations(recognized);
         }
         catch (Exception error) { Status = "Could not refresh saved recipes: " + error.Message; RefreshNavigation(); }
     }

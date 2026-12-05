@@ -2,6 +2,8 @@ using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
+using System.IO.Compression;
 using Action = KaraokeToolkit.Core.Execution.OperationId;
 
 namespace KaraokeToolkit.Tests.FileOperations;
@@ -11,9 +13,9 @@ public class MaintenanceContractTests
     private static ConversionService Service() => new(new RecoveryStore(TestMediaFixture.NewFolder()));
 
     [Theory]
-    [InlineData(Action.AddTrackIdSeparator, "AbC001", "AbC-001")]
-    [InlineData(Action.RemoveTrackIdSeparator, "AbC-001", "AbC001")]
-    public async Task TrackIdRenamesOnlyLeadingBoundaryAndKeepsCompanions(Action operation, string before, string after)
+    [InlineData(TrackIdSeparatorMode.Add, "AbC001", "AbC-001")]
+    [InlineData(TrackIdSeparatorMode.Remove, "AbC-001", "AbC001")]
+    public async Task TrackIdRenamesOnlyLeadingBoundaryAndKeepsCompanions(TrackIdSeparatorMode mode, string before, string after)
     {
         string folder = TestMediaFixture.NewFolder();
         const string title = " - Artist-123 - Song";
@@ -25,7 +27,7 @@ public class MaintenanceContractTests
         foreach (string name in groupingOnly)
             File.WriteAllText(Path.Combine(folder, name), name);
 
-        var request = new ConversionRequest(operation, folder, new());
+        var request = new ConversionRequest(Action.ChangeTrackIdSeparator, folder, new() { TrackIdSeparator = mode });
         var result = await Service().RunAsync(request);
         Assert.Equal(1, result.Succeeded);
         foreach (string extension in new[] { ".MP3", ".cdg" })
@@ -47,12 +49,34 @@ public class MaintenanceContractTests
         foreach (string name in names)
             File.WriteAllText(Path.Combine(folder, name), name);
 
-        var result = await Service().RunAsync(new(Action.AddTrackIdSeparator, folder, new()), OverwritePolicy.Replace);
+        var result = await Service().RunAsync(new(Action.ChangeTrackIdSeparator, folder, new()), OverwritePolicy.Replace);
 
         Assert.Equal(1, result.Failed);
         Assert.Equal(names.Order(), Directory.GetFiles(folder).Select(Path.GetFileName).Order());
         foreach (string name in names)
             Assert.Equal(name, File.ReadAllText(Path.Combine(folder, name)));
+    }
+
+    [Fact]
+    public async Task SeparatorZipOptionPublishesRenamedMembersWithTheArchive()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string original = Path.Combine(folder, "ABC-123 - Artist - Song.zip");
+        using (var archive = ZipFile.Open(original, ZipArchiveMode.Create))
+        {
+            archive.CreateEntry("media/old.mp3");
+            archive.CreateEntry("media/old.cdg");
+            archive.CreateEntry("cover.jpg");
+        }
+
+        var options = new ConversionOptions { TrackIdSeparator = TrackIdSeparatorMode.Remove, RenameTrackIdZipMembers = true };
+        var result = await Service().RunAsync(new(Action.ChangeTrackIdSeparator, folder, options));
+
+        Assert.Equal(1, result.Succeeded);
+        Assert.False(File.Exists(original));
+        using var output = ZipFile.OpenRead(Path.Combine(folder, "ABC123 - Artist - Song.zip"));
+        Assert.Equal(new[] { "cover.jpg", "media/ABC123 - Artist - Song.cdg", "media/ABC123 - Artist - Song.mp3" },
+            output.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal));
     }
 
     [Theory]

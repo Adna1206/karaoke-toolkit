@@ -30,3 +30,21 @@ public sealed record AudioKeyOptions
         if (Semitones is < -12 or > 12) throw new ArgumentException("Choose between −12 and +12 semitones.");
     }
 }
+
+public sealed record AudioTempoOptions
+{
+    public decimal TempoPercent { get; init; } = 100;
+    public decimal ToleranceMilliseconds { get; init; } = 20;
+    public bool AllowCatchUp { get; init; }
+    public decimal MaximumDelayMilliseconds { get; init; } = 100;
+
+    public void Validate()
+    {
+        if (TempoPercent is < 50 or > 200 || decimal.Round(TempoPercent, 1) != TempoPercent)
+            throw new ArgumentException("Choose a tempo between 50% and 200% in steps of 0.1%.");
+        if (ToleranceMilliseconds is < 0 or > 1000 || MaximumDelayMilliseconds is < 0 or > 1000)
+            throw new ArgumentException("Choose timing limits between 0 and 1000 ms.");
+        if (AllowCatchUp && MaximumDelayMilliseconds < ToleranceMilliseconds)
+            throw new ArgumentException("The maximum catch-up delay must be at least the sync tolerance.");
+    }
+}

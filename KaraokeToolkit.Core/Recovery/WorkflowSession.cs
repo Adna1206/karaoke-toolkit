@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.Json;
+using KaraokeToolkit.Core.FileOperations.DiscGrouping;
+using KaraokeToolkit.Core.FileOperations.TrackGrouping;
 using System.Text.Json.Serialization;
 using OperationIdValue = KaraokeToolkit.Core.Execution.OperationId;
 using KaraokeToolkit.Core.Conversion;
@@ -34,6 +36,8 @@ internal sealed record WorkflowData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OperationIdValue? OperationId { get; set; }
     public bool CopyGrouping { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? TrackGroupingRoots { get; set; }
     public List<WorkflowMoveGroup>? Moves { get; set; }
     public TaggingPlanItem[] TagFiles { get; set; } = [];
     public bool TagStepStarted { get; set; }
@@ -49,6 +53,19 @@ internal sealed record WorkflowData
     public AudioGainOptions? GainOptions { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AudioKeyOptions? KeyOptions { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AudioTempoOptions? TempoOptions { get; set; }
+    // Older checkpoints retain their originally approved filenames.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NameAdjustedCopies { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LabelKeyInCopyNames { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GainUseInputFolders { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GainDeleteOriginals { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GainPendingDeletion { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public OverwritePolicy GainPolicy { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -89,6 +106,7 @@ internal sealed class WorkflowSession : IDisposable
     private readonly WorkflowSession? previous;
     private readonly MoveCheckpointLog? moveLog;
     private const int ZipRenameWorkflowVersion = 4;
+    private const int MultipleGroupingRootsWorkflowVersion = 5;
 
     internal WorkflowSession(RecoveryStore store, WorkflowData data)
     {
@@ -137,9 +155,9 @@ internal sealed class WorkflowSession : IDisposable
 
     private static bool UsesMoveLog(WorkflowData data) => data.Kind is RecoveryKind.TrackGrouping or RecoveryKind.FileMoves;
 
-    // Older builds must refuse plans that require rewriting a ZIP during recovery.
-    private static int MovePlanVersion(WorkflowData data) => data.Moves?.Any(group => group.ZipRewrite != null) == true
-        ? ZipRenameWorkflowVersion : MoveCheckpointLog.WorkflowVersion;
+    private static int MovePlanVersion(WorkflowData data) => data.TrackGroupingRoots != null
+        ? MultipleGroupingRootsWorkflowVersion : data.Moves?.Any(group => group.ZipRewrite != null) == true
+            ? ZipRenameWorkflowVersion : MoveCheckpointLog.WorkflowVersion;
 
     private static WorkflowData Read(string journal, out int committedLength)
     {
@@ -149,6 +167,7 @@ internal sealed class WorkflowSession : IDisposable
         RunSession.CheckPlainPath(journal);
         var data = JsonSerializer.Deserialize<WorkflowData>(File.ReadAllText(journal), DurableJson.Settings) ?? throw new IOException("Empty workflow journal.");
         bool standaloneGroups = UsesMoveLog(data);
+        bool sameFolderRename = data.OperationId is OperationIdValue.RenameByPattern or OperationIdValue.ChangeTrackIdSeparator;
         if (standaloneGroups && data.Version != MovePlanVersion(data))
             throw new IOException("This file grouping or move uses an unsupported journal format. Resume it with the version that created it.");
         if ((!standaloneGroups && data.Version != 2) || !Enum.IsDefined(data.VerificationMode) || !Enum.IsDefined(data.CheckTiming) ||
@@ -158,8 +177,8 @@ internal sealed class WorkflowSession : IDisposable
         data.Expected = new(data.Expected, InputSelection.Paths);
         committedLength = standaloneGroups && !data.Finished ? MoveCheckpointLog.Replay(journal, data) : 0;
         if (data.SkipUnavailableMoveGroups && !(data.Kind == RecoveryKind.TrackGrouping || data.Kind == RecoveryKind.FileMoves &&
-            data.OperationId is OperationIdValue.OrganizeFiles or OperationIdValue.OrganizeFolders or OperationIdValue.RenameByPattern
-                or OperationIdValue.FlattenOneLayer or OperationIdValue.FlattenAllLayers))
+            data.OperationId is OperationIdValue.OrganizeFiles or OperationIdValue.OrganizeFolders or OperationIdValue.RenameByPattern or OperationIdValue.ChangeTrackIdSeparator
+                or OperationIdValue.FlattenOneLayer or OperationIdValue.FlattenAllLayers or OperationIdValue.GroupByDiscId))
             throw new IOException("Only approved file plans can skip unavailable move groups.");
         foreach (string root in data.Roots)
         {
@@ -186,7 +205,8 @@ internal sealed class WorkflowSession : IDisposable
         }
         var moveGroups = data.Moves ?? [];
         var zipGroups = moveGroups.Where(group => group.ZipRewrite != null).ToArray();
-        if (zipGroups.Length > 0 && (data.Kind != RecoveryKind.FileMoves || data.OperationId != OperationIdValue.RenameByPattern ||
+        if (zipGroups.Length > 0 && (data.Kind != RecoveryKind.FileMoves ||
+            !sameFolderRename && data.OperationId != OperationIdValue.GroupByDiscId ||
             zipGroups.Any(group => !ZipRenamePublication.IsValid(group)) ||
             zipGroups.Select(group => group.ZipRewrite!.WorkspaceId).Distinct().Count() != zipGroups.Length))
             throw new IOException("Invalid ZIP rename checkpoint.");
@@ -222,9 +242,18 @@ internal sealed class WorkflowSession : IDisposable
             perItem && move.Hash == "" && !group.CopyPrepared &&
             group.Results?.Any(result => result.Status == ConversionStatus.Succeeded) != true &&
             group.Items.All(item => item.Target == null || item.Hash == "");
+        var groupingRoots = data.TrackGroupingRoots?.ToHashSet(InputSelection.Paths);
+        if (groupingRoots != null && (data.Kind != RecoveryKind.TrackGrouping || !groupingRoots.Contains(data.Roots[0]) ||
+            groupingRoots.Count != data.TrackGroupingRoots!.Length || !groupingRoots.IsSubsetOf(data.Roots)))
+            throw new IOException("Invalid track grouping roots.");
         if (data.Kind == RecoveryKind.TrackGrouping && (data.OperationId != OperationIdValue.GroupByTrackId || data.Moves is not { Count: > 0 } ||
             data.Moves.Any(g => g.Items.Length == 0 || g.Items.Any(m =>
-                m.Target == null || !IsWithin(data.Roots[0], m.Target) || InputSelection.Paths.Equals(m.Source, m.Target) ||
+                m.Target == null || InputSelection.Paths.Equals(m.Source, m.Target) ||
+                (groupingRoots == null ? !IsWithin(data.Roots[0], m.Target) : m.Directory ||
+                    !WorkflowMoves.IsNormalizedPath(m.Source) || !WorkflowMoves.IsNormalizedPath(m.Target) ||
+                    !TrackGroupingPlanner.HasGroupingRoot(m.Source, m.Target, groupingRoots) ||
+                    !InputSelection.Paths.Equals(Path.GetDirectoryName(g.Items[0].Source), Path.GetDirectoryName(m.Source)) ||
+                    !InputSelection.Paths.Equals(Path.GetFileName(m.Source), Path.GetFileName(m.Target))) ||
                 !ValidFingerprint(g, m)))))
             throw new IOException("Invalid track grouping checkpoint.");
         if (data.ActiveMoveGroup is int active &&
@@ -235,19 +264,29 @@ internal sealed class WorkflowSession : IDisposable
         if (data.CopyGrouping && data.Moves != null &&
             data.Moves!.Where((group, index) => index != data.ActiveMoveGroup).Any(group => group.CopyPrepared && group.Results == null))
             throw new IOException("A prepared copy has no matching interrupted group checkpoint.");
+        var movePaths = sameFolderRename || data.OperationId == OperationIdValue.GroupByDiscId
+            ? StringComparer.Ordinal : InputSelection.Paths;
         if (data.Kind == RecoveryKind.FileMoves && (data.OperationId is not (OperationIdValue.OrganizeFiles or
-            OperationIdValue.OrganizeFolders or OperationIdValue.FlattenOneLayer or OperationIdValue.FlattenAllLayers or OperationIdValue.RenameByPattern) ||
+            OperationIdValue.OrganizeFolders or OperationIdValue.FlattenOneLayer or OperationIdValue.FlattenAllLayers or
+            OperationIdValue.RenameByPattern or OperationIdValue.ChangeTrackIdSeparator or OperationIdValue.GroupByDiscId) ||
             data.CopyGrouping || data.Moves is not { Count: > 0 } || data.Moves.Any(g => g.Items.Length == 0 || g.Items.Any(m =>
-                m.Target != null ? !ValidFingerprint(g, m) ||
-                    (data.OperationId == OperationIdValue.RenameByPattern ? StringComparer.Ordinal : InputSelection.Paths).Equals(m.Source, m.Target)
+                m.Target != null ? !ValidFingerprint(g, m) || movePaths.Equals(m.Source, m.Target) &&
+                    !(data.OperationId == OperationIdValue.GroupByDiscId && g.ZipRewrite != null)
                 : g.SkipReason == null && (!m.Directory || m.Hash != "empty" || data.Roots.Contains(m.Source, InputSelection.Paths))))))
             throw new IOException("Invalid standalone file move checkpoint.");
-        if (data.OperationId == OperationIdValue.RenameByPattern &&
+        if (sameFolderRename &&
             (data.Kind != RecoveryKind.FileMoves || data.Moves!.Any(group =>
                 group.SkipReason != null || group.Items.Any(move => move.Directory || move.Target == null ||
                     !InputSelection.Paths.Equals(Path.GetDirectoryName(group.Items[0].Source), Path.GetDirectoryName(move.Source)) ||
                     !InputSelection.Paths.Equals(Path.GetDirectoryName(move.Source), Path.GetDirectoryName(move.Target))))))
             throw new IOException("Invalid filename rename checkpoint.");
+        if (data.OperationId == OperationIdValue.GroupByDiscId &&
+            (data.Kind != RecoveryKind.FileMoves || data.Moves!.Any(group =>
+                group.SkipReason != null || group.Items.Any(move => move.Directory || move.Target == null ||
+                    !InputSelection.Paths.Equals(Path.GetDirectoryName(group.Items[0].Source), Path.GetDirectoryName(move.Source)) ||
+                    !InputSelection.Paths.Equals(Path.GetDirectoryName(group.Items[0].Target!), Path.GetDirectoryName(move.Target)) ||
+                    !DiscGroupingService.IsDestination(move.Source, move.Target)))))
+            throw new IOException("Invalid Disc ID grouping checkpoint.");
         if (data.Kind == RecoveryKind.Recipe)
         {
             RecipeOperations.Validate(data.Recipe!);
@@ -332,18 +371,30 @@ internal sealed class WorkflowSession : IDisposable
     }
     internal void Attach(string workspace) { Data.Workspace = workspace; Save(); }
     /// <summary>Durably records published content and removed paths before transaction backups can be cleaned.</summary>
-    internal void Published(IReadOnlyList<string> outputs, IReadOnlyList<string> removed)
+    internal void Published(IReadOnlyList<string> outputs, IReadOnlyList<string> removed, TransactionJournal transaction)
     {
         foreach (string path in removed) Data.Expected.Remove(path);
-        foreach (string path in outputs) Data.Expected[path] = RecoveryFingerprint.Hash(path, Data.VerificationMode);
+        bool sameMode = RecoveryFingerprint.Parse(transaction.VerificationMode) == Data.VerificationMode;
+        for (int i = 0; i < outputs.Count; i++)
+            Data.Expected[outputs[i]] = sameMode ? transaction.Outputs[i].Hash : RecoveryFingerprint.Hash(outputs[i], Data.VerificationMode);
         if ((Data.Kind == RecoveryKind.Tagging || Data.TagStepStarted) && Data.TagCurrent != null)
             Data.TagResults[Data.TagCurrent] = new(Data.TagCurrent, ConversionStatus.Succeeded, outputs, "Tags verified and published.");
         if (Data.Kind == RecoveryKind.AudioGain && Data.GainCurrent != null)
         {
-            var row = Data.GainRows!.Single(r => InputSelection.Paths.Equals(r.Source, Data.GainCurrent));
-            if (!outputs.SequenceEqual(AudioGainService.Outputs(row), InputSelection.Paths) || removed.Except(outputs, InputSelection.Paths).Any())
+            var index = Array.FindIndex(Data.GainRows!, r => InputSelection.Paths.Equals(r.Source, Data.GainCurrent));
+            var row = Data.GainRows![index];
+            bool separate = AudioGainRecovery.UsesSeparateRetirement(Data, row);
+            bool retiring = separate && outputs.Count == 0;
+            string[] adjusted = AudioGainService.Outputs(row);
+            var originals = AudioGainService.OriginalsToRemove(Data.GainItems![index], Data.GainDeleteOriginals && (!separate || retiring));
+            if ((retiring ? !Data.GainPendingDeletion && !Data.GainResults.ContainsKey(row.Source)
+                    : !outputs.SequenceEqual(adjusted, InputSelection.Paths)) ||
+                !removed.Except(outputs, InputSelection.Paths).ToHashSet(InputSelection.Paths).SetEquals(originals))
                 throw new IOException("Publication differs from the saved audio gain plan.");
-            Data.GainResults[row.Source] = new(row.Source, ConversionStatus.Succeeded, outputs, AudioGainService.GainMessage(row));
+            Data.GainPendingDeletion = separate && !retiring;
+            if (!Data.GainPendingDeletion)
+                Data.GainResults[row.Source] = new(row.Source, ConversionStatus.Succeeded, adjusted,
+                    AudioGainService.GainMessage(row, Data.GainDeleteOriginals));
         }
         Save();
     }
@@ -353,12 +404,25 @@ internal sealed class WorkflowSession : IDisposable
     {
         if (Data.Workspace == null || !Directory.Exists(Data.Workspace)) return;
         string path = Path.Combine(Data.Workspace, "recovery.json");
-        var journal = File.Exists(path) ? JsonSerializer.Deserialize<TransactionJournal>(File.ReadAllText(path)) : null;
-        if (Data.Kind == RecoveryKind.AudioGain && journal != null)
-            AudioGainRecovery.ValidateTransaction(Data, journal);
-        var outputs = FileTransactionRecovery.Recover(Data.Workspace);
+        var audioRow = Data.Kind == RecoveryKind.AudioGain
+            ? Data.GainRows!.Single(row => InputSelection.Paths.Equals(row.Source, Data.GainCurrent)) : null;
+        bool retiring = audioRow != null && AudioGainRecovery.IsRetirementWorkspace(Data, audioRow);
+        using var destinationLease = retiring ? AudioGainRecovery.VerifyPublishedOutputs(Data, audioRow!) : null;
+        TransactionJournal? journal = null;
+        IReadOnlyList<string>? outputs;
+        if (audioRow != null)
+            outputs = FileTransactionRecovery.Recover(Data.Workspace, transaction =>
+            {
+                AudioGainRecovery.ValidateTransaction(Data, transaction, retiring);
+                journal = transaction;
+            }, retireOnly: retiring);
+        else
+        {
+            journal = File.Exists(path) ? JsonSerializer.Deserialize<TransactionJournal>(File.ReadAllText(path)) : null;
+            outputs = FileTransactionRecovery.Recover(Data.Workspace);
+        }
         if (outputs != null)
-            Published(outputs, journal!.Backups.Select(b => Path.Combine(Path.GetDirectoryName(Data.Workspace)!, b.Name)).ToArray());
+            Published(outputs, journal!.Backups.Select(b => Path.Combine(Path.GetDirectoryName(Data.Workspace)!, b.Name)).ToArray(), journal);
         RecoveryWorkspaceCleanup.Delete(Data.Workspace);
         Data.Workspace = null; Save();
     }

@@ -86,17 +86,33 @@ internal sealed class FileTransaction : IDisposable
         foreach (var (path, hash) in observation.Inputs) fingerprints.Add(path, hash);
         foreach (var (path, hash) in observation.Targets) observedTargets.Add(path, hash);
     }
+
+    internal void ExpectOriginal(string path, string fingerprint)
+    {
+        RunSession.CheckPlainPath(path);
+        fingerprints.Add(path, fingerprint);
+    }
     /// <summary>Publishes staged outputs and removes selected sources as one recoverable file group.</summary>
     /// <remarks>Ask must be resolved beforehand. Inputs and observed targets are checked before moves;
     /// failed publication attempts rollback. Cancellation is checked before publication, not between moves.
     /// Durable owner receipts precede cleanup; this is not a power-loss-atomic filesystem operation.</remarks>
     /// <returns>Published destination paths.</returns>
     internal IReadOnlyList<string> Commit(IReadOnlyList<string> outputs, IReadOnlyList<string> removeSources,
-        OverwritePolicy policy, CancellationToken token, Action<IReadOnlyList<string>>? onPublished = null)
+        OverwritePolicy policy, CancellationToken token, Action<IReadOnlyList<string>>? onPublished = null,
+        string? destinationSubfolder = null, bool retireOnly = false)
     {
         if (policy == OverwritePolicy.Ask)
             throw new InvalidOperationException("Resolve the overwrite decision before committing.");
-        var targets = outputs.Select(p => Path.Combine(folder, Path.GetFileName(p))).ToArray();
+        if (retireOnly ? outputs.Count != 0 || removeSources.Count == 0 || destinationSubfolder != null ||
+                removeSources.Any(path => !fingerprints.ContainsKey(path)) || !RecoveryFingerprint.IsContentVerified(VerificationMode)
+            : outputs.Count == 0)
+            throw new InvalidOperationException("The transaction requires staged outputs or verified originals to retire.");
+        // A grouped ZIP rewrite can publish into one plain child of its source folder.
+        // The original and its backup remain in the source transaction's scope.
+        if (destinationSubfolder != null && policy != OverwritePolicy.Fail)
+            throw new ArgumentException("Publishing into a child folder requires collision protection.");
+        string destination = FileTransactionRecovery.DestinationFolder(folder, destinationSubfolder, requireExisting: false);
+        var targets = outputs.Select(p => Path.Combine(destination, Path.GetFileName(p))).ToArray();
         if (targets.Distinct(StringComparer.OrdinalIgnoreCase).Count() != targets.Length)
             throw new IOException("Multiple outputs have the same destination.");
         foreach (string path in outputs)
@@ -131,11 +147,19 @@ internal sealed class FileTransaction : IDisposable
             if (Directory.Exists(target) || (File.Exists(target) && (File.GetAttributes(target) & (FileAttributes.ReadOnly | FileAttributes.ReparsePoint)) != 0))
                 throw new IOException("Output is a directory, read-only file or link: " + target);
         token.ThrowIfCancellationRequested();
+        if (destinationSubfolder != null)
+        {
+            Directory.CreateDirectory(destination);
+            FileTransactionRecovery.DestinationFolder(folder, destinationSubfolder);
+        }
         string backups = Path.Combine(Workspace, "backups");
         Directory.CreateDirectory(backups);
-        var oldFiles = removeSources.Concat(targets).Distinct(StringComparer.OrdinalIgnoreCase).Where(File.Exists).ToArray();
+        var oldFiles = (destinationSubfolder == null ? removeSources.Concat(targets) : removeSources)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Where(path => retireOnly || File.Exists(path)).ToArray();
         var journal = new TransactionJournal
         {
+            Version = destinationSubfolder == null ? 1 : 2,
+            DestinationSubfolder = destinationSubfolder,
             VerificationMode = VerificationMode.ToString(),
             Outputs = outputs.Select(p => new RecoveryOutput(Path.GetFileName(p), Fingerprint(p))).ToArray(),
             Backups = oldFiles.Select((p, i) => new RecoveryBackup(Path.GetFileName(p), i.ToString(),
@@ -152,7 +176,13 @@ internal sealed class FileTransaction : IDisposable
                 File.Move(Path.Combine(folder, old.Name), Path.Combine(backups, old.Slot));
             for (int i = 0; i < outputs.Count; i++)
             {
-                File.Move(outputs[i], targets[i]);
+                if (destinationSubfolder == null)
+                    File.Move(outputs[i], targets[i]);
+                else
+                {
+                    FileTransactionRecovery.DestinationFolder(folder, destinationSubfolder);
+                    GroupingRename.Move(outputs[i], targets[i]);
+                }
                 if (!File.Exists(targets[i]) || Fingerprint(targets[i]) != journal.Outputs[i].Hash)
                     throw new IOException("Published output failed verification: " + targets[i]);
             }
@@ -161,7 +191,7 @@ internal sealed class FileTransaction : IDisposable
             committed = true;
             // A durable receipt precedes deletion of the journal and backups in Dispose.
             RunSession.Current.Value?.Committed(targets);
-            WorkflowSession.Current.Value?.Published(targets, removeSources);
+            WorkflowSession.Current.Value?.Published(targets, removeSources, journal);
             onPublished?.Invoke(targets);
             publicationResolved = true;
             return targets;

@@ -8,7 +8,9 @@ internal readonly record struct ProcessingEstimate(double RemainingSeconds, doub
 /// <summary>Estimates the current batch from changes in its completed count and a monotonic clock.</summary>
 internal sealed class ProcessingRate(TimeProvider clock)
 {
-    private static readonly TimeSpan SampleInterval = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan WarmupInterval = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan SampleInterval = TimeSpan.FromSeconds(1);
+    private const double RateHalfLifeSeconds = 3;
     private const double MinimumStaleSeconds = 9;
     private int total, completed, sampledCompleted;
     private long sampledAt, lastCompletionAt;
@@ -47,10 +49,12 @@ internal sealed class ProcessingRate(TimeProvider clock)
 
         TimeSpan elapsed = clock.GetElapsedTime(sampledAt, now);
         int advanced = completed - sampledCompleted;
-        if (elapsed < SampleInterval || advanced < (rate == null ? 3 : 1)) return;
+        if (elapsed < (rate == null ? WarmupInterval : SampleInterval) || advanced < (rate == null ? 3 : 1)) return;
 
         double recentRate = advanced / elapsed.TotalSeconds;
-        rate = rate is double previous ? (previous + recentRate) / 2 : recentRate;
+        // Retain half the previous rate's weight per half-life, even when samples arrive unevenly.
+        double previousWeight = Math.Pow(0.5, elapsed.TotalSeconds / RateHalfLifeSeconds);
+        rate = rate is double previous ? previous * previousWeight + recentRate * (1 - previousWeight) : recentRate;
         Estimate = new((total - completed) / rate.Value, rate.Value);
         sampledAt = now;
         sampledCompleted = completed;

@@ -46,4 +46,6 @@ public sealed partial class AudioGainPreviewView : UserControl
     {
         if (Model.BuildPlan() is { } plan) decision.TrySetResult(plan);
     }
+
+    private void UseInputFolders_Click(object? sender, RoutedEventArgs args) => Model.OutputFolder = null;
 }

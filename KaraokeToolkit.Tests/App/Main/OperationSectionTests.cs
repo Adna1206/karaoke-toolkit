@@ -26,14 +26,14 @@ public class OperationSectionTests
         Assert.Equal("Organization", organization.Header);
         Assert.Equal(new[]
         {
-            OperationId.CleanUpFilenames, OperationId.AddTrackIdSeparator, OperationId.RemoveTrackIdSeparator,
+            OperationId.CleanUpFilenames, OperationId.ChangeTrackIdSeparator,
             OperationId.TagKaraoke, OperationId.RenameByPattern
         }, namesAndTags.Operations.Select(operation => operation.Definition.Operation!.Value));
-        Assert.Equal(new[] { OperationId.NormalizeAudioGain, OperationId.ChangeAudioKey },
+        Assert.Equal(new[] { OperationId.NormalizeAudioGain, OperationId.ChangeAudioKey, OperationId.ChangeAudioTempo, OperationId.ChangeVideoTempo },
             audioTools.Operations.Select(operation => operation.Definition.Operation!.Value));
         Assert.Equal(new[]
         {
-            OperationId.GroupByTrackId, OperationId.OrganizeFiles, OperationId.FlattenOneLayer
+            OperationId.GroupByTrackId, OperationId.GroupByDiscId, OperationId.OrganizeFiles, OperationId.FlattenOneLayer
         }, organization.Operations.Select(operation => operation.Definition.Operation!.Value));
         Assert.Equal("Group by Alphabet", Assert.Single(organization.Operations, operation => operation.IsOrganizer).Label);
         Assert.Contains(OperationDefinitions.All, definition => definition.Operation == OperationId.OrganizeFolders && definition.CanUseInRecipes);

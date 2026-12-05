@@ -13,6 +13,9 @@
           <ComboBoxItem Content="Group files inside folders"/>
           <ComboBoxItem Content="Group selected folders as items"/>
         </ComboBox>
+        <TextBlock IsVisible="{Binding UsesSelectedFolderRoots}" TextWrapping="Wrap"
+                   Text="Each selected folder is its own destination."/>
+        <Button IsVisible="{Binding NeedsWholeFolderDestination}" Content="Choose destination…" Click="Browse_Click"/>
         <CheckBox IsVisible="{Binding ScanFolders}" IsChecked="{Binding Recurse}" Content="Include subfolders"/>
         <Separator Margin="0,4"/>
         <TextBlock Text="Grouping"/>

@@ -45,8 +45,7 @@ public static class CliOperationCatalog
         OperationId.BinToAudioG => Include(id),
         OperationId.AudioGToBin => Include(id),
         OperationId.AudioGToZip => Include(id),
-        OperationId.AddTrackIdSeparator => Include(id),
-        OperationId.RemoveTrackIdSeparator => Include(id),
+        OperationId.ChangeTrackIdSeparator => Include(id),
         OperationId.CleanUpFilenames => Include(id),
         OperationId.CreateCueAndTextFiles => Include(id),
         OperationId.ArchiveToZip => Include(id),
@@ -58,6 +57,8 @@ public static class CliOperationCatalog
         OperationId.TagKaraoke => Include(id),
         OperationId.NormalizeAudioGain => Include(id),
         OperationId.ChangeAudioKey => Include(id),
+        OperationId.ChangeAudioTempo => Exclude(id, "Tempo changes use the desktop operation preview."),
+        OperationId.ChangeVideoTempo => Exclude(id, "Video tempo changes use the desktop operation preview."),
         OperationId.PreviewTags => Include(id),
         OperationId.OrganizeFiles => Include(id),
         OperationId.OrganizeFolders => Include(id),
@@ -69,7 +70,8 @@ public static class CliOperationCatalog
         OperationId.DiscRip
             => Include(id) with { DedicatedCommand = true },
         OperationId.RenameFilesFromInternet => Exclude(id, "Online metadata lookup is deferred."),
-        OperationId.RenameByPattern => Exclude(id, "Filename pattern renaming uses the desktop preview."),
+        OperationId.RenameByPattern => Include(id),
+        OperationId.GroupByDiscId => Include(id),
         OperationId.PlayAudioG => Exclude(id, "Playback is deferred."),
         OperationId.CheckForUpdates => Exclude(id, "Release hosting and update UI are not enabled.")
     };

@@ -7,6 +7,8 @@ using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.FileOperations.DiscGrouping;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 using KaraokeToolkit.Core.Tagging;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Video;
@@ -27,9 +29,11 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
         "range-separator", "mask", "max-parent-levels"];
     private static readonly string[] AudioEditValues = ["mode", "target-lufs", "peak-ceiling", "gain-db", "semitones"];
     private static readonly HashSet<string> Flags = ["json", "quiet", "recurse", "no-recurse", "delete-originals", "keep-originals", "cue-text", "no-cue-text",
-        "validate-inputs", "no-validate-inputs", "ignore-leading-the", "no-ignore-leading-the", "fill-empty-only", "preserve-comments", "preserve-other-tags", "video-audio-fallback-only", "dry-run", "batch-resume", "no-batch-resume"];
+        "validate-inputs", "no-validate-inputs", "ignore-leading-the", "no-ignore-leading-the", "fill-empty-only", "preserve-comments", "preserve-other-tags", "video-audio-fallback-only", "dry-run", "batch-resume", "no-batch-resume", "rename-zip-members",
+        "no-rename-zip-members", "no-normalize-folders", "normalize-filenames", "uppercase-disc", "keep-disc-case", "keep-disc-spaces"];
     private static readonly HashSet<string> Values = ["input", "options", "overwrite", "encoder", "bitrate", "zip-level", "zip-algorithm", "pattern", "report",
-        "video-container", "video-resolution", "video-smoothing", "video-frame-rate", "video-bitrate", "video-audio-bitrate", "output", "recovery-verification", "check-timing"];
+        "video-container", "video-resolution", "video-smoothing", "video-frame-rate", "video-bitrate", "video-audio-bitrate", "output", "recovery-verification", "check-timing", "separator-mode",
+        "filename-pattern", "source-pattern", "destination-pattern", "alphabetical-track-id-separator", "levels", "write-recovery-verification"];
     public static CliArguments Parse(string[] args, Func<SharedSettingsSnapshot>? loadProfile = null)
     {
         if (args.Length == 0 || args.TakeWhile(a => a != "--").Any(a => a is "--help" or "-h")) return new("help", null, [], null, false, false, null)
@@ -73,13 +77,14 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
                 if (++i >= args.Length || args[i].StartsWith("--")) throw new CliUsageException("Missing value for --" + name);
                 value = args[i];
             }
-            if (isValue && name is not ("id-separator" or "range-separator") && string.IsNullOrWhiteSpace(value))
+            if (isValue && name is not ("id-separator" or "range-separator" or "alphabetical-track-id-separator") && string.IsNullOrWhiteSpace(value))
                 throw new CliUsageException("Empty value for --" + name);
             if (name == "input") { inputs.Add(value!); continue; }
             if (!options.TryAdd(name, value)) throw new CliUsageException("Option repeated: --" + name);
         }
         foreach (var (yes, no) in new[] { ("recurse", "no-recurse"), ("delete-originals", "keep-originals"), ("cue-text", "no-cue-text"),
-            ("validate-inputs", "no-validate-inputs"), ("ignore-leading-the", "no-ignore-leading-the"), ("batch-resume", "no-batch-resume") })
+            ("validate-inputs", "no-validate-inputs"), ("ignore-leading-the", "no-ignore-leading-the"), ("batch-resume", "no-batch-resume"),
+            ("rename-zip-members", "no-rename-zip-members") })
             if (options.ContainsKey(yes) && options.ContainsKey(no)) throw new CliUsageException($"Cannot combine --{yes} and --{no}.");
 
         bool json = options.ContainsKey("json"), quiet = options.ContainsKey("quiet");
@@ -101,6 +106,7 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
             return new(command, null, inputs.ToArray(), command == "recover" ? inputs[0] : null, json, quiet, report);
         }
         if (inputs.Count == 0) throw new CliUsageException("At least one input path is required. Use --input PATH or positional paths.");
+        ValidateFileToolFlags(operation.Value, options);
         var profile = loadProfile?.Invoke();
         bool move = options.ContainsKey("move");
         var defaults = profile?.ForUnattendedOperation(operation.Value, inputs, move) ?? new OperationRequest(operation.Value, inputs);
@@ -110,15 +116,9 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
         if (options.Keys.Any(AudioEditValues.Contains))
             throw new CliUsageException("Audio adjustment settings require normalize-audio-gain or change-audio-key.");
         bool saveResumableRun = options.ContainsKey("batch-resume") || defaults.SaveResumableRun && !options.ContainsKey("no-batch-resume");
-        var recoveryVerification = options.GetValueOrDefault("recovery-verification") switch
-        {
-            null => profile == null ? OperationCapabilities.DefaultRecoveryVerification(operation.Value, move) : defaults.RecoveryVerification,
-            "sha256" => RecoveryVerificationMode.Sha256,
-            "xxhash128" => RecoveryVerificationMode.XxHash128,
-            "metadata" => RecoveryVerificationMode.MetadataOnly,
-            "none" => RecoveryVerificationMode.None,
-            _ => throw new CliUsageException("--recovery-verification expects sha256, xxhash128, metadata or none.")
-        };
+        var recoveryVerification = options.TryGetValue("recovery-verification", out string? verification)
+            ? ParseRecoveryVerification(verification!, "recovery-verification")
+            : profile == null ? OperationCapabilities.DefaultRecoveryVerification(operation.Value, move) : defaults.RecoveryVerification;
         var checkTiming = options.GetValueOrDefault("check-timing") switch
         {
             null => defaults.CheckTiming,
@@ -156,6 +156,11 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
         if (options.TryGetValue("bitrate", out string? bitrate)) processing = processing with { AudioBitrate = Number(bitrate!, "bitrate") };
         if (options.TryGetValue("zip-level", out string? level)) processing = processing with { ZipCompression = ZipCompressionMigration.FromLegacy(Number(level!, "zip-level")) };
         if (options.TryGetValue("zip-algorithm", out string? algorithm)) processing = processing with { ZipAlgorithm = EnumValue<ZipAlgorithm>(algorithm!) };
+        if (options.TryGetValue("separator-mode", out string? separator))
+            processing = processing with { TrackIdSeparator = EnumValue<TrackIdSeparatorMode>(separator!) };
+        if (operation == OperationId.ChangeTrackIdSeparator &&
+            (options.ContainsKey("rename-zip-members") || options.ContainsKey("no-rename-zip-members")))
+            processing = processing with { RenameTrackIdZipMembers = options.ContainsKey("rename-zip-members") };
         if (options.TryGetValue("video-container", out string? container)) processing = processing with { VideoContainer = EnumValue<VideoContainer>(container!) };
         if (options.TryGetValue("video-resolution", out string? resolution)) processing = processing with { VideoResolution = EnumValue<VideoResolution>(resolution!) };
         if (options.TryGetValue("video-smoothing", out string? smoothing)) processing = processing with { VideoGraphicsSmoothing = EnumValue<VideoGraphicsSmoothing>(smoothing!) };
@@ -180,7 +185,7 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
             OperationCapabilities.RenamesFilenames(capability.Id) || capability.Id == OperationId.CreateCueAndTextFiles))
             throw new CliUsageException("--output is available for media conversions only.");
         new ConversionRequest(capability.IsConversion ? capability.Id : OperationId.AudioGToZip, ".", processing) { OutputFolder = outputFolder }.Validate();
-        return new(command, new(operation.Value, inputs.ToArray())
+        var request = new OperationRequest(operation.Value, inputs.ToArray())
         {
             RecoveryVerification = recoveryVerification, SaveResumableRun = saveResumableRun, CheckTiming = checkTiming,
             Options = processing, OverwritePolicy = overwrite,
@@ -188,8 +193,83 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
             OutputFolder = outputFolder,
             IgnoreLeadingThe = !options.ContainsKey("no-ignore-leading-the") && (options.ContainsKey("ignore-leading-the") || defaults.IgnoreLeadingThe), TaggingPattern = pattern,
             Tagging = new(options.ContainsKey("fill-empty-only"), !options.ContainsKey("preserve-comments"), !options.ContainsKey("preserve-other-tags"))
-        }, inputs.ToArray(), null, json, quiet, report) { DryRun = options.ContainsKey("dry-run") };
+        };
+        return new(command, WithFileToolOptions(request, defaults, options), inputs.ToArray(), null, json, quiet, report)
+        { DryRun = options.ContainsKey("dry-run") };
     }
+
+    private static void ValidateFileToolFlags(OperationId operation, IReadOnlyDictionary<string, string?> options)
+    {
+        foreach (string name in options.Keys)
+        {
+            bool applies = name switch
+            {
+                "separator-mode" => operation == OperationId.ChangeTrackIdSeparator,
+                "rename-zip-members" or "no-rename-zip-members" => operation is
+                    OperationId.ChangeTrackIdSeparator or OperationId.GroupByDiscId or OperationId.RenameByPattern,
+                "filename-pattern" or "no-normalize-folders" or "normalize-filenames" or "uppercase-disc" => operation == OperationId.GroupByDiscId,
+                "source-pattern" or "destination-pattern" or "keep-disc-case" or "keep-disc-spaces" => operation == OperationId.RenameByPattern,
+                "write-recovery-verification" => operation is OperationId.GroupByDiscId or OperationId.RenameByPattern,
+                "alphabetical-track-id-separator" => operation == OperationId.OrganizeFiles,
+                "levels" => operation is OperationId.FlattenOneLayer or OperationId.FlattenAllLayers,
+                _ => true
+            };
+            if (!applies) throw new CliUsageException($"--{name} does not apply to {OperationCommandNames.Get(operation)}.");
+        }
+    }
+
+    private static OperationRequest WithFileToolOptions(OperationRequest request, OperationRequest defaults,
+        IReadOnlyDictionary<string, string?> options)
+    {
+        if (request.OperationId == OperationId.GroupByDiscId)
+            request = request with
+            {
+                DiscGrouping = new DiscGroupingOptions(!options.ContainsKey("no-normalize-folders"),
+                    options.ContainsKey("normalize-filenames"), options.GetValueOrDefault("filename-pattern"),
+                    options.ContainsKey("uppercase-disc"), !options.ContainsKey("no-rename-zip-members"))
+            };
+        if (request.OperationId == OperationId.RenameByPattern)
+        {
+            var rename = new FilenameRenameOptions();
+            request = request with
+            {
+                FilenameRename = rename with
+                {
+                    SourcePattern = options.GetValueOrDefault("source-pattern") ?? rename.SourcePattern,
+                    DestinationPattern = options.GetValueOrDefault("destination-pattern") ?? rename.DestinationPattern,
+                    UppercaseDisc = !options.ContainsKey("keep-disc-case"),
+                    RemoveDiscWhitespace = !options.ContainsKey("keep-disc-spaces"),
+                    RenameZipMembers = options.ContainsKey("rename-zip-members")
+                }
+            };
+        }
+        if (options.TryGetValue("levels", out string? levels))
+        {
+            if (levels == "all") request = request with { FlattenLevels = 0 };
+            else if (int.TryParse(levels, NumberStyles.None, CultureInfo.InvariantCulture, out int depth) && depth > 0)
+                request = request with { FlattenLevels = depth };
+            else throw new CliUsageException("--levels expects a positive integer or all.");
+        }
+        if (options.TryGetValue("alphabetical-track-id-separator", out string? separator))
+        {
+            if (string.IsNullOrEmpty(separator)) throw new CliUsageException("Enter a Track ID separator or use whitespace.");
+            request = request with { AlphabeticalTrackIdSeparator = separator == "whitespace" ? " " : separator };
+        }
+        return request with
+        {
+            WriteRecoveryVerification = options.TryGetValue("write-recovery-verification", out string? verification)
+                ? ParseRecoveryVerification(verification!, "write-recovery-verification") : defaults.WriteRecoveryVerification
+        };
+    }
+
+    private static RecoveryVerificationMode ParseRecoveryVerification(string value, string name) => value switch
+    {
+        "sha256" => RecoveryVerificationMode.Sha256,
+        "xxhash128" => RecoveryVerificationMode.XxHash128,
+        "metadata" => RecoveryVerificationMode.MetadataOnly,
+        "none" => RecoveryVerificationMode.None,
+        _ => throw new CliUsageException($"--{name} expects sha256, xxhash128, metadata or none.")
+    };
 
     private static OperationRequest ParseAudioEdit(Dictionary<string, string?> options, OperationRequest defaults)
     {

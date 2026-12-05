@@ -12,15 +12,16 @@ public class AudioGainViewModelTests
     {
         string source = Path.Combine(TestMediaFixture.NewFolder(), "ABC-001.wav");
         AudioBenchmarks.WriteWave(source, 2);
-        string output = TestMediaFixture.NewFolder();
         var model = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "options.xmls"));
         model.SelectedOperation = model.Operations.Single(operation => operation.IsAudioKey);
         model.SetInputs([source]);
         Assert.True(model.SelectedOperation.IsAudioKey);
-        model.PickAudioGainDestinationAsync = () => Task.FromResult<string?>(output);
+        model.PickAudioGainDestinationAsync = () => throw new InvalidOperationException("The key preview should open directly.");
         model.ConfigureAudioGainAsync = async preview =>
         {
             Assert.True(preview.IsKeyChange);
+            Assert.Null(preview.OutputFolder);
+            Assert.False(preview.DeleteOriginals);
             Assert.False(preview.IsLoudness);
             Assert.Equal("Apply Key Change", preview.ApplyLabel);
             await preview.ScanAsync(default);
@@ -33,7 +34,8 @@ public class AudioGainViewModelTests
         await model.StartCommand.ExecuteAsync(null);
         Assert.Equal("Audio Key Report", model.LastReport!.ReportType);
         Assert.Equal("Succeeded", Assert.Single(model.LastReport.Entries).Status);
-        Assert.True(File.Exists(Path.Combine(output, "ABC-001.wav")));
+        Assert.True(File.Exists(source));
+        Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(source)!, "ABC-001 (Key -2 st).wav")));
     }
 
     [Fact]

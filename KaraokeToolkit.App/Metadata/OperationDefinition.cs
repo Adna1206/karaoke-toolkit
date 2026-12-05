@@ -24,15 +24,20 @@ public sealed record OperationDefinition(string Id, Action? Action, string Label
     public bool IsRestore => Inputs == OperationInputKind.SingleManifest;
     public bool IsTagging { get; init; }
     public bool IsTrackGrouping => Operation == OperationId.GroupByTrackId;
+    public bool IsDiscGrouping => Operation == OperationId.GroupByDiscId;
     public bool IsAudioGain => Operation == OperationId.NormalizeAudioGain;
     public bool IsAudioKey => Operation == OperationId.ChangeAudioKey;
+    public bool IsAudioTempo => Operation == OperationId.ChangeAudioTempo;
+    public bool IsVideoTempo => Operation == OperationId.ChangeVideoTempo;
     public bool IsFilenameRename => Operation == OperationId.RenameByPattern;
+    public bool IsTrackIdSeparator => Operation == OperationId.ChangeTrackIdSeparator;
     // The Core allowlist is authoritative for both the builder and imported recipes.
     public bool CanUseInRecipes => KaraokeToolkit.Core.Recipes.RecipeOperations.Supports(Id);
     public AlphabeticalOrganizeScope? OrganizeMode { get; init; }
     public FolderFlattenScope? FlattenScope { get; init; }
     public bool IsValidation => Section != OperationSection.Recipes && Action == null && !IsRip && !IsRestore && !IsTagging &&
-        !IsTrackGrouping && !IsAudioGain && !IsAudioKey && !IsFilenameRename && OrganizeMode == null && FlattenScope == null;
+        !IsTrackGrouping && !IsDiscGrouping && !IsAudioGain && !IsAudioKey && !IsAudioTempo && !IsVideoTempo && !IsFilenameRename &&
+        OrganizeMode == null && FlattenScope == null;
 }
 
 public sealed class OperationSection

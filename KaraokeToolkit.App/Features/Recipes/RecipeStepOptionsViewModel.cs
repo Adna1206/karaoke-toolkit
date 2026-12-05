@@ -2,6 +2,7 @@ using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.App.Features.Settings;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Recipes;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 using KaraokeToolkit.Core.Tagging;
 using Action = KaraokeToolkit.Core.Execution.OperationId;
 
@@ -22,6 +23,9 @@ public sealed class RecipeStepOptionsViewModel : SettingsViewModel
     public bool CanValidateInputs { get; }
     public bool CanAutoCreateMetadata { get; }
     public bool HasTaggingSettings { get; }
+    public bool HasTrackIdSeparatorSettings { get; }
+    public int TrackIdSeparator { get; set; }
+    public bool RenameTrackIdZipMembers { get; set; }
     public string TaggingPattern { get; set; } = FilenameTagPattern.Default;
     public bool FillEmptyTagsOnly { get; set; }
     public bool ClearTagComments { get; set; } = true;
@@ -33,7 +37,11 @@ public sealed class RecipeStepOptionsViewModel : SettingsViewModel
         var action = RecipeOperations.Get(step.OperationId).Action;
         bool renamesFilenames = action is { } operation && OperationCapabilities.RenamesFilenames(operation);
         HasTaggingSettings = step.OperationId == "TagKaraoke";
-        HasZipSettings = HasTaggingSettings || action is Action.AudioGToZip or Action.BinToZip or Action.ArchiveToZip or Action.RepackZip;
+        HasTrackIdSeparatorSettings = action == Action.ChangeTrackIdSeparator;
+        TrackIdSeparator = (int)step.Options.TrackIdSeparator;
+        RenameTrackIdZipMembers = step.Options.RenameTrackIdZipMembers;
+        HasZipSettings = HasTaggingSettings || HasTrackIdSeparatorSettings ||
+            action is Action.AudioGToZip or Action.BinToZip or Action.ArchiveToZip or Action.RepackZip;
         HasAudioSettings = action is Action.BinToAudioG or Action.BinToZip or Action.LosslessGToMp3G;
         HasVideoSettings = action == Action.KaraokeToVideo;
         CanChooseEncoder = action != Action.LosslessGToMp3G;
@@ -55,7 +63,8 @@ public sealed class RecipeStepOptionsViewModel : SettingsViewModel
 
     public RecipeStep ToStep(RecipeStep step) => step with
     {
-        Options = ToOptions(), OverwritePolicy = (KaraokeToolkit.Core.Conversion.OverwritePolicy)Overwrite,
+        Options = ToOptions() with { TrackIdSeparator = (TrackIdSeparatorMode)TrackIdSeparator, RenameTrackIdZipMembers = RenameTrackIdZipMembers },
+        OverwritePolicy = (KaraokeToolkit.Core.Conversion.OverwritePolicy)Overwrite,
         ValidateBeforeConversion = ValidateBeforeConversion, IgnoreLeadingThe = IgnoreLeadingTheForFileOrganization,
         TaggingPattern = TaggingPattern,
         Tagging = new() { FillEmptyOnly = FillEmptyTagsOnly, ClearComments = ClearTagComments, ClearOtherDescriptiveTags = ClearOtherTags }

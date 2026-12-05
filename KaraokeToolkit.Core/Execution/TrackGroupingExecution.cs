@@ -45,16 +45,24 @@ internal static class TrackGroupingExecution
     internal static ExecutionResult Run(RecoveryStore recovery, OperationRequest request, TrackGroupingPlan? approved,
         IProgress<ConversionProgress>? progress, CancellationToken token)
     {
-        string output = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.OutputFolder));
-        using var lease = FileTransaction.AcquireLease(output);
         Validate(request);
+        var groupingRoots = request.Grouping.UseSelectedFolderRoots
+            ? request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).ToHashSet(InputSelection.Paths)
+            : null;
+        if (groupingRoots is { Count: 0 } || groupingRoots != null && request.Grouping.WholeFolders)
+            throw new ArgumentException("Select folders to group files into their own roots.");
+        string output = groupingRoots == null ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.OutputFolder)) : "";
+        using var leases = DestinationLeases.Acquire(groupingRoots ?? [output]);
         if (approved == null)
             progress?.Report(new(0, 0, 0, 0, "Checking grouping plan…", "00:00:00") { IsIndeterminate = true });
         var plan = approved ?? TrackGroupingPlanner.Plan(request.Inputs, output, request.Grouping, token);
         if (plan.Items.Count == 0 || plan.Issues.Any(i => i.IsConflict))
             return Report(plan, dryRun: false);
-        if (approved != null) ValidateApprovedPlan(approved, request, output);
-        var roots = plan.Items.Select(i => Path.GetDirectoryName(i.Source)!).Prepend(output)
+        if (groupingRoots != null)
+            output = groupingRoots.Order(InputSelection.Paths).FirstOrDefault(WorkflowMoves.IsAvailableFolder)
+                ?? throw new DirectoryNotFoundException("No selected folder is available to save grouping recovery.");
+        if (approved != null) ValidateApprovedPlan(approved, request, output, groupingRoots);
+        var roots = plan.Items.Select(i => Path.GetDirectoryName(i.Source)!).Concat(groupingRoots ?? []).Prepend(output)
             .Distinct(InputSelection.Paths).ToArray();
         if (approved != null)
             WorkflowMoves.CheckApprovedRecovery(recovery, roots.Concat(plan.Items.Select(item => Path.GetDirectoryName(item.Destination)!)), token);
@@ -74,10 +82,12 @@ internal static class TrackGroupingExecution
                         request.RecoveryVerification, request.CheckTiming);
             }).ToList();
         RunSession.CheckPlainPath(output);
-        Directory.CreateDirectory(output);
+        if (groupingRoots == null) Directory.CreateDirectory(output);
+        else if (!Directory.Exists(output)) throw new DirectoryNotFoundException("A selected folder is missing: " + output);
         using var session = new WorkflowSession(recovery, new WorkflowData
         {
             Kind = RecoveryKind.TrackGrouping, Roots = roots, CopyGrouping = !request.Grouping.Move,
+            TrackGroupingRoots = groupingRoots?.ToArray(),
             OperationId = OperationId.GroupByTrackId, Moves = groups, VerificationMode = request.RecoveryVerification,
             SaveResumableRun = request.SaveResumableRun, CheckTiming = request.CheckTiming, SkipUnavailableMoveGroups = approved != null
         });
@@ -88,15 +98,17 @@ internal static class TrackGroupingExecution
         } };
     }
 
-    private static void ValidateApprovedPlan(TrackGroupingPlan plan, OperationRequest request, string output)
+    private static void ValidateApprovedPlan(TrackGroupingPlan plan, OperationRequest request, string output, HashSet<string>? groupingRoots)
     {
         var inputs = request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).ToArray();
         var sources = new HashSet<string>(InputSelection.Paths);
         var targets = new HashSet<string>(InputSelection.Paths);
         if (!WorkflowMoves.IsNormalizedPath(output) || plan.Items.Any(item =>
             !WorkflowMoves.IsNormalizedPath(item.Source) || !WorkflowMoves.IsNormalizedPath(item.Destination) ||
-            !WorkflowMoves.IsApprovedSource(inputs, item.Source, includeCompanions: true) ||
-            !WorkflowSession.IsWithin(output, item.Destination) || InputSelection.Paths.Equals(output, item.Destination) ||
+            (groupingRoots == null
+                ? !WorkflowMoves.IsApprovedSource(inputs, item.Source, includeCompanions: true) ||
+                    !WorkflowSession.IsWithin(output, item.Destination) || InputSelection.Paths.Equals(output, item.Destination)
+                : item.IsDirectory || !TrackGroupingPlanner.HasGroupingRoot(item.Source, item.Destination, groupingRoots)) ||
             InputSelection.Paths.Equals(item.Source, item.Destination) ||
             !InputSelection.Paths.Equals(Path.GetFileName(item.Source), Path.GetFileName(item.Destination)) ||
             item.IsDirectory && (!request.Grouping.WholeFolders || !inputs.Contains(item.Source, InputSelection.Paths) ||
@@ -109,11 +121,33 @@ internal static class TrackGroupingExecution
 
     internal static ExecutionResult Resume(RecoveryStore recovery, RecoveryJob job, IProgress<ConversionProgress>? progress, CancellationToken token)
     {
-        using var lease = FileTransaction.AcquireLease(job.Folder);
         using var session = new WorkflowSession(recovery, job);
         if (session.Data.Kind != RecoveryKind.TrackGrouping) throw new IOException("This recovery job is not track grouping.");
+        using var leases = DestinationLeases.Acquire(session.Data.TrackGroupingRoots ?? [job.Folder]);
         session.VerifyExpected();
         return Apply(session, progress, token, interruptedOnly: !session.Data.SaveResumableRun);
+    }
+
+    private sealed class DestinationLeases : IDisposable
+    {
+        private readonly List<FileStream> leases = [];
+
+        internal static DestinationLeases Acquire(IEnumerable<string> roots)
+        {
+            var set = new DestinationLeases();
+            try
+            {
+                foreach (string root in roots.Order(InputSelection.Paths))
+                    set.leases.Add(FileTransaction.AcquireLease(root));
+                return set;
+            }
+            catch { set.Dispose(); throw; }
+        }
+
+        public void Dispose()
+        {
+            foreach (var lease in leases) lease.Dispose();
+        }
     }
 
     private static ExecutionResult Apply(WorkflowSession session, IProgress<ConversionProgress>? progress, CancellationToken token,

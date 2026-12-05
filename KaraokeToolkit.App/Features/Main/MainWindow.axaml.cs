@@ -1,5 +1,6 @@
 using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.App.Features.AlphabeticalGrouping;
+using KaraokeToolkit.App.Features.DiscGrouping;
 using KaraokeToolkit.App.Features.Flattening;
 using KaraokeToolkit.App.Features.Settings;
 using KaraokeToolkit.App.Features.Main.Dialogs;
@@ -9,6 +10,7 @@ using KaraokeToolkit.App.Features.About;
 using KaraokeToolkit.App.Features.Recipes;
 using KaraokeToolkit.App.Features.Tagging;
 using KaraokeToolkit.App.Features.AudioGain;
+using KaraokeToolkit.App.Features.AudioTempo;
 using KaraokeToolkit.App.Features.FilenameRename;
 using KaraokeToolkit.App.Features.TrackGrouping;
 using KaraokeToolkit.Core.FileOperations;
@@ -63,9 +65,9 @@ public partial class MainWindow : Window
             var preview = new AudioGainPreviewView(viewModel, ConfirmPreviewBackAsync, PickAudioGainDestinationAsync);
             return ShowPreviewAsync(preview, preview.ReviewAsync, preview.CancelPreview);
         };
-        model.ConfigureTrackGroupingAsync = viewModel =>
+        model.ConfigureAudioTempoAsync = viewModel =>
         {
-            var preview = new TrackGroupingPreviewView(viewModel, ConfirmPreviewBackAsync);
+            var preview = new AudioTempoPreviewView(viewModel, ConfirmPreviewBackAsync, PickAudioGainDestinationAsync);
             return ShowPreviewAsync(preview, preview.ReviewAsync, preview.CancelPreview);
         };
         model.PickTrackGroupingDestinationAsync = async () =>
@@ -78,9 +80,19 @@ public partial class MainWindow : Window
             using var folder = folders.FirstOrDefault();
             return folder?.TryGetLocalPath();
         };
+        model.ConfigureTrackGroupingAsync = viewModel =>
+        {
+            var preview = new TrackGroupingPreviewView(viewModel, ConfirmPreviewBackAsync, model.PickTrackGroupingDestinationAsync);
+            return ShowPreviewAsync(preview, preview.ReviewAsync, preview.CancelPreview);
+        };
         model.ConfigureAlphabeticalGroupingAsync = viewModel =>
         {
             var preview = new AlphabeticalGroupingPreviewView(viewModel, ConfirmPreviewBackAsync);
+            return ShowPreviewAsync(preview, preview.ReviewAsync, preview.CancelPreview);
+        };
+        model.ConfigureDiscGroupingAsync = viewModel =>
+        {
+            var preview = new DiscGroupingPreviewView(viewModel, ConfirmPreviewBackAsync);
             return ShowPreviewAsync(preview, preview.ReviewAsync, preview.CancelPreview);
         };
         model.ConfigureFilenameRenameAsync = viewModel =>
@@ -114,7 +126,7 @@ public partial class MainWindow : Window
     {
         var folders = await ModalDialog.RunAsync(this, () => StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Choose a folder for the adjusted audio copies",
+            Title = "Choose a folder for the output copies",
             AllowMultiple = false
         }));
         using var folder = folders.FirstOrDefault();

@@ -1,6 +1,7 @@
 using KaraokeToolkit.Core.Video;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Archives;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 using System.Text.Json.Serialization;
 namespace KaraokeToolkit.Core.Conversion;
 
@@ -23,6 +24,8 @@ public sealed record ConversionOptions
     public string NamingFormat { get; init; } = "DISC-TRACK ARTIST - TITLE";
     public bool RecurseFolders { get; init; } = true;
     public bool RenameBins { get; init; } = true;
+    public TrackIdSeparatorMode TrackIdSeparator { get; init; }
+    public bool RenameTrackIdZipMembers { get; init; }
     public ZipAlgorithm ZipAlgorithm { get; init; } = ZipAlgorithm.Deflate;
     public ZipCompression ZipCompression { get; init; } = ZipCompression.Balanced;
     public VideoContainer VideoContainer { get; init; } = VideoContainer.MP4;

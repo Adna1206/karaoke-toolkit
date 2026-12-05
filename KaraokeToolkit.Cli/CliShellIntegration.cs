@@ -7,7 +7,9 @@ internal static class CliShellIntegration
         "--help", "--version", "--input", "--json", "--quiet", "--report", "--options", "--dry-run", "--output", "--overwrite", "--encoder", "--bitrate", "--zip-level", "--zip-algorithm",
         "--recurse", "--no-recurse", "--keep-originals", "--delete-originals", "--cue-text", "--no-cue-text", "--validate-inputs", "--ignore-leading-the", "--pattern",
         "--fill-empty-only", "--preserve-comments", "--preserve-other-tags", "--video-container", "--video-resolution", "--video-smoothing", "--video-frame-rate", "--video-bitrate", "--video-audio-bitrate", "--video-audio-fallback-only",
-        "--device", "--tracks", "--disc-name", "--format", "--experimental", "--cdrdao" }
+        "--device", "--tracks", "--disc-name", "--format", "--experimental", "--cdrdao", "--separator-mode", "--rename-zip-members", "--no-rename-zip-members",
+        "--filename-pattern", "--source-pattern", "--destination-pattern", "--no-normalize-folders", "--normalize-filenames",
+        "--uppercase-disc", "--keep-disc-case", "--keep-disc-spaces", "--alphabetical-track-id-separator", "--levels", "--write-recovery-verification" }
         .Concat(CliArguments.GroupingFlags.Concat(CliArguments.GroupingValues).Select(name => "--" + name))
         .Concat(CliOperationCatalog.Exposed.Select(o => o.Name!)).Distinct().ToArray();
 

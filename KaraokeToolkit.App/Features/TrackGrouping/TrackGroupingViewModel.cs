@@ -25,10 +25,13 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
     private TrackGroupingSubmission? submission;
     private bool destinationSelected;
 
-    [ObservableProperty] public partial string? OutputFolder { get; set; } = DefaultOutput(inputs, wholeFolders: false);
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsWholeFolderDestination))]
+    public partial string? OutputFolder { get; set; } = DefaultOutput(inputs, wholeFolders: false);
     private readonly string? defaultFileOutput = DefaultOutput(inputs, wholeFolders: false);
     private readonly string? defaultFolderOutput = DefaultOutput(inputs, wholeFolders: true);
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ScanFolders))]
+    private readonly bool multipleSelectedFolders = inputs.Count > 1 && inputs.All(Directory.Exists);
+    private string? wholeFolderDestination;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ScanFolders), nameof(UsesSelectedFolderRoots), nameof(NeedsWholeFolderDestination))]
     public partial int FolderHandling { get; set; }
     [ObservableProperty] public partial bool Recurse { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(UsesTrailingDigits)), NotifyPropertyChangedFor(nameof(UsesRanges))]
@@ -55,12 +58,18 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
 
     partial void OnFolderHandlingChanged(int oldValue, int newValue)
     {
+        if (multipleSelectedFolders)
+        {
+            OutputFolder = newValue == 1 ? wholeFolderDestination ?? defaultFolderOutput : null;
+            return;
+        }
         if (!destinationSelected && OutputFolder == (oldValue == 1 ? defaultFolderOutput : defaultFileOutput))
             OutputFolder = (newValue == 1 ? defaultFolderOutput : defaultFileOutput) ?? OutputFolder;
     }
 
     internal void SetSelectedDestination(string destination)
     {
+        if (multipleSelectedFolders && FolderHandling == 1) wholeFolderDestination = destination;
         destinationSelected = true;
         OutputFolder = destination;
     }
@@ -77,6 +86,8 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
     }
 
     public bool ScanFolders => FolderHandling == 0;
+    public bool UsesSelectedFolderRoots => multipleSelectedFolders && ScanFolders;
+    public bool NeedsWholeFolderDestination => multipleSelectedFolders && !ScanFolders && OutputFolder == null;
     public bool UsesTrailingDigits => GroupingMode == 0;
     public bool UsesRanges => GroupingMode == 1;
     public bool UsesCustomRangeSeparator => RangeSeparatorStyle == 2;
@@ -129,15 +140,16 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
             // A hypothetical destination lets the planner build the tree before the user picks a folder.
             string destination = hasDestination ? OutputFolder! : Path.Combine(Path.GetTempPath(), "Karaoke Toolkit Preview " + Guid.NewGuid());
             var options = BuildOptions();
-            var request = new OperationRequest(OperationId.GroupByTrackId, inputs) { OutputFolder = destination, Grouping = options };
+            var request = new OperationRequest(OperationId.GroupByTrackId, inputs) { OutputFolder = OutputFolder ?? "", Grouping = options };
             var scan = work.ReadAsync(scanToken => Task.Run(() => TrackGroupingPlanner.InputScan.Read(inputs,
                 hasDestination ? destination : null, scanToken), scanToken), token);
             if (!scan.IsCompleted) report("Scanning inputs", 0, 0);
             var sources = await scan;
-            bool checkedDestination = hasDestination && sources.CanCheckDestination(destination);
+            bool checkedDestination = options.UseSelectedFolderRoots || hasDestination && sources.CanCheckDestination(destination);
+            bool needsDestination = !options.UseSelectedFolderRoots && !hasDestination;
             var preview = await Task.Run(() =>
             {
-                var plan = TrackGroupingPlanner.Plan(sources, destination, hasDestination ? options : options with { Move = false },
+                var plan = TrackGroupingPlanner.Plan(sources, destination, needsDestination ? options with { Move = false } : options,
                     token, (stage, completed, total) => report(stage switch
                     {
                         TrackGroupingPlanningStage.Grouping => "Grouping items",
@@ -148,7 +160,8 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
                     }, completed, total));
                 report("Preparing preview", 0, 0);
                 var tree = DestinationPreview.Build(plan.Items.Select(item => new DestinationPreviewItem(item.Source,
-                    item.Destination, destination, item.IsDirectory, TrackGroupingPlanner.ApprovalGroup(item))), token);
+                    item.Destination, item.DestinationRoot ?? destination, item.IsDirectory, TrackGroupingPlanner.ApprovalGroup(item))),
+                    token, groupSiblingRoots: options.UseSelectedFolderRoots);
                 var issues = plan.Issues.Select(issue => new TrackGroupingPreviewIssue(issue.Source,
                     $"{(issue.IsConflict ? "Conflict" : "Skipped")} · {issue.Message}")).ToArray();
                 return (plan, tree, issues, conflict: plan.Issues.Any(issue => issue.IsConflict));
@@ -165,7 +178,7 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
                 : checkedDestination ? StatusKind.Success : StatusKind.Info;
             Status = conflict ? "Resolve the conflicts to continue."
                 : preview.plan.Items.Count == 0 ? "No selected items can be grouped."
-                : !hasDestination ? "Choose a destination to check for conflicts."
+                : needsDestination ? "Choose a destination to check for conflicts."
                 : !checkedDestination ? "Refresh to check the new destination for conflicts."
                 : $"{preview.plan.Items.Count} ready · {Issues.Count} skipped";
         }
@@ -188,6 +201,7 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
 
     private TrackGroupingOptions BuildOptions() => new()
     {
+        UseSelectedFolderRoots = UsesSelectedFolderRoots,
         WholeFolders = FolderHandling == 1,
         Recurse = ScanFolders && Recurse,
         Move = Move,

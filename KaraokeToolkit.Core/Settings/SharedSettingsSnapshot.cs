@@ -25,12 +25,14 @@ public sealed record SharedSettingsSnapshot(
         return new(id, inputs)
         {
             Options = Options with { DeleteOldFiles = false },
-            OverwritePolicy = id is OperationId.GroupByTrackId or OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey || Overwrite == OverwritePolicy.Ask
+            OverwritePolicy = id is OperationId.GroupByTrackId or OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey
+                or OperationId.RenameByPattern or OperationId.GroupByDiscId || Overwrite == OverwritePolicy.Ask
                 ? OverwritePolicy.Fail : Overwrite,
             ValidateBeforeConversion = id is not (OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey) && ValidateBeforeConversion,
             IgnoreLeadingThe = id == OperationId.OrganizeFiles && IgnoreLeadingThe,
             TaggingPattern = TaggingPattern,
             RecoveryVerification = OperationCapabilities.ResolveRecoveryVerification(id, move, MoveRecoveryVerification, RecoveryVerification),
+            WriteRecoveryVerification = id is OperationId.RenameByPattern or OperationId.GroupByDiscId ? RecoveryVerification : null,
             CheckTiming = supportsRecoveryOptions ? CheckTiming : FileCheckTiming.BeforeBatch,
             SaveResumableRun = !OperationCapabilities.SupportsBatchContinuation(id) || SaveResumableRun
         };

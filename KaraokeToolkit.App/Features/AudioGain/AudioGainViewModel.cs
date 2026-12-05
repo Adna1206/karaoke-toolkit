@@ -23,6 +23,9 @@ public sealed record GainPreviewRow(AudioGainRow Row, bool ShowPeak)
     public PreviewChoice? Approval { get; init; }
     public bool IsReady => Row.Status is AudioGainStatus.Ready or AudioGainStatus.Limited;
     public string FileName => Path.GetFileName(Row.Source);
+    public string Details => Row.Semitones != null && Row.Output is { } output
+        ? Row.Source + "\nOutput  " + output + (Row.GraphicsOutput is { } graphics ? "\nCDG output  " + graphics : "")
+        : Row.Source;
     public string Current => Row.SourceDuration is TimeSpan duration ? TimeSpan.FromSeconds(Math.Round(duration.TotalSeconds)).ToString(@"hh\:mm\:ss") :
         ShowPeak ? Level(Row.CurrentPeakDbtp, "dBTP") : Level(Row.CurrentLufs, "LUFS");
     public string Estimated => Row.Semitones != null ? "100%" :
@@ -32,7 +35,7 @@ public sealed record GainPreviewRow(AudioGainRow Row, bool ShowPeak)
     private static string Level(double? level, string unit) => level is double value ? $"{value:0.00} {unit}" : "—";
 }
 
-public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, string outputFolder, bool isKeyChange = false) : SelectablePreviewViewModel
+public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, string? outputFolder, bool isKeyChange = false) : SelectablePreviewViewModel
 {
     public IReadOnlyList<GainModeChoice> Modes { get; } =
     [
@@ -51,7 +54,11 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
     [ObservableProperty] public partial decimal? PeakCeiling { get; set; } = -1;
     [ObservableProperty] public partial decimal? OffsetDb { get; set; } = 0;
     [ObservableProperty] public partial decimal? Semitones { get; set; } = 0;
-    [ObservableProperty] public partial string OutputFolder { get; set; } = outputFolder;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(OutputFolderLabel), nameof(CanUseInputFolders))]
+    public partial string? OutputFolder { get; set; } = outputFolder;
+    [ObservableProperty] public partial bool DeleteOriginals { get; set; }
+    public string OutputFolderLabel => OutputFolder ?? "Same as each input";
+    public bool CanUseInputFolders => IsKeyChange && OutputFolder != null;
     [ObservableProperty] public partial string Status { get; set; } = "Measuring audio…";
     [ObservableProperty] public partial StatusKind StatusSeverity { get; set; } = StatusKind.Info;
     [ObservableProperty] public partial IReadOnlyList<GainPreviewRow> Rows { get; private set; } = [];
@@ -89,7 +96,8 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
     partial void OnOffsetDbChanged(decimal? value) => UpdatePlan();
     partial void OnSemitonesChanged(decimal? value) => UpdatePlan();
     partial void OnOverwriteChanged(OverwritePolicy value) => UpdatePlan();
-    partial void OnOutputFolderChanged(string value) => UpdatePlan();
+    partial void OnOutputFolderChanged(string? value) => UpdatePlan();
+    partial void OnDeleteOriginalsChanged(bool value) => UpdatePlan();
 
     [RelayCommand(CanExecute = nameof(CanScan))]
     internal async Task ScanAsync(CancellationToken token)
@@ -106,7 +114,8 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
         var progress = new Progress<ConversionProgress>(item => report("Measuring audio", item.Completed, item.Found));
         try
         {
-            scan = await Task.Run(() => service.ScanAsync(inputs, recurse, progress, token), token);
+            scan = await Task.Run(() => IsKeyChange ? service.ScanKeyAsync(inputs, recurse, progress, token) :
+                service.ScanAsync(inputs, recurse, progress, token), token);
             UpdatePlan();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -134,7 +143,7 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
             {
                 decimal shift = Semitones!.Value;
                 if (shift != decimal.Truncate(shift)) throw new ArgumentException("Enter a whole number of semitones.");
-                Plan = service.PlanKey(scan, new() { Semitones = (int)shift }, OutputFolder, Overwrite);
+                Plan = service.PlanKey(scan, new() { Semitones = (int)shift }, OutputFolder, Overwrite, DeleteOriginals);
             }
             else
             {
@@ -143,7 +152,7 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
                     Mode = SelectedMode?.Mode ?? AudioGainMode.Loudness, TargetLufs = (double)(TargetLufs ?? -16),
                     PeakCeilingDbtp = (double)PeakCeiling!.Value, OffsetDb = (double)(OffsetDb ?? 0)
                 };
-                Plan = service.Plan(scan, options, OutputFolder, Overwrite);
+                Plan = service.Plan(scan, options, OutputFolder!, Overwrite);
             }
             var rows = Plan.Rows.Select(row => new GainPreviewRow(row, !IsLoudness)).ToArray();
             var readyRows = rows.Where(row => row.IsReady).ToArray();

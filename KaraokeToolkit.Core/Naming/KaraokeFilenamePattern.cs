@@ -57,6 +57,9 @@ public sealed class KaraokeFilenamePattern
 
     /// <summary>Parses a filename stem and preserves the original track digits.</summary>
     public KaraokeFilenameParts Parse(string basename)
+        => Parse(basename, out _);
+
+    internal KaraokeFilenameParts Parse(string basename, out int discStart)
     {
         Match match = matcher.Match(basename);
         if (!match.Success) throw new FormatException("Filename does not match the pattern.");
@@ -71,7 +74,10 @@ public sealed class KaraokeFilenamePattern
         if (trackText is not null && trackText[0] is ('+' or '-'))
             throw new FormatException("Track must be a whole number of 0 or greater.");
 
-        return new(Read("DISC"), trackText, Read("ARTIST"), Read("TITLE"));
+        var disc = match.Groups["DISC"];
+        string? discId = Read("DISC");
+        discStart = discId == null ? -1 : disc.Index + disc.Value.IndexOf(discId, StringComparison.Ordinal);
+        return new(discId, trackText, Read("ARTIST"), Read("TITLE"));
     }
 
     /// <summary>Renders a filename stem from parsed fields, preserving the track digits.</summary>

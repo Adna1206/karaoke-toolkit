@@ -30,7 +30,7 @@ public sealed record FilenameRenamePreviewRow(FilenameRenameItem Item)
 }
 
 public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs, bool recurse,
-    IReadOnlyList<string> patterns) : SelectablePreviewViewModel
+    IReadOnlyList<string> patterns, bool trackIdSeparator = false) : SelectablePreviewViewModel
 {
     private const string DefaultPattern = KaraokeFilenamePattern.DiscIdTrackArtistTitle;
     private const string DiscTrackTitleArtist = "%DISC%-%TRACK% %TITLE% - %ARTIST%";
@@ -41,6 +41,11 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
     public IReadOnlyList<string> SourcePatterns { get; } = patterns.Append(DiscTrackTitleArtist).Distinct(StringComparer.Ordinal).ToArray();
     public IReadOnlyList<string> DestinationPatterns { get; } = patterns;
     public PreviewProgress PreviewProgress { get; } = new();
+    public bool IsTrackIdSeparator => trackIdSeparator;
+    public string Title => IsTrackIdSeparator ? "Change Track ID Separator" : "Rename by Filename Pattern";
+
+    [ObservableProperty]
+    public partial int SeparatorModeIndex { get; set; }
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApply))]
     public partial string SourcePattern { get; set; } = DefaultPattern;
@@ -70,9 +75,10 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
     public override bool CanApply => !IsBusy && preview?.Request == Request && Selection.SelectedCount > 0;
     internal bool HasEdits => SourcePattern != DefaultPattern || DestinationPattern != DefaultPattern ||
         RemoveDiscWhitespace != FilenameRenameRequest.DefaultRemoveDiscWhitespace || !UppercaseDisc || IncludeSubfolders != initialRecurse ||
-        RenameZipMembers || Selection.HasExclusions;
+        RenameZipMembers || SeparatorModeIndex != 0 || Selection.HasExclusions;
     private FilenameRenameRequest Request => new(inputs, SourcePattern, DestinationPattern,
-        RemoveDiscWhitespace, IncludeSubfolders, UppercaseDisc, RenameZipMembers);
+        RemoveDiscWhitespace, IncludeSubfolders, UppercaseDisc, RenameZipMembers,
+        IsTrackIdSeparator ? (TrackIdSeparatorMode)SeparatorModeIndex : null);
     internal Task PendingPreview { get; private set; } = Task.CompletedTask;
 
     partial void OnSourcePatternChanged(string value) => UpdatePreview();
@@ -81,6 +87,7 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
     partial void OnUppercaseDiscChanged(bool value) => UpdatePreview();
     partial void OnIncludeSubfoldersChanged(bool value) => UpdatePreview();
     partial void OnRenameZipMembersChanged(bool value) => UpdatePreview();
+    partial void OnSeparatorModeIndexChanged(int value) => UpdatePreview();
 
     private void UpdatePreview()
     {

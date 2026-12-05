@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using FFMpegCore;
 using System.Globalization;
 using System.Text;
@@ -5,7 +6,11 @@ using System.Text.Json;
 
 namespace KaraokeToolkit.Core.Audio.Adjustment;
 
-internal sealed record AudioGainMeasurement(double? Lufs, double? PeakDbtp, long DurationUs, long Samples = 0);
+internal sealed record AudioGainMeasurement(double? Lufs, double? PeakDbtp, long DurationUs, long Samples = 0)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? HasSignal { get; init; }
+}
 
 internal static class AudioGainMedia
 {
@@ -24,12 +29,7 @@ internal static class AudioGainMedia
                 .Select(line => long.TryParse(line.AsSpan(12).Trim(), CultureInfo.InvariantCulture, out long value) ? value : 0)
                 .LastOrDefault();
             if (duration <= 0) throw new InvalidDataException("Input contains no decodable audio.");
-            const string sampleLabel = "Number of samples:";
-            string? sampleLine = log.Split('\n').LastOrDefault(line => line.Contains(sampleLabel, StringComparison.Ordinal));
-            ReadOnlySpan<char> sampleValue = sampleLine == null ? default :
-                sampleLine.AsSpan(sampleLine.IndexOf(sampleLabel, StringComparison.Ordinal) + sampleLabel.Length).Trim();
-            long.TryParse(sampleValue, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out long samples);
-            return new(Read("input_i"), Read("input_tp"), duration, samples);
+            return new(Read("input_i"), Read("input_tp"), duration, ReadSampleCount(log));
         }
         catch (JsonException error)
         {
@@ -37,13 +37,44 @@ internal static class AudioGainMedia
         }
     }
 
-    internal static async Task<(MediaStreamInfo Audio, string Encoder)> GetEncodingAsync(string input, CancellationToken token)
+    private static ReadOnlySpan<char> LastStatistic(string log, string label)
+    {
+        int start = log.LastIndexOf(label, StringComparison.Ordinal);
+        if (start < 0) return default;
+        var tail = log.AsSpan(start + label.Length).TrimStart();
+        int newline = tail.IndexOfAny('\r', '\n');
+        return newline < 0 ? tail : tail[..newline];
+    }
+
+    private static long ReadSampleCount(string log) => long.TryParse(LastStatistic(log, "Number of samples:"),
+        NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out long samples) ? samples : 0;
+
+    internal static async Task<AudioGainMeasurement> MeasureLengthAsync(string path, int sampleRate, CancellationToken token)
+    {
+        var (_, log) = await RunAsync(path, null,
+            "-af astats=measure_perchannel=none:measure_overall=Number_of_samples+Peak_level", token);
+        long samples = ReadSampleCount(log);
+        if (samples <= 0) throw new InvalidDataException("Could not measure the decoded audio sample count.");
+        var peak = LastStatistic(log, "Peak level dB:");
+        if (peak.IsEmpty) throw new InvalidDataException("Could not verify the decoded audio signal.");
+        bool hasSignal = !peak.Equals("-inf", StringComparison.OrdinalIgnoreCase);
+        return new(null, null, (long)decimal.Round(samples * 1_000_000m / sampleRate), samples) { HasSignal = hasSignal };
+    }
+
+    internal static async Task<(MediaStreamInfo Audio, string Encoder)> GetEncodingAsync(string input, CancellationToken token,
+        bool verifyContainer = false)
     {
         var info = await ProbeAsync(input, token);
         var audio = info.PrimaryAudioStream ?? throw new InvalidDataException("Input contains no audio stream.");
         if (audio.SampleRateHz <= 0 || audio.Channels <= 0)
             throw new InvalidDataException("Input has an invalid sample rate or channel count.");
         string extension = Path.GetExtension(input).ToLowerInvariant();
+        if (verifyContainer)
+        {
+            string container = extension switch { ".m4a" => "m4a", ".wma" => "asf", _ => extension.TrimStart('.') };
+            if (!info.Format.Split(',').Contains(container, StringComparer.Ordinal))
+                throw new NotSupportedException($"The detected {info.Format} container cannot be retained in a {extension} output.");
+        }
         string encoder = extension switch
         {
             ".mp3" when audio.CodecName == "mp3" => "libmp3lame",
@@ -54,25 +85,23 @@ internal static class AudioGainMedia
             ".wma" when audio.CodecName is "wmav1" or "wmav2" => audio.CodecName,
             ".wav" when audio.CodecName is "pcm_u8" or "pcm_s16le" or "pcm_s24le" or "pcm_s32le"
                 or "pcm_f32le" or "pcm_f64le" => audio.CodecName,
-            _ => throw new NotSupportedException($"The {audio.CodecName} codec is unsupported for {extension} gain output.")
+            _ => throw new NotSupportedException($"The {audio.CodecName} codec is unsupported for {extension} output.")
         };
         return (audio, encoder);
     }
 
     internal static async Task EncodeAsync(string input, string output, double gain, CancellationToken token,
-        int? semitones = null, long sourceSamples = 0)
+        int? semitones = null, long sourceSamples = 0, decimal? tempoPercent = null)
     {
-        var (audio, encoder) = await GetEncodingAsync(input, token);
+        var (audio, encoder) = await GetEncodingAsync(input, token, verifyContainer: tempoPercent.HasValue);
         string extension = Path.GetExtension(input).ToLowerInvariant();
         string filter = FormattableString.Invariant($"volume={gain:0.########}dB:precision=double");
         if (semitones is int shift)
+            filter = KeyFilter(shift, audio.SampleRateHz, sourceSamples);
+        else if (tempoPercent is decimal tempo)
         {
-            int rate = audio.SampleRateHz;
-            int shiftedRate = (int)Math.Round(rate * Math.Pow(2, shift / 12.0));
-            double inverseTempo = (double)rate / shiftedRate;
-            // Reset the timeline after restoring tempo. Trim or pad the tail to the decoded source length.
-            filter = FormattableString.Invariant(
-                $"aformat=sample_fmts=dbl,asetrate={shiftedRate},aresample={rate},atempo={inverseTempo:0.##########},apad=whole_len={sourceSamples},atrim=end_sample={sourceSamples},asetpts=N/SR/TB");
+            long target = TempoSampleCount(sourceSamples, tempo);
+            filter = FormattableString.Invariant($"atempo={tempo / 100m:0.###},astats=measure_perchannel=none:measure_overall=Number_of_samples,apad=whole_len={target},atrim=end_sample={target},asetpts=N/SR/TB");
         }
         var arguments = new List<string>
         {
@@ -90,12 +119,32 @@ internal static class AudioGainMedia
         }
         if (encoder == "flac")
             arguments.AddRange(["-sample_fmt", "s32"]);
-        await RunAsync(input, output, string.Join(' ', arguments), token);
+        var (_, log) = await RunAsync(input, output, string.Join(' ', arguments), token);
+        if (tempoPercent is decimal percent)
+        {
+            // Inspect the atempo samples before padding. A very short input may yield no audio.
+            long produced = ReadSampleCount(log);
+            if (produced <= 0 || Math.Abs(produced - TempoSampleCount(sourceSamples, percent)) > 0.08 * audio.SampleRateHz)
+                throw new InvalidDataException("The tempo filter produced too little audio or exceeded 80 ms of tail correction.");
+        }
         var encoded = await ProbeAsync(output, token);
         if (encoded.PrimaryAudioStream is not { } actual || actual.SampleRateHz != audio.SampleRateHz ||
             actual.Channels != audio.Channels || actual.CodecName != audio.CodecName)
             throw new InvalidDataException("Encoded audio changed codec, sample rate or channel count unexpectedly.");
     }
+
+    internal static string KeyFilter(int shift, int rate, long samples, bool preserveStart = false)
+    {
+        int shiftedRate = (int)Math.Round(rate * Math.Pow(2, shift / 12.0));
+        double inverseTempo = (double)rate / shiftedRate;
+        // Trim or pad the tail to the decoded source length after restoring tempo.
+        string filter = FormattableString.Invariant(
+            $"aformat=sample_fmts=dbl,asetrate={shiftedRate},aresample={rate},atempo={inverseTempo:0.##########},apad=whole_len={samples},atrim=end_sample={samples},asetpts=N/SR/TB");
+        return preserveStart ? filter + "+STARTPTS" : filter;
+    }
+
+    internal static long TempoSampleCount(long sourceSamples, decimal tempoPercent) =>
+        (long)decimal.Round(sourceSamples * 100m / tempoPercent, MidpointRounding.AwayFromZero);
 
     private static async Task<MediaInfo> ProbeAsync(string path, CancellationToken token)
     {

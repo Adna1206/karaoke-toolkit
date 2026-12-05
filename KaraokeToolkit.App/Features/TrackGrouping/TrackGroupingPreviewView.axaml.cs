@@ -9,13 +9,16 @@ public sealed partial class TrackGroupingPreviewView : UserControl
 {
     private TrackGroupingViewModel Model => (TrackGroupingViewModel)DataContext!;
     private readonly Func<bool, bool, Task<bool>>? confirmBack;
+    private readonly Func<Task<string?>>? chooseFolder;
     private readonly TaskCompletionSource<TrackGroupingSubmission?> decision = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public TrackGroupingPreviewView() => InitializeComponent();
 
-    internal TrackGroupingPreviewView(TrackGroupingViewModel model, Func<bool, bool, Task<bool>> confirmBack) : this()
+    internal TrackGroupingPreviewView(TrackGroupingViewModel model, Func<bool, bool, Task<bool>> confirmBack,
+        Func<Task<string?>>? chooseFolder) : this()
     {
         this.confirmBack = confirmBack;
+        this.chooseFolder = chooseFolder;
         DataContext = model;
     }
 
@@ -42,6 +45,15 @@ public sealed partial class TrackGroupingPreviewView : UserControl
     private async void Refresh_Click(object? sender, RoutedEventArgs args)
     {
         await Model.PreviewAsync(refresh: true);
+    }
+
+    private async void Browse_Click(object? sender, RoutedEventArgs args)
+    {
+        if (chooseFolder != null && await chooseFolder() is { } destination)
+        {
+            Model.SetSelectedDestination(destination);
+            await Model.PreviewAsync(refresh: true);
+        }
     }
 
     private void Apply_Click(object? sender, RoutedEventArgs args)

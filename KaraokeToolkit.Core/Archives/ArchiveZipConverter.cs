@@ -7,7 +7,7 @@ using SharpCompress.Readers;
 using SharpCompress.Writers.Zip;
 namespace KaraokeToolkit.Core.Archives;
 
-internal sealed record ZipMemberReplacement(string Name, string Path);
+internal sealed record ZipMemberReplacement(string Name, string Path, string? OutputName = null);
 
 /// <summary>Streams supported archive contents into a verified ZIP, without extracting archive paths to disk.</summary>
 public static class ArchiveZipConverter
@@ -24,10 +24,10 @@ public static class ArchiveZipConverter
 
     internal static async Task ConvertAsync(string source, string destination, ConversionOptions options, CancellationToken token,
         bool repackZip = false, RecoveryVerificationMode verification = RecoveryVerificationMode.Sha256,
-        ZipMemberReplacement? replacement = null, IReadOnlyDictionary<string, string>? renamedMembers = null)
+        IReadOnlyList<ZipMemberReplacement>? replacements = null, IReadOnlyDictionary<string, string>? renamedMembers = null)
     {
         token.ThrowIfCancellationRequested();
-        if ((replacement != null || renamedMembers != null) && !repackZip)
+        if ((replacements != null || renamedMembers != null) && !repackZip)
             throw new ArgumentException("ZIP members can only be changed when repacking a ZIP.");
         // Streams intentionally prevent auto-discovery of unselected archive volumes.
         await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
@@ -43,7 +43,7 @@ public static class ArchiveZipConverter
         var expected = new Dictionary<string, MemberFingerprint?>(StringComparer.OrdinalIgnoreCase);
         var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var directoryNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        bool replaced = false;
+        var pendingReplacements = replacements?.ToDictionary(member => member.Name, StringComparer.Ordinal);
         int renamed = 0;
         await using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536, useAsync: true))
         await using (var writer = await ZipWriter.OpenAsyncWriter(output, KaraokeZipWriter.CreateOptions(options.ZipCompression, options.ZipAlgorithm), token))
@@ -60,6 +60,9 @@ public static class ArchiveZipConverter
                 if (renamedMembers == null && entry.IsDirectory && rawName.Replace('\\', '/').TrimEnd('/') == ".") continue;
                 string originalName = renamedMembers == null ? SafeName(rawName, entry.IsDirectory) : ZipFilenameRename.EntryName(entry);
                 string name = originalName;
+                ZipMemberReplacement? replacement = null;
+                if (!entry.IsDirectory) pendingReplacements?.Remove(originalName, out replacement);
+                if (replacement?.OutputName is { } replacementName) name = SafeName(replacementName, false);
                 if (!entry.IsDirectory && renamedMembers?.TryGetValue(originalName, out string? destinationName) == true)
                 {
                     name = SafeName(destinationName, false);
@@ -83,27 +86,25 @@ public static class ArchiveZipConverter
                 }
                 if (directoryNames.Contains(canonical)) throw new InvalidDataException("Conflicting archive paths: " + name);
                 fileNames.Add(canonical);
-                bool replaceMember = replacement != null && originalName.Equals(replacement.Name, StringComparison.Ordinal);
                 long advertisedSize = entry.Size;
                 long advertisedCrc = entry.Crc;
-                await using var member = replaceMember
-                    ? new FileStream(replacement!.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true)
+                await using var member = replacement != null
+                    ? new FileStream(replacement.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true)
                     : repackZip ? await zipEntries!.Current.OpenEntryStreamAsync(token) : await reader!.OpenEntryStreamAsync(token);
-                if (replaceMember) advertisedSize = member.Length;
+                if (replacement != null) advertisedSize = member.Length;
                 if (advertisedSize >= uint.MaxValue) throw new NotSupportedException("Archive members must be smaller than 4 GiB.");
                 using var hash = RecoveryFingerprint.IsContentVerified(verification) ? RecoveryFingerprint.CreateContentHash(verification) : null;
                 using var verified = new VerifyingMemberStream(member, advertisedSize, hash);
                 await writer.WriteAsync(name, verified, entry.LastModifiedTime, token);
                 if ((repackZip || advertisedSize > 0) && verified.BytesRead != advertisedSize) throw new InvalidDataException("Truncated archive member.");
                 // TAR has header checksums, not payload CRCs. Some formats omit a per-member CRC.
-                if (!replaceMember && (repackZip ? verified.Crc != advertisedCrc || verified.Crc != entry.Crc :
+                if (replacement == null && (repackZip ? verified.Crc != advertisedCrc || verified.Crc != entry.Crc :
                     reader!.Type is ArchiveType.Rar or ArchiveType.SevenZip && advertisedCrc != 0 && verified.Crc != advertisedCrc))
                     throw new InvalidDataException("Archive member CRC check failed.");
-                replaced |= replaceMember;
                 expected[name] = new(verified.BytesRead, verified.Crc, hash?.GetHex());
             }
         }
-        if (replacement != null && !replaced) throw new InvalidDataException("The audio member was missing when rebuilding the ZIP.");
+        if (pendingReplacements is { Count: > 0 }) throw new InvalidDataException("An approved member was missing when rebuilding the ZIP.");
         if (renamedMembers != null && renamed != renamedMembers.Count)
             throw new InvalidDataException("An approved member was missing when rebuilding the ZIP.");
         if (expected.Count == 0) throw new InvalidDataException("Archive contains no entries.");

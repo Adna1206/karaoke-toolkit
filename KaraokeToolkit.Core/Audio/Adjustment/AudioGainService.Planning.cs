@@ -1,12 +1,24 @@
+using System.Text.Json.Serialization;
 using System.Diagnostics;
 using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.Video;
 
 namespace KaraokeToolkit.Core.Audio.Adjustment;
 
 internal sealed record AudioGainItem(string Source, string? SourceHash = null, string? Graphics = null,
-    string? GraphicsHash = null, AudioGainMeasurement? Measurement = null, string? Error = null);
+    string? GraphicsHash = null, AudioGainMeasurement? Measurement = null, string? Error = null)
+{
+    [JsonIgnore] internal CdgTempoCommands? Commands { get; init; }
+    [JsonIgnore] internal string? AudioFormat { get; init; }
+    [JsonIgnore] internal TimeSpan? VideoDuration { get; init; }
+    // In Replace mode a null member means that this output did not exist at approval.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string?[]? ApprovedTargets { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SlotHash { get; init; }
+}
 
 public sealed class AudioGainScan
 {
@@ -17,10 +29,62 @@ public sealed class AudioGainScan
 
 public sealed partial class AudioGainService
 {
-    public async Task<AudioGainScan> ScanAsync(IReadOnlyList<string> inputs, bool recurse,
-        IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
+    public Task<AudioGainScan> ScanAsync(IReadOnlyList<string> inputs, bool recurse,
+        IProgress<ConversionProgress>? progress = null, CancellationToken token = default) =>
+        ScanGainOrKeyAsync(inputs, recurse, false, progress, token);
+
+    public Task<AudioGainScan> ScanKeyAsync(IReadOnlyList<string> inputs, bool recurse,
+        IProgress<ConversionProgress>? progress = null, CancellationToken token = default) =>
+        ScanGainOrKeyAsync(inputs, recurse, true, progress, token);
+
+    private static async Task<AudioGainScan> ScanGainOrKeyAsync(IReadOnlyList<string> inputs, bool recurse, bool includeVideo,
+        IProgress<ConversionProgress>? progress, CancellationToken token)
     {
-        if (inputs.Count == 0) throw new ArgumentException("Select at least one audio file, karaoke ZIP or folder.");
+        var (selection, sources) = CollectInputs(inputs, recurse,
+            path => IsSupportedInput(path) || includeVideo && VideoTempoMedia.IsSupportedPath(path), token);
+        var results = new List<AudioGainItem>();
+        var clock = Stopwatch.StartNew();
+        Report(progress, clock, sources.Count, 0, "Measuring audio…");
+        foreach (string source in sources.Order(InputSelection.Paths))
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var item = includeVideo && VideoTempoMedia.IsSupportedPath(source)
+                    ? await MeasureVideoKeyAsync(source, token) : await MeasureAudioAsync(source, token);
+                if (item.SourceHash != await HashAsync(source, token)) throw new IOException("Source changed while measuring.");
+                results.Add(item);
+            }
+            catch (Exception error) when (IsItemError(error))
+            {
+                results.Add(new(source, Error: error.Message));
+            }
+            Report(progress, clock, sources.Count, results.Count, $"Measured {results.Count} of {sources.Count} files.");
+        }
+        return new(selection, results.ToArray());
+    }
+
+    private static async Task<AudioGainItem> MeasureAudioAsync(string source, CancellationToken token)
+    {
+        if (!IsSupportedInput(source)) throw new NotSupportedException("Unsupported audio file extension.");
+        string hash = await HashAsync(source, token);
+        string? graphics = IsZip(source) ? null : FindGraphics(source);
+        string? graphicsHash = graphics == null ? null : await HashAsync(graphics, token);
+        return new(source, hash, graphics, graphicsHash, await MeasureSourceAsync(source, token));
+    }
+
+    private static async Task<AudioGainItem> MeasureVideoKeyAsync(string source, CancellationToken token)
+    {
+        string hash = await HashAsync(source, token);
+        var info = await VideoKeyMedia.ReadAsync(source, token);
+        var measurement = await AudioGainMedia.MeasureLengthAsync(source, info.PrimaryAudioStream!.SampleRateHz, token);
+        return new(source, hash, Measurement: measurement) { VideoDuration = info.Duration };
+    }
+
+    private static (string[] Selection, HashSet<string> Sources) CollectInputs(IReadOnlyList<string> inputs,
+        bool recurse, Func<string, bool> include, CancellationToken token)
+    {
+        if (inputs.Count == 0) throw new ArgumentException("Select at least one file or folder.");
         string[] selection = inputs.Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(InputSelection.Paths).ToArray();
         var sources = new HashSet<string>(InputSelection.Paths);
         foreach (string path in selection)
@@ -33,34 +97,12 @@ public sealed partial class AudioGainService
                 foreach (string folder in ConversionService.EnumerateFolders(path, recurse))
                 {
                     token.ThrowIfCancellationRequested();
-                    sources.UnionWith(Directory.EnumerateFiles(folder).Where(IsSupportedInput));
+                    sources.UnionWith(Directory.EnumerateFiles(folder).Where(include));
                 }
             }
             else sources.Add(path);
         }
-        var results = new List<AudioGainItem>();
-        var clock = Stopwatch.StartNew();
-        Report(progress, clock, sources.Count, 0, "Measuring audio…");
-        foreach (string source in sources.Order(InputSelection.Paths))
-        {
-            token.ThrowIfCancellationRequested();
-            try
-            {
-                if (!IsSupportedInput(source)) throw new NotSupportedException("Unsupported audio file extension.");
-                string hash = await HashAsync(source, token);
-                string? graphics = IsZip(source) ? null : FindGraphics(source);
-                string? graphicsHash = graphics == null ? null : await HashAsync(graphics, token);
-                var measurement = await MeasureSourceAsync(source, token);
-                if (hash != await HashAsync(source, token)) throw new IOException("Audio changed while measuring.");
-                results.Add(new(source, hash, graphics, graphicsHash, measurement));
-            }
-            catch (Exception error) when (IsItemError(error))
-            {
-                results.Add(new(source, Error: error.Message));
-            }
-            Report(progress, clock, sources.Count, results.Count, $"Measured {results.Count} of {sources.Count} files.");
-        }
-        return new(selection, results.ToArray());
+        return (selection, sources);
     }
 
     private static string? FindGraphics(string source)
@@ -90,34 +132,62 @@ public sealed partial class AudioGainService
         return BuildPlan(scan, options, null, outputFolder, policy);
     }
 
-    public AudioGainPlan PlanKey(AudioGainScan scan, AudioKeyOptions options, string outputFolder, OverwritePolicy policy)
+    public AudioGainPlan PlanKey(AudioGainScan scan, AudioKeyOptions options, string? outputFolder, OverwritePolicy policy,
+        bool deleteOriginals = false)
     {
         options.Validate();
-        return BuildPlan(scan, new(), options, outputFolder, policy);
+        return BuildPlan(scan, new(), options, outputFolder, policy, deleteOriginals);
     }
 
     private static AudioGainPlan BuildPlan(AudioGainScan scan, AudioGainOptions options, AudioKeyOptions? key,
-        string outputFolder, OverwritePolicy policy)
+        string? outputFolder, OverwritePolicy policy, bool deleteOriginals = false)
+    {
+        string folder = CheckOutputFolder(scan, outputFolder, policy, key != null, deleteOriginals);
+        var rows = scan.Items.Select(item => BuildRow(item, options, key, OutputFolder(item, outputFolder, folder))).ToArray();
+        CheckConflicts(rows, scan.Items, policy);
+        return new(folder, policy, options, key, scan.Items, rows)
+        {
+            UseInputFolders = outputFolder == null, DeleteOriginals = deleteOriginals
+        };
+    }
+
+    private static string OutputFolder(AudioGainItem item, string? requested, string folder) =>
+        requested == null ? Path.GetDirectoryName(item.Source)! : folder;
+
+    private static string CheckOutputFolder(AudioGainScan scan, string? outputFolder, OverwritePolicy policy,
+        bool adjusted, bool deleteOriginals)
     {
         if (policy is not (OverwritePolicy.Fail or OverwritePolicy.Skip or OverwritePolicy.Replace))
             throw new ArgumentException("Choose Fail, Skip or Replace for existing output copies.");
+        if (deleteOriginals && !adjusted)
+            throw new ArgumentException("Delete originals is available for key and tempo changes.");
+        if (adjusted && outputFolder == null)
+            outputFolder = Directory.Exists(scan.Inputs[0]) ? scan.Inputs[0] : Path.GetDirectoryName(scan.Inputs[0]);
         if (string.IsNullOrWhiteSpace(outputFolder) || !Path.IsPathFullyQualified(outputFolder) || !Directory.Exists(outputFolder))
             throw new ArgumentException("Choose an existing absolute output folder.");
         string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputFolder));
         CheckScope(folder);
         RunSession.CheckPlainPath(folder);
-        if (scan.Inputs.Any(p => Directory.Exists(p) && RunSession.Within(p, folder)) ||
-            scan.Items.Any(item => InputSelection.Paths.Equals(Path.GetDirectoryName(item.Source), folder)))
+        if (!adjusted && (scan.Inputs.Any(p => Directory.Exists(p) && RunSession.Within(p, folder)) ||
+            scan.Items.Any(item => InputSelection.Paths.Equals(Path.GetDirectoryName(item.Source), folder))))
             throw new ArgumentException("Choose an output folder outside the selected source folders.");
 
-        var rows = scan.Items.Select(item => BuildRow(item, options, key, folder)).ToArray();
+        return folder;
+    }
+
+    private static void CheckConflicts(AudioGainRow[] rows, AudioGainItem[] items, OverwritePolicy policy)
+    {
+        var sources = items.SelectMany(item => item.Graphics == null ? new[] { item.Source } : [item.Source, item.Graphics])
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var duplicates = rows.Where(CanApply).SelectMany(Outputs).GroupBy(p => p, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < rows.Length; i++)
         {
             var row = rows[i];
             if (!CanApply(row)) continue;
-            if (Outputs(row).Any(duplicates.Contains))
+            if (Outputs(row).Any(sources.Contains))
+                rows[i] = row with { Status = AudioGainStatus.Blocked, Message = "An output path matches a selected original." };
+            else if (Outputs(row).Any(duplicates.Contains))
                 rows[i] = row with { Status = AudioGainStatus.Blocked, Message = "Multiple inputs target the same output." };
             else if (Outputs(row).Any(Directory.Exists))
                 rows[i] = row with { Status = AudioGainStatus.Blocked, Message = "An output path is an existing folder." };
@@ -127,7 +197,6 @@ public sealed partial class AudioGainService
             else if (policy == OverwritePolicy.Replace && Outputs(row).Any(File.Exists))
                 rows[i] = row with { Message = row.Message + " Existing output will be replaced." };
         }
-        return new(folder, policy, options, key, scan.Items, rows);
     }
 
     internal static bool CanApply(AudioGainRow row) => row.Status is AudioGainStatus.Ready or AudioGainStatus.Limited;
@@ -136,17 +205,20 @@ public sealed partial class AudioGainService
 
     private static AudioGainRow BuildRow(AudioGainItem item, AudioGainOptions options, AudioKeyOptions? key, string folder)
     {
-        if (item.Measurement is not { } measured)
-            return new(item.Source, null, null, null, null, null, null, null, AudioGainStatus.Blocked, item.Error!);
-        string audio = Path.Combine(folder, Path.GetFileName(item.Source));
-        string? graphics = item.Graphics == null ? null : Path.Combine(folder, Path.GetFileName(item.Graphics));
+        if (item.Measurement is not { } measured || key == null && item.VideoDuration != null)
+            return new(item.Source, null, null, null, null, null, null, null, AudioGainStatus.Blocked,
+                item.Error ?? "Choose Change Audio Key to adjust video audio.");
+        string suffix = AudioAdjustmentNames.Suffix(key, null);
+        string audio = Path.Combine(folder, AudioAdjustmentNames.FileName(item.Source, suffix));
+        string? graphics = item.Graphics == null ? null :
+            Path.Combine(folder, AudioAdjustmentNames.FileName(item.Graphics, suffix, item.Source));
         var row = new AudioGainRow(item.Source, audio, graphics, measured.Lufs, measured.PeakDbtp,
             null, null, null, AudioGainStatus.Skipped, "Audio has no measurable level for this mode.");
         if (key != null)
         {
-            row = row with { Semitones = key.Semitones, SourceDuration = TimeSpan.FromMicroseconds(measured.DurationUs),
+            row = row with { Semitones = key.Semitones, SourceDuration = item.VideoDuration ?? TimeSpan.FromMicroseconds(measured.DurationUs),
                 CurrentLufs = null, CurrentPeakDbtp = null };
-            if (key.Semitones == 0 || measured.PeakDbtp == null)
+            if (key.Semitones == 0 || !(measured.HasSignal ?? measured.PeakDbtp != null))
                 return row with { Message = key.Semitones == 0 ? "Choose a non-zero key change." : "Audio has no measurable signal." };
             if (measured.Samples <= 0)
                 return row with { Status = AudioGainStatus.Blocked, Message = "Could not measure the decoded audio length." };

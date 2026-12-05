@@ -1,5 +1,6 @@
 using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.FileOperations;
 using SharpCompress.Common;
 using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
@@ -36,6 +37,8 @@ internal static class ZipRenamePublication
         var group = session.Data.Moves![index];
         var move = group.Items[0];
         var rewrite = group.ZipRewrite!;
+        bool discGrouping = session.Data.OperationId == OperationId.GroupByDiscId;
+        string? subfolder = DestinationSubfolder(move);
         string workspace = Workspace(group);
         if (session.Data.ActiveMoveGroup == index && RunSession.CheckPlainPath(workspace) != null)
         {
@@ -63,7 +66,7 @@ internal static class ZipRenamePublication
             CheckSource();
             string staged = transaction.CopyInputAsync(move.Source, token, group.Items[0].Hash, stagedName: "source.archive").GetAwaiter().GetResult();
             CheckSource();
-            var members = ZipFilenameRename.PlanAsync(staged, move.Target!, token).GetAwaiter().GetResult();
+            var members = ZipFilenameRename.PlanAsync(staged, move.Target!, token, requireMatchingPair: discGrouping).GetAwaiter().GetResult();
             if (!members.SequenceEqual(rewrite.Members)) throw new IOException("The ZIP members changed since preview. Refresh and try again.");
             string output = Path.Combine(workspace, Path.GetFileName(move.Target!));
             if (members.All(member => member.Source == member.Destination))
@@ -78,7 +81,7 @@ internal static class ZipRenamePublication
                     .GetAwaiter().GetResult();
 
             CheckSource();
-            transaction.Commit([output], [move.Source], OverwritePolicy.Fail, token, Complete);
+            transaction.Commit([output], [move.Source], OverwritePolicy.Fail, token, Complete, subfolder);
 
             void CheckSource()
             {
@@ -102,10 +105,17 @@ internal static class ZipRenamePublication
 
     private static void ValidateTransaction(TransactionJournal journal, WorkflowMove move, ZipRewrite rewrite)
     {
-        if (journal.Outputs is not [{ } output] || output.Name != Path.GetFileName(move.Target!) ||
+        if (journal.DestinationSubfolder != DestinationSubfolder(move) ||
+            journal.Outputs is not [{ } output] || output.Name != Path.GetFileName(move.Target!) ||
             journal.Backups is not [{ } backup] || backup.Name != Path.GetFileName(move.Source) || backup.Hash != move.Hash ||
             RecoveryFingerprint.Parse(journal.VerificationMode) != rewrite.Verification)
             throw new IOException("The interrupted ZIP publication differs from the saved rename plan.");
+    }
+
+    private static string? DestinationSubfolder(WorkflowMove move)
+    {
+        string? targetFolder = Path.GetDirectoryName(move.Target!);
+        return InputSelection.Paths.Equals(Path.GetDirectoryName(move.Source), targetFolder) ? null : Path.GetFileName(targetFolder);
     }
 
     private static void Clean(string workspace)

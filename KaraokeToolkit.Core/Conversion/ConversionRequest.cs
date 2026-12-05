@@ -43,6 +43,8 @@ public sealed record ConversionRequest(
             throw new ArgumentOutOfRangeException(nameof(Options.ZipAlgorithm));
         if (!Enum.IsDefined(Options.ZipCompression))
             throw new ArgumentOutOfRangeException(nameof(Options.ZipCompression));
+        if (Action == OperationId.ChangeTrackIdSeparator && !Enum.IsDefined(Options.TrackIdSeparator))
+            throw new ArgumentOutOfRangeException(nameof(Options.TrackIdSeparator));
         if (Action == OperationId.KaraokeToVideo)
             VideoOptions.Validate(Options);
         if ((Action is OperationId.LosslessGToMp3G or OperationId.KmaToMp3G || AudioEncoderService.UsesBitrate(Options.AudioEncoder)) &&

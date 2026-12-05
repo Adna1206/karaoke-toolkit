@@ -3,6 +3,7 @@ using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.FileOperations.Flattening;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 using KaraokeToolkit.Core.Reporting;
 using KaraokeToolkit.Core.Recovery;
 using SharpCompress.Archives.Zip;
@@ -18,6 +19,7 @@ public sealed class OperationPlanner
     /// <remarks>Reads current inputs; it neither reserves paths nor guarantees that later execution will succeed.</remarks>
     public async Task<ExecutionResult> PlanAsync(OperationRequest request, CancellationToken token = default)
     {
+        FileToolExecution.ValidateOptions(request);
         if (request.OperationId == OperationId.GroupByTrackId)
             return TrackGroupingExecution.PlanReport(request, token);
         if (request.OperationId is OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey)
@@ -34,23 +36,40 @@ public sealed class OperationPlanner
         var operation = OperationCatalog.Get(request.OperationId);
         if (!operation.CanRunUnattended) throw new NotSupportedException("This operation has no file plan.");
         if (request.Inputs.Count == 0) throw new ArgumentException("Select at least one input.");
+        if (!string.IsNullOrEmpty(request.OutputFolder) && !operation.IsConversion)
+            throw new ArgumentException("This operation has no output-folder option.");
         token.ThrowIfCancellationRequested();
         if (!string.IsNullOrEmpty(request.OutputFolder) && request.Inputs.Select(Path.GetFullPath).Any(p => Directory.Exists(p) && RunSession.Within(p, request.OutputFolder)))
             throw new ArgumentException("The output folder must be outside selected input folders.");
         if (request.OperationId == OperationId.QuarantineInvalid)
             return await new OperationExecutionService().QuarantineAsync(request.Inputs, request.Options.RecurseFolders, token: token, dryRun: true);
         var entries = new List<ReportEntry>();
-        ConversionResult? moves = null;
         if (request.OperationId is OperationId.OrganizeFiles or OperationId.OrganizeFolders)
         {
             var plan = await new AlphabeticalOrganizer().PlanAsync(request.Inputs,
-                request.OperationId == OperationId.OrganizeFiles ? AlphabeticalOrganizeScope.Files : AlphabeticalOrganizeScope.Folders, token, request.IgnoreLeadingThe);
+                request.OperationId == OperationId.OrganizeFiles ? AlphabeticalOrganizeScope.Files : AlphabeticalOrganizeScope.Folders,
+                token, request.IgnoreLeadingThe, request.AlphabeticalTrackIdSeparator);
             entries.AddRange(plan.Items.Select(item => new ReportEntry(item.Source,
                 item.CanApply ? "Planned" : "Blocked", item.Issue ?? "Planned move.", [item.Destination])));
         }
         else if (request.OperationId is OperationId.FlattenOneLayer or OperationId.FlattenAllLayers)
-            moves = await new FolderFlatteningService().PlanAsync(request.Inputs,
-                request.OperationId == OperationId.FlattenOneLayer ? FolderFlattenScope.OneLayer : FolderFlattenScope.AllLayers, token);
+        {
+            var plan = await new FolderFlatteningService().PlanAsync(request.Inputs, FileToolExecution.FlattenDepth(request), token);
+            entries.AddRange(plan.Moves.Select(move => new ReportEntry(move.Source, "Planned", "Planned move.", [move.Destination])));
+            entries.AddRange(plan.FoldersToRemove(FileToolExecution.FlattenGroups(plan))
+                .Select(folder => new ReportEntry(folder, "Planned", "Remove if empty after the moves.", [])));
+            entries.AddRange(plan.Issues.Select(issue => new ReportEntry(issue.Source, "Skipped", issue.Message, issue.Outputs)));
+        }
+        else if (request.OperationId == OperationId.RenameByPattern)
+        {
+            var plan = await new FilenameRenameService().PlanAsync(FileToolExecution.RenameRequest(request), token);
+            entries.AddRange(FileToolExecution.DescribeRenames(plan.Items));
+        }
+        else if (request.OperationId == OperationId.GroupByDiscId)
+        {
+            var plan = await FileToolExecution.PlanDiscAsync(FileToolExecution.DiscRequest(request), token);
+            entries.AddRange(FileToolExecution.DescribeRenames(plan.Items));
+        }
         else if (request.OperationId is OperationId.TagKaraoke or OperationId.PreviewTags or OperationId.ValidateKaraoke)
             return await new OperationExecutionService().ExecuteAsync(request with
             {
@@ -73,7 +92,7 @@ public sealed class OperationPlanner
                 token.ThrowIfCancellationRequested();
                 if (OperationCapabilities.RenamesFilenames(request.OperationId))
                 {
-                    var renamed = FilenameCleanup.Plan(source, request.OperationId);
+                    var renamed = await FilenameCleanup.PlanAsync(source, request.OperationId, request.Options, token);
                     entries.Add(new(source, "Planned", renamed.Message, renamed.Outputs)); continue;
                 }
                 string destination = string.IsNullOrEmpty(request.OutputFolder) ? batch.Folder : request.OutputFolder;
@@ -91,7 +110,8 @@ public sealed class OperationPlanner
                 entries.Add(new(source, "Planned", message + " Encoding/content checks occur during execution.", outputs));
             }
         }
-        if (moves != null) entries.AddRange(moves.Files.Select(f => new ReportEntry(f.Source, f.Status == ConversionStatus.Failed ? "Blocked" : f.Status == ConversionStatus.Skipped ? "Skipped" : "Planned", f.Message, f.Outputs)));
+        if (request.OperationId is OperationId.RenameByPattern or OperationId.GroupByDiscId or OperationId.FlattenOneLayer or OperationId.FlattenAllLayers)
+            return new(new(operation.Identifier, DateTimeOffset.Now, false, entries) { ReportType = "Dry Run Report" }, entries.Count, false);
         var duplicates = entries.SelectMany(e => e.Outputs.Where(p => !InputSelection.Paths.Equals(p, e.Source)))
             .GroupBy(p => p, InputSelection.Paths).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(InputSelection.Paths);
         entries = entries.Select(e =>
