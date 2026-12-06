@@ -23,7 +23,6 @@ public class AudioGainViewModelTests
             Assert.Null(preview.OutputFolder);
             Assert.False(preview.DeleteOriginals);
             Assert.False(preview.IsLoudness);
-            Assert.Equal("Apply Key Change", preview.ApplyLabel);
             await preview.ScanAsync(default);
             Assert.False(preview.CanApply);
             preview.Semitones = -2;

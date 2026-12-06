@@ -20,7 +20,7 @@
         </StackPanel>
         <StackPanel Spacing="5" IsVisible="{Binding !IsVideo}">
           <CheckBox Content="Allow catch-up" IsChecked="{Binding AllowCatchUp}"/>
-          <TextBlock Text="Catch-up can draw graphics late. Select each catch-up track separately. Select all covers tracks within the timing tolerance."
+          <TextBlock Text="Catch-up can draw graphics late. Check each catch-up track you want to include. Select all covers tracks within the timing tolerance."
                      TextWrapping="Wrap" Opacity="0.8" FontSize="{DynamicResource SmallTextSize}"/>
         </StackPanel>
         <TextBlock IsVisible="{Binding IsVideo}" Text="MP4 and AVI with one video stream and one audio stream. Videos with separate subtitles are blocked for review."
@@ -62,7 +62,7 @@
     <previews:OperationPreviewLayout.FooterActions>
       <StackPanel Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
         <Button Content="Back" Click="Back_Click" MinWidth="90"/>
-        <Button Content="Apply Tempo Change" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}" MinWidth="110"/>
+        <Button Content="Apply Changes" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}" MinWidth="110"/>
       </StackPanel>
     </previews:OperationPreviewLayout.FooterActions>
   </previews:OperationPreviewLayout>

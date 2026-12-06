@@ -116,6 +116,8 @@ public class AudioTempoViewModelTests
         Assert.NotNull(catchUp.Row.WorstLateAtMilliseconds);
         Assert.Contains("Maximum late shift at", catchUp.Details);
         Assert.False(catchUp.Approval!.Included);
+        Assert.False(preview.Selection.HasChoices);
+        Assert.False(preview.CanApply);
         preview.Selection.ToggleAllCommand.Execute(null);
         Assert.False(catchUp.Approval.Included);
         catchUp.Approval.Included = true;

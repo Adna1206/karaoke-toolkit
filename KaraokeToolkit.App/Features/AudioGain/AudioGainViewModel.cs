@@ -76,7 +76,6 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
     public string PeakLabel => SelectedMode?.Mode == AudioGainMode.Peak ? "Target true peak (dBTP)" : "True-peak ceiling (dBTP)";
     public string Title => IsKeyChange ? "Change Audio Key" : "Normalize Audio Gain";
     public string PreviewTitle => IsKeyChange ? "Key change preview" : "Gain preview";
-    public string ApplyLabel => IsKeyChange ? "Apply Key Change" : "Apply Gain";
     public string CurrentLabel => IsKeyChange ? "Duration" : "Current level";
     public string EstimatedLabel => IsKeyChange ? "Tempo" : "Est. output";
     public string ChangeLabel => IsKeyChange ? "Key shift" : "Gain";

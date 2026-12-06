@@ -84,7 +84,9 @@ By default, the preview blocks tracks that cannot fit within tolerance. Enable
 **Allow catch-up** to preview a late-only schedule for those tracks. Set its
 **Maximum delay (ms)** separately. It defaults to 100. The schedule must fit
 the scaled CDG duration.
-Review the resulting timing errors and select each catch-up track you want to include.
+Review the timing errors and check the row for each eligible catch-up track you
+want to include. The header checkbox selects tracks within the timing tolerance.
+**Apply Changes** becomes available when at least one eligible track is checked.
 The **Skipped items** panel shows timing estimates and reasons for tracks that
 cannot be applied. At 100%, the main preview still shows capacity estimates
 for tracks it can analyse.

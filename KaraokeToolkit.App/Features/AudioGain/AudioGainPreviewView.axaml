@@ -109,7 +109,7 @@
     <previews:OperationPreviewLayout.FooterActions>
       <StackPanel Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
         <Button Content="Back" Click="Back_Click" MinWidth="90"/>
-        <Button Content="{Binding ApplyLabel}" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}" MinWidth="110"/>
+        <Button Content="Apply Changes" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}" MinWidth="110"/>
       </StackPanel>
     </previews:OperationPreviewLayout.FooterActions>
   </previews:OperationPreviewLayout>

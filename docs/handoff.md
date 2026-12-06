@@ -41,6 +41,12 @@ branch adds audio and file workflows after that tag. [Release history](changelog
   `-class '*Tempo*' -class '*AudioGainViewModelTests' -class '*SelectableOperationPreviewTests'
   -class '*OperationSectionTests' -class '*GuiWorkflowTests' -parallelMode none
   -longRunning 20 -noColor`.
+- On December 6, Audio Tools and tagging adopted **Apply Changes**. The Audio+G
+  settings explain the individual catch-up checkboxes. The Windows Release
+  build passed with zero warnings. The xUnit runner passed 54 cases with
+  `-class '*Tempo*' -class '*AudioGainViewModelTests' -class '*SelectableOperationPreviewTests'
+  -class '*OperationSectionTests' -class '*TaggingViewModelTests' -parallelMode none
+  -longRunning 20 -noColor`.
 - Verify live desktop use and separate-volume original removal. Check Audio+G
   exports in representative karaoke players and verify a two-version Windows
   update from an installed build. [Backlog](todo.md)

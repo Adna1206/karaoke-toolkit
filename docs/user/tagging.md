@@ -2,7 +2,7 @@
 
 Choose **Names & Tags → Tag Karaoke Files**, select media or folders and
 click Start. The main workspace previews filename-derived tags, shows current values,
-and lets you correct fields or exclude rows before **Apply Tags**. Changing the
+and lets you correct fields or exclude rows before **Apply Changes**. Changing the
 pattern recalculates the proposed tags from the last scan after you pause typing.
 Use **Refresh** to read the files and their current tags again.
 Use the table's header checkbox to select or clear all editable rows. See
