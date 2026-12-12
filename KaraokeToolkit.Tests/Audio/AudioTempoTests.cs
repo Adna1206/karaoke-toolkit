@@ -14,6 +14,65 @@ namespace KaraokeToolkit.Tests.Audio;
 public class AudioTempoTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InterruptedReviewAsksAgainAndProtectsChangedOutputs(bool cancel)
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string audio = WritePair(folder, "ABC-001");
+        string next = WritePair(folder, "ABC-002");
+        string destination = TestMediaFixture.NewFolder();
+        string existing = Path.Combine(destination, "ABC-001 (Tempo 125%).wav");
+        string other = Path.Combine(destination, "ABC-002 (Tempo 125%).wav");
+        File.WriteAllText(other, "another");
+        File.WriteAllText(existing, "existing");
+        var store = new RecoveryStore(TestMediaFixture.NewFolder());
+        var service = new AudioGainService(store);
+        var scan = await service.ScanTempoAsync([audio, next], false);
+        var plan = await service.PlanTempoAsync(scan, new() { TempoPercent = 125 }, destination, OverwritePolicy.Ask, deleteOriginals: true);
+        await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(plan,
+            resolveConflicts: (_, _) => throw new IOException("Review interrupted.")));
+        var result = await service.ResumeAsync(Assert.Single(store.Find()), resolveConflicts: (groups, _) =>
+        {
+            Assert.Equal(new[] { existing, other }, groups.SelectMany(group => group.ExistingFiles));
+            if (!cancel) File.WriteAllText(existing, "changed");
+            return Task.FromResult<IReadOnlyList<ConflictDecision>?>(cancel ? null : [ConflictDecision.Replace, ConflictDecision.Replace]);
+        });
+        Assert.Equal(cancel, result.Cancelled);
+        Assert.Equal(cancel ? 0 : 1, result.Failed);
+        Assert.Equal(cancel ? 0 : 1, result.Succeeded);
+        Assert.Equal(cancel, File.Exists(next));
+        Assert.Equal(!cancel, File.Exists(Path.ChangeExtension(other, ".cdg")));
+        Assert.Equal(cancel ? "existing" : "changed", File.ReadAllText(existing));
+        Assert.True(File.Exists(audio));
+        Assert.False(File.Exists(Path.ChangeExtension(existing, ".cdg")));
+        Assert.Empty(store.Find());
+        Assert.Empty(Directory.GetDirectories(destination, ".karaoke-job-*"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReplaceProtectsEverySelectedMemberOfAnAmbiguousTrack(bool selectFolder)
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string source = WritePair(folder, "ABC-001");
+        string existing = WritePair(folder, "ABC-001 (Tempo 125%)");
+        string graphics = Path.ChangeExtension(existing, ".cdg");
+        string extra = Path.ChangeExtension(existing, ".mp3");
+        File.WriteAllBytes(extra, [1]);
+        byte[] original = File.ReadAllBytes(graphics);
+        var service = new AudioGainService(new RecoveryStore(TestMediaFixture.NewFolder()));
+        var scan = await service.ScanTempoAsync(selectFolder ? [folder] : [source, extra, graphics], false);
+        var plan = await service.PlanTempoAsync(scan, new() { TempoPercent = 125 }, null, OverwritePolicy.Replace);
+        var row = Assert.Single(plan.Rows, row => row.Source == source);
+        Assert.Equal(AudioGainStatus.Blocked, row.Status);
+        Assert.Contains("selected original", row.Message);
+        await service.ApplyAsync(plan);
+        Assert.Equal(original, File.ReadAllBytes(graphics));
+    }
+
+    [Theory]
     [InlineData(75, false)]
     [InlineData(125, true)]
     public async Task RetimesAudioCuesAndCdgTogetherWhileKeepingPitchAndFormat(int percent, bool zipped)

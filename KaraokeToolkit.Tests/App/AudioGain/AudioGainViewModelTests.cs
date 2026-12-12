@@ -1,5 +1,6 @@
 using KaraokeToolkit.App.Features.Main;
 using KaraokeToolkit.Core.Audio;
+using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Tests.Benchmarks;
 using KaraokeToolkit.Core.Audio.Adjustment;
 
@@ -7,6 +8,49 @@ namespace KaraokeToolkit.Tests.App.AudioGain;
 
 public class AudioGainViewModelTests
 {
+    [Theory]
+    [InlineData(true, OverwritePolicy.Skip, AudioGainStatus.Skipped)]
+    [InlineData(false, OverwritePolicy.Fail, AudioGainStatus.Blocked)]
+    [InlineData(true, OverwritePolicy.Replace, AudioGainStatus.Ready)]
+    [InlineData(false, OverwritePolicy.Ask, AudioGainStatus.Ready)]
+    public async Task AudioPreviewUsesTheGeneralPolicy(bool key, OverwritePolicy policy, AudioGainStatus expected)
+    {
+        string source = Path.Combine(TestMediaFixture.NewFolder(), "ABC-001.wav");
+        AudioBenchmarks.WriteWave(source, 2);
+        string output = TestMediaFixture.NewFolder();
+        string target = Path.Combine(output, key ? "ABC-001 (Key +1 st).wav" : "ABC-001.wav");
+        File.WriteAllText(target, "existing");
+        var model = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml"));
+        model.SaveOptions(model.Options, policy);
+        model.SelectedOperation = model.Operations.Single(operation => key ? operation.IsAudioKey : operation.IsAudioGain);
+        model.SetInputs([source]);
+        model.PickAudioGainDestinationAsync = () => Task.FromResult<string?>(output);
+        AudioGainStatus? actual = null;
+        model.ConfigureAudioGainAsync = async preview =>
+        {
+            preview.OutputFolder = output;
+            await preview.ScanAsync(default);
+            if (key) preview.Semitones = 1;
+            else
+            {
+                preview.SelectedMode = preview.Modes.Single(mode => mode.Mode == AudioGainMode.Offset);
+                preview.OffsetDb = -6;
+            }
+            actual = Assert.Single(preview.Plan!.Rows).Status;
+            return preview.BuildPlan();
+        };
+        int prompts = 0;
+        model.ResolveConflictsAsync = (groups, _) =>
+        {
+            prompts++;
+            return Task.FromResult<IReadOnlyList<ConflictDecision>?>([ConflictDecision.Skip]);
+        };
+        await model.StartCommand.ExecuteAsync(null);
+        Assert.Equal(expected, actual);
+        Assert.Equal(policy == OverwritePolicy.Ask ? 1 : 0, prompts);
+        Assert.Equal(policy == OverwritePolicy.Replace, new FileInfo(target).Length > 8);
+    }
+
     [Fact]
     public async Task DesktopOpensTheSharedPreviewWithSemitoneControls()
     {

@@ -44,7 +44,7 @@ review the planned outputs and conflicts before applying it. [File workflows](do
 | Adjust gain, key, or tempo | Match loudness or adjust gain. Shift key while preserving tempo on audio, single-track karaoke ZIPs, and supported **MP4** and **AVI** files. Change tempo while preserving pitch on **Audio+G** and supported video. [Audio Tools](docs/user/audio-gain.md) |
 | Manage archives | Repack karaoke ZIPs for compatibility or convert supported archives such as **7z** and **RAR** to ZIP. [Archive workflows](docs/user/file-workflow-features.md#convert-archive-to-zip) |
 | Edit names and tags | Clean filenames, change the leading Track ID separator, rename by pattern, and preview metadata edits. [File workflows](docs/user/file-workflow-features.md) · [Tagging](docs/user/tagging.md) |
-| Organize a library | Group by alphabet, Track ID, or Disc ID. Flatten folders one level or through all subfolders. [Organization](docs/user/file-workflow-features.md#group-files-and-folders) · [Track ID grouping](docs/user/track-grouping.md) |
+| Organize a library | Group by alphabet, Track ID, or Disc ID. Flatten folders to a chosen depth or through all subfolders. [Organization](docs/user/file-workflow-features.md#group-files-and-folders) · [Track ID grouping](docs/user/track-grouping.md) |
 | Check files and report results | Validate karaoke files, quarantine damaged files when requested, generate CUE/TXT listings, and export completion reports. [Validation](docs/user/file-workflow-features.md#validation-and-damaged) · [Reports](docs/user/file-workflow-features.md#completion-reports) |
 
 Desktop key and tempo changes save copies beside each input with names such

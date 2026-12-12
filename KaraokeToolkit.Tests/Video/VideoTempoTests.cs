@@ -17,9 +17,12 @@ public class VideoTempoTests
     [InlineData(".mp4", 75, 240)]
     [InlineData(".avi", 75, 0)]
     [InlineData(".avi", 125, 0)]
-    public async Task AppliesTheSameTempoToPictureAndAudioAndKeepsPitch(string extension, int tempo, int audioDelayMs)
+    [InlineData(".avi", 200, 0, "25")]
+    [InlineData(".avi", 200, 0, "30000/1001")]
+    public async Task AppliesTheSameTempoToPictureAndAudioAndKeepsPitch(string extension, int tempo, int audioDelayMs,
+        string rateText = "25")
     {
-        string source = await MakeVideoAsync(extension, audioDelayMs: audioDelayMs);
+        string source = await MakeVideoAsync(extension, audioDelayMs: audioDelayMs, rate: rateText);
         byte[] original = File.ReadAllBytes(source);
         string output = TestMediaFixture.NewFolder();
         var service = new AudioGainService(new RecoveryStore(TestMediaFixture.NewFolder()));
@@ -66,14 +69,51 @@ public class VideoTempoTests
     }
 
     [Fact]
+    public async Task PreservesAudioGapsAndBriefVariableRatePictureCues()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string source = Path.Combine(folder, "ABC-001.mp4");
+        await RunAsync(folder, ["-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",
+            "color=black:size=96x64:rate=25:duration=8,drawbox=w=iw:h=ih:color=white:t=fill:enable='eq(n,81)'," +
+            "select='not(mod(n,25))+between(n,81,82)+eq(n,199)'",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=8,volume='if(gte(t,4),1,0)':eval=frame,aselect='not(between(t,1,3))'",
+            "-fps_mode", "vfr", "-c:v", "mpeg4", "-bf", "0", "-c:a", "aac", "-ac", "2", source]);
+        var service = new AudioGainService(new RecoveryStore(TestMediaFixture.NewFolder()));
+        var scan = await service.ScanVideoTempoAsync([source], false);
+        var plan = await service.PlanVideoTempoAsync(scan, 125, null, OverwritePolicy.Fail);
+        var result = Assert.Single((await service.ApplyAsync(plan)).Files);
+        Assert.True(result.Status == ConversionStatus.Succeeded, result.Message);
+        string output = Assert.Single(result.Outputs);
+
+        // A single white frame spans 3.24–3.28 s in the input and 2.592–2.624 s after retiming.
+        string probe = Path.Combine(FFmpegRuntime.Options(folder).BinaryFolder, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+        string times = await VideoEncoderService.RunAsync(probe,
+            ["-v", "error", "-select_streams", "v:0", "-show_entries", "frame=pts_time", "-of", "csv=p=0", output],
+            folder, TestContext.Current.CancellationToken, readStdout: true);
+        double[] frames = times.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => double.Parse(line.Split(',')[0], CultureInfo.InvariantCulture)).ToArray();
+        Assert.Equal(11, frames.Length);
+        Assert.Equal(2.592, frames[4], 3);
+        Assert.Equal(2.624, frames[5], 3);
+        Assert.True(await FrameLuminanceAsync(output, 2.59) > 210);
+
+        string pcm = Path.Combine(folder, "decoded.pcm");
+        await AudioDecoderService.DecodeAsync(output, pcm, default);
+        byte[] audio = File.ReadAllBytes(pcm);
+        int onset = Enumerable.Range(0, audio.Length / 4)
+            .First(i => Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(audio.AsSpan(i * 4, 2))) > 1000);
+        Assert.InRange(onset / 44100.0, 3.15, 3.25);
+    }
+
+    [Fact]
     public async Task DesktopPreviewBlocksSeparateSubtitlesAndPreparesTheApprovedVideo()
     {
         string ready = await MakeVideoAsync(".mp4");
         string captioned = await MakeVideoAsync(".mp4", subtitles: true);
         string output = TestMediaFixture.NewFolder();
-        var preview = new KaraokeToolkit.App.Features.AudioTempo.AudioTempoViewModel([ready, captioned], false, output, video: true)
+        var preview = new KaraokeToolkit.App.Features.AudioTempo.AudioTempoViewModel([ready, captioned], false, output)
         { TempoText = "125" };
-        Assert.Equal("Change Tempo for Video", preview.Title);
+        Assert.Equal("Change Tempo", preview.Title);
         await preview.RefreshAsync(TestContext.Current.CancellationToken);
         Assert.True(preview.HasIssues);
         var blocked = Assert.Single(preview.Issues);
@@ -86,7 +126,8 @@ public class VideoTempoTests
         Assert.Equal("125%", selected.Target);
         Assert.NotEqual(selected.CurrentDuration, selected.EstimatedDuration);
         var plan = Assert.IsType<AudioGainPlan>(preview.BuildPlan());
-        Assert.Equal(OperationId.ChangeVideoTempo, plan.Operation);
+        Assert.Equal(OperationId.ChangeAudioTempo, plan.Operation);
+        Assert.False(preview.HasAudioGraphics);
         Assert.Contains(plan.Rows, row => row.Status == AudioGainStatus.Ready);
     }
 
@@ -106,7 +147,7 @@ public class VideoTempoTests
         await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(plan, interrupt));
         var job = Assert.Single(recovery.Find());
         Assert.Equal(OperationId.ChangeVideoTempo, job.OperationId);
-        Assert.Equal("Change Tempo for Video", job.Action);
+        Assert.Equal("Change Tempo", job.Action);
         var unattended = new OperationExecutionService(recovery);
         Assert.Empty(unattended.FindRecovery([output]));
         await Assert.ThrowsAsync<NotSupportedException>(() => unattended.ResumeAsync(job.JournalPath));
@@ -116,7 +157,8 @@ public class VideoTempoTests
         Assert.Empty(recovery.Find());
     }
 
-    internal static async Task<string> MakeVideoAsync(string extension, bool subtitles = false, int audioDelayMs = 0)
+    internal static async Task<string> MakeVideoAsync(string extension, bool subtitles = false, int audioDelayMs = 0,
+        string rate = "25")
     {
         string folder = TestMediaFixture.NewFolder();
         string wav = Path.Combine(folder, "ABC Cue.wav"), video = Path.Combine(folder, subtitles ? "ABC-002.mp4" : "ABC-001" + extension);
@@ -124,7 +166,7 @@ public class VideoTempoTests
         var arguments = new List<string>
         {
             "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",
-            "color=black:size=96x64:rate=25:duration=8,drawbox=w=iw:h=ih:color=white:t=fill:enable='gte(t,3.2)'",
+            $"color=black:size=96x64:rate={rate}:duration=8,drawbox=w=iw:h=ih:color=white:t=fill:enable='gte(t,3.2)'",
             "-itsoffset", (audioDelayMs / 1000.0).ToString(CultureInfo.InvariantCulture), "-i", wav
         };
         if (subtitles)

@@ -13,7 +13,7 @@ public sealed partial class ConversionService
         IProgress<ConversionProgress>? progress, CancellationToken token, bool freshSelection = true)
     {
         var watch = Stopwatch.StartNew();
-        var reviews = jobs.Select(job => new ConversionConflictReview(job.JournalPath)).ToArray();
+        var reviews = jobs.Select(job => new ConversionConflictReview(Path.GetDirectoryName(job.JournalPath)!)).ToArray();
         var outcomes = new ConversionResult?[jobs.Count];
         int found = jobs.Sum(job => job.Total);
         bool cancelled = false;
@@ -40,27 +40,12 @@ public sealed partial class ConversionService
             }
         }
 
-        if (!cancelled)
+        if (!cancelled && reviews.Any(review => review.Conflicts.Any()))
         {
-            var conflicts = reviews.SelectMany(review => review.Conflicts.Select(conflict => (Review: review, Conflict: conflict))).ToArray();
-            if (conflicts.Length > 0)
-            {
-                int completed = CompletedExcept(-1);
-                progress?.Report(new(0, Percent(completed), found, completed, "Reviewing existing output files…",
-                    watch.Elapsed.ToString(@"hh\:mm\:ss")) { ShowInActivity = false });
-                IReadOnlyList<ConflictDecision>? choices;
-                try { choices = await resolve(conflicts.Select(item => item.Conflict).ToArray(), token); }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { choices = null; }
-                if (choices == null || token.IsCancellationRequested)
-                    cancelled = true;
-                else
-                {
-                    if (choices.Count != conflicts.Length || choices.Any(choice => choice is not (ConflictDecision.Skip or ConflictDecision.Replace)))
-                        throw new InvalidOperationException("Choose Skip or Replace for every output group.");
-                    for (int i = 0; i < conflicts.Length; i++)
-                        conflicts[i].Review.Decide(conflicts[i].Conflict, choices[i]);
-                }
-            }
+            int completed = CompletedExcept(-1);
+            progress?.Report(new(0, Percent(completed), found, completed, "Reviewing existing output files…",
+                watch.Elapsed.ToString(@"hh\:mm\:ss")) { ShowInActivity = false });
+            cancelled = !await ConversionConflictReview.ResolveAsync(reviews, resolve, token);
         }
 
         for (int i = 0; i < jobs.Count; i++)

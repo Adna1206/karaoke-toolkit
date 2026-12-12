@@ -13,6 +13,49 @@ namespace KaraokeToolkit.Tests.App.AudioTempo;
 
 public class AudioTempoViewModelTests
 {
+    [Fact]
+    public async Task ReviewsPairsTogetherAfterPublishingUncontestedTracks()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string first = WriteTrack(folder, "ABC-001", 1);
+        string second = WriteTrack(folder, "ABC-002", 1);
+        string third = WriteTrack(folder, "ABC-003", 1);
+        string Target(int number, string extension) => Path.Combine(folder, $"ABC-{number:000} (Tempo 110%).{extension}");
+        File.WriteAllText(Target(1, "cdg"), "keep");
+        File.WriteAllText(Target(2, "wav"), "replace");
+        var model = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml"));
+        model.SelectedOperation = model.Operations.Single(choice => choice.IsAudioTempo);
+        model.SetInputs([first, second, third]);
+        model.ConfigureAudioTempoAsync = async preview =>
+        {
+            preview.TempoText = "110";
+            preview.DeleteOriginals = true;
+            await preview.RefreshAsync();
+            return preview.BuildPlan();
+        };
+        int reviews = 0;
+        model.ResolveConflictsAsync = (groups, _) =>
+        {
+            reviews++;
+            Assert.Equal(new[] { first, second }, groups.Select(group => group.Source));
+            Assert.True(File.Exists(Target(3, "wav")));
+            Assert.False(File.Exists(third));
+            Assert.False(File.Exists(Target(1, "wav")));
+            Assert.Equal("replace", File.ReadAllText(Target(2, "wav")));
+            return Task.FromResult<IReadOnlyList<ConflictDecision>?>([ConflictDecision.Skip, ConflictDecision.Replace]);
+        };
+        await model.StartCommand.ExecuteAsync(null);
+        Assert.Equal(1, reviews);
+        Assert.Equal(2, model.LastReport!.Entries.Count(entry => entry.Status == "Succeeded"));
+        Assert.True(File.Exists(first));
+        Assert.True(File.Exists(Path.ChangeExtension(first, ".cdg")));
+        Assert.Equal("keep", File.ReadAllText(Target(1, "cdg")));
+        Assert.False(File.Exists(Target(1, "wav")));
+        Assert.False(File.Exists(second));
+        Assert.True(File.Exists(Target(2, "cdg")));
+        Assert.Empty(Directory.GetDirectories(folder, ".karaoke-job-*"));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -32,6 +75,8 @@ public class AudioTempoViewModelTests
         var model = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml"));
         model.SelectedOperation = model.Operations.Single(operation => operation.IsAudioTempo);
         Assert.False(model.SelectedOperation.IsValidation);
+        Assert.Contains(".mp4", model.SelectedOperation.SourceFileExtensions!);
+        Assert.Contains(".avi", model.SelectedOperation.SourceFileExtensions!);
         Assert.Contains(".cdg", model.SelectedOperation.SourceFileExtensions!);
         model.AddInputs([source, graphics, archive]);
         Assert.True(model.StartCommand.CanExecute(null));
@@ -80,7 +125,7 @@ public class AudioTempoViewModelTests
         };
 
         await model.StartCommand.ExecuteAsync(null);
-        Assert.Equal("Audio Tempo Report", model.LastReport!.ReportType);
+        Assert.Equal("Tempo Report", model.LastReport!.ReportType);
         var result = Assert.Single(model.LastReport.Entries);
         Assert.True(result.Status == "Succeeded", result.Message);
         Assert.Equal(2, result.Outputs.Count);
@@ -90,6 +135,50 @@ public class AudioTempoViewModelTests
         Assert.Equal(!deleteOriginals, File.Exists(source));
         Assert.Equal(!deleteOriginals, File.Exists(graphics));
         Assert.True(File.Exists(archive));
+    }
+
+    [Fact]
+    public async Task MixedFolderResumesApprovedVideoAndCatchUpPairInOnePlan()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string audio = WriteTrack(folder, "ABC-001", 120);
+        string video = Path.Combine(folder, "ABC-002.mp4");
+        File.Copy(await Video.VideoTempoTests.MakeVideoAsync(".mp4"), video);
+        string output = TestMediaFixture.NewFolder();
+        var preview = new AudioTempoViewModel([folder], false, output)
+        {
+            TempoText = "120", AllowCatchUp = true, DeleteOriginals = true
+        };
+        await preview.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.True(preview.HasAudioGraphics);
+        Assert.Empty(preview.Issues);
+        var pair = Assert.Single(preview.Rows, row => row.Format == "WAV");
+        var movie = Assert.Single(preview.Rows, row => row.Format == "MP4");
+        Assert.True(movie.Approval!.Included);
+        Assert.Equal("—", movie.Maximum);
+        Assert.True(pair.Row.UsedCatchUp);
+        Assert.False(pair.Approval!.Included);
+        Assert.Equal(video, Assert.Single(preview.BuildPlan()!.Rows).Source);
+        pair.Approval.Included = true;
+        var plan = Assert.IsType<AudioGainPlan>(preview.BuildPlan());
+        var recovery = new RecoveryStore(TestMediaFixture.NewFolder());
+        var service = new AudioGainService(recovery);
+        var interrupt = new SynchronousProgress<ConversionProgress>(progress =>
+        {
+            if (progress.ActivitySource == video && progress.ActivityLabel == "Processing")
+                throw new IOException("Worker interrupted.");
+        });
+        await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(plan, interrupt));
+        Assert.False(File.Exists(audio));
+        Assert.True(File.Exists(video));
+        var job = Assert.Single(recovery.Find());
+        Assert.Equal("Change Tempo", job.Action);
+        var result = await service.ResumeAsync(job);
+        Assert.Equal(2, result.Succeeded);
+        Assert.False(File.Exists(video));
+        Assert.True(File.Exists(Path.Combine(output, "ABC-001 (Tempo 120%).cdg")));
+        Assert.True(File.Exists(Path.Combine(output, "ABC-002 (Tempo 120%).mp4")));
+        Assert.Empty(recovery.Find());
     }
 
     [Fact]
@@ -172,7 +261,7 @@ public class AudioTempoViewModelTests
         };
         Assert.True(await model.CheckForRecoveryAsync());
         Assert.True(model.SelectedOperation?.IsAudioTempo);
-        Assert.Equal("Audio Tempo Report", model.LastReport!.ReportType);
+        Assert.Equal("Tempo Report", model.LastReport!.ReportType);
         Assert.Equal("Succeeded", Assert.Single(model.LastReport.Entries).Status);
         Assert.Empty(recovery.Find());
     }

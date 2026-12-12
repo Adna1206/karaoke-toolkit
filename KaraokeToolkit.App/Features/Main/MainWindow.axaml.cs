@@ -48,7 +48,7 @@ public partial class MainWindow : Window
         model.RipDiscAsync = async () =>
         {
             var dialog = new DiscRipWindow();
-            var rip = new DiscRipViewModel(model.Options, model.OverwritePolicy, resolve: (conflict, token) => OutputConflictDialog.ShowAsync(dialog, conflict, token));
+            var rip = new DiscRipViewModel(model.Options, model.OverwritePolicy, resolveConflicts: (conflicts, token) => OutputConflictReviewWindow.ShowAsync(dialog, conflicts, token));
             dialog.DataContext = rip;
             await ModalDialog.ShowAsync(dialog, this);
             return rip.Result;

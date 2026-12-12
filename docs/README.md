@@ -16,8 +16,7 @@ the current checkout. [Planned work](todo.md) is a backlog, not implemented beha
 | [Tagging](user/tagging.md) | Filename patterns, editable previews, supported formats and tag verification |
 | [Normalize Audio Gain](user/audio-gain.md) | Batch loudness matching, peak normalization, fixed gain and output copies |
 | [Change Audio Key](user/audio-gain.md#change-audio-key) | Shift pitch for loose audio, karaoke ZIPs, MP4 and AVI while preserving tempo |
-| [Change Tempo for Audio+G](user/audio-gain.md#change-tempo-for-audiog) | Change playback tempo with a per-track CDG timing preview |
-| [Change Tempo for Video](user/audio-gain.md#change-tempo-for-video) | Retime MP4 and AVI karaoke videos while preserving audio pitch |
+| [Change Tempo](user/audio-gain.md#change-tempo) | Retime Audio+G tracks, karaoke ZIPs and MP4 or AVI videos in one batch while preserving pitch |
 | [Key and tempo output options](user/audio-gain.md#output-folders-and-originals) | Suffixed names, per-input folders, shared destinations and original deletion |
 | [Recipes](user/recipes.md) | Saved multi-step operations, step settings, chaining and execution |
 | [Crash recovery](user/crash-recovery.md) | Saved runs, workflow continuation, transaction guarantees and limits |

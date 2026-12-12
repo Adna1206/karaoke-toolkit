@@ -13,7 +13,7 @@ internal sealed record AudioGainItem(string Source, string? SourceHash = null, s
     [JsonIgnore] internal CdgTempoCommands? Commands { get; init; }
     [JsonIgnore] internal string? AudioFormat { get; init; }
     [JsonIgnore] internal TimeSpan? VideoDuration { get; init; }
-    // In Replace mode a null member means that this output did not exist at approval.
+    // A null member means the output was absent at preview or conflict review.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string?[]? ApprovedTargets { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -25,6 +25,8 @@ public sealed class AudioGainScan
     internal AudioGainScan(string[] inputs, AudioGainItem[] items) => (Inputs, Items) = (inputs, items);
     internal string[] Inputs { get; }
     internal AudioGainItem[] Items { get; }
+    public bool HasAudioGraphics => Items.Any(item => !VideoTempoMedia.IsSupportedPath(item.Source));
+    internal IReadOnlySet<string>? SelectedFiles { get; init; }
 }
 
 public sealed partial class AudioGainService
@@ -157,8 +159,8 @@ public sealed partial class AudioGainService
     private static string CheckOutputFolder(AudioGainScan scan, string? outputFolder, OverwritePolicy policy,
         bool adjusted, bool deleteOriginals)
     {
-        if (policy is not (OverwritePolicy.Fail or OverwritePolicy.Skip or OverwritePolicy.Replace))
-            throw new ArgumentException("Choose Fail, Skip or Replace for existing output copies.");
+        if (!Enum.IsDefined(policy))
+            throw new ArgumentException("Choose a valid policy for existing output copies.");
         if (deleteOriginals && !adjusted)
             throw new ArgumentException("Delete originals is available for key and tempo changes.");
         if (adjusted && outputFolder == null)
@@ -175,10 +177,13 @@ public sealed partial class AudioGainService
         return folder;
     }
 
-    private static void CheckConflicts(AudioGainRow[] rows, AudioGainItem[] items, OverwritePolicy policy)
+    private static void CheckConflicts(AudioGainRow[] rows, AudioGainItem[] items, OverwritePolicy policy,
+        IReadOnlySet<string>? selectedFiles = null)
     {
         var sources = items.SelectMany(item => item.Graphics == null ? new[] { item.Source } : [item.Source, item.Graphics])
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // A blocked group may have more selected files than its single preview row can represent.
+        if (selectedFiles != null) sources.UnionWith(selectedFiles);
         var duplicates = rows.Where(CanApply).SelectMany(Outputs).GroupBy(p => p, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < rows.Length; i++)
@@ -191,9 +196,11 @@ public sealed partial class AudioGainService
                 rows[i] = row with { Status = AudioGainStatus.Blocked, Message = "Multiple inputs target the same output." };
             else if (Outputs(row).Any(Directory.Exists))
                 rows[i] = row with { Status = AudioGainStatus.Blocked, Message = "An output path is an existing folder." };
-            else if (policy != OverwritePolicy.Replace && Outputs(row).Any(File.Exists))
+            else if (policy is OverwritePolicy.Fail or OverwritePolicy.Skip && Outputs(row).Any(File.Exists))
                 rows[i] = row with { Status = policy == OverwritePolicy.Skip ? AudioGainStatus.Skipped : AudioGainStatus.Blocked,
                     Message = "An output file already exists." };
+            else if (policy == OverwritePolicy.Ask && Outputs(row).Any(File.Exists))
+                rows[i] = row with { Message = row.Message + " Review existing outputs at the end." };
             else if (policy == OverwritePolicy.Replace && Outputs(row).Any(File.Exists))
                 rows[i] = row with { Message = row.Message + " Existing output will be replaced." };
         }

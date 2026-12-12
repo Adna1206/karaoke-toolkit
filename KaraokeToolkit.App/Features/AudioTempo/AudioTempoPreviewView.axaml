@@ -14,21 +14,24 @@
           <TextBlock Text="{Binding TempoHelp}"
                      TextWrapping="Wrap" Opacity="0.8" FontSize="{DynamicResource SmallTextSize}"/>
         </StackPanel>
-        <StackPanel Spacing="5" IsVisible="{Binding !IsVideo}">
-          <TextBlock Text="Timing tolerance (ms)"/>
-          <TextBox Text="{Binding ToleranceText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Timing tolerance (ms)"/>
+        <StackPanel Spacing="10" IsVisible="{Binding HasAudioGraphics}">
+          <Separator Margin="0,4"/>
+          <TextBlock Classes="heading3" Text="CDG timing"/>
+          <StackPanel Spacing="5">
+            <TextBlock Text="Timing tolerance (ms)"/>
+            <TextBox Text="{Binding ToleranceText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Timing tolerance (ms)"/>
+          </StackPanel>
+          <StackPanel Spacing="5">
+            <CheckBox Content="Allow catch-up" IsChecked="{Binding AllowCatchUp}"/>
+            <TextBlock Text="Catch-up can draw graphics late. Check each catch-up track individually. Select all includes ready videos and tracks within tolerance."
+                       TextWrapping="Wrap" Opacity="0.8" FontSize="{DynamicResource SmallTextSize}"/>
+          </StackPanel>
+          <StackPanel Spacing="5" IsVisible="{Binding AllowCatchUp}">
+            <TextBlock Text="Maximum delay (ms)"/>
+            <TextBox Text="{Binding MaximumDelayText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Maximum delay (ms)"/>
+          </StackPanel>
         </StackPanel>
-        <StackPanel Spacing="5" IsVisible="{Binding !IsVideo}">
-          <CheckBox Content="Allow catch-up" IsChecked="{Binding AllowCatchUp}"/>
-          <TextBlock Text="Catch-up can draw graphics late. Check each catch-up track you want to include. Select all covers tracks within the timing tolerance."
-                     TextWrapping="Wrap" Opacity="0.8" FontSize="{DynamicResource SmallTextSize}"/>
-        </StackPanel>
-        <TextBlock IsVisible="{Binding IsVideo}" Text="MP4 and AVI with one video stream and one audio stream. Videos with separate subtitles are blocked for review."
-                   TextWrapping="Wrap" Opacity="0.8" FontSize="{DynamicResource SmallTextSize}"/>
-        <StackPanel Spacing="5" IsVisible="{Binding AllowCatchUp}">
-          <TextBlock Text="Maximum delay (ms)"/>
-          <TextBox Text="{Binding MaximumDelayText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Maximum delay (ms)"/>
-        </StackPanel>
+        <Separator Margin="0,4"/>
         <StackPanel Spacing="5">
           <TextBlock Text="Output folder"/>
           <TextBlock Text="{Binding OutputFolderLabel}" TextWrapping="Wrap" Opacity="0.8"/>
@@ -37,26 +40,21 @@
         </StackPanel>
         <CheckBox Content="Delete originals" IsChecked="{Binding DeleteOriginals}"
                   ToolTip.Tip="Deletes originals after the adjusted files are verified."/>
-        <StackPanel Spacing="5">
-          <TextBlock Text="Existing output files"/>
-          <ComboBox ItemsSource="{Binding OverwritePolicies}" SelectedItem="{Binding Overwrite}"
-                    HorizontalAlignment="Stretch" AutomationProperties.Name="Existing output files"/>
-        </StackPanel>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>
       <StackPanel Orientation="Horizontal" Spacing="12">
-        <CheckBox Content="Show timing details" IsChecked="{Binding ShowTimingDetails}" IsVisible="{Binding !IsVideo}"/>
+        <CheckBox Content="Show timing details" IsChecked="{Binding ShowTimingDetails}" IsVisible="{Binding HasAudioGraphics}"/>
         <Button Content="Refresh" Command="{Binding RefreshCommand}"/>
       </StackPanel>
     </previews:OperationPreviewLayout.PreviewActions>
     <previews:OperationPreviewLayout.PreviewContent>
-      <vm:TempoPreviewTable Items="{Binding Rows}" Selection="{Binding Selection}"
+      <vm:TempoPreviewTable HasAudioGraphics="{Binding HasAudioGraphics}" Items="{Binding Rows}" Selection="{Binding Selection}"
                             ShowTimingDetails="{Binding ShowTimingDetails}"
                             TableName="Tempo preview" IsEnabled="{Binding !IsBusy}"/>
     </previews:OperationPreviewLayout.PreviewContent>
     <previews:OperationPreviewLayout.IssuesContent>
-      <vm:TempoPreviewTable Items="{Binding Issues}" ShowTimingDetails="{Binding ShowTimingDetails}"
+      <vm:TempoPreviewTable HasAudioGraphics="{Binding HasAudioGraphics}" Items="{Binding Issues}" ShowTimingDetails="{Binding ShowTimingDetails}"
                             TableName="Skipped items" IsEnabled="{Binding !IsBusy}"/>
     </previews:OperationPreviewLayout.IssuesContent>
     <previews:OperationPreviewLayout.FooterActions>

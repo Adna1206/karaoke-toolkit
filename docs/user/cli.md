@@ -310,7 +310,9 @@ Inputs can include loose audio, single-track karaoke ZIPs, MP4, AVI and folders.
 `--semitones` takes a whole number from −12 to +12. Remove `--dry-run` to
 publish suffixed copies in the specified folder and keep the originals.
 With `--json`, planning returns `AudioKeyPreview` rows.
-See [Change Audio Key](audio-gain.md#change-audio-key).
+For example, shifting down two semitones produces `ABC-001 (Key -2 st).zip`.
+See [Change Audio Key](audio-gain.md#change-audio-key). Use the desktop
+[Change Tempo](audio-gain.md#change-tempo) preview to approve or resume tempo changes.
 
 ## Disc commands
 

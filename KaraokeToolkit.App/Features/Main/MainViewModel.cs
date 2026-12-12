@@ -385,6 +385,8 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             var favouriteIds = store.LoadFavouriteOperations().ToHashSet(StringComparer.Ordinal);
             if (favouriteIds.Contains(OperationCatalog.Get(Action.FlattenAllLayers).Identifier))
                 favouriteIds.Add(OperationCatalog.Get(Action.FlattenOneLayer).Identifier);
+            if (favouriteIds.Contains(nameof(Action.ChangeVideoTempo)))
+                favouriteIds.Add(nameof(Action.ChangeAudioTempo));
             foreach (var operation in Operations) operation.IsFavourite = operation.Available && favouriteIds.Contains(operation.Id);
         }
         catch (Exception e) { Status = "Could not load options: " + e.Message; }

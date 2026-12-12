@@ -13,6 +13,9 @@ public sealed partial class TempoPreviewTable : UserControl
         AvaloniaProperty.Register<TempoPreviewTable, PreviewSelection?>(nameof(Selection));
     public static readonly StyledProperty<string> TableNameProperty =
         AvaloniaProperty.Register<TempoPreviewTable, string>(nameof(TableName), "");
+    public static readonly StyledProperty<bool> HasAudioGraphicsProperty =
+        AvaloniaProperty.Register<TempoPreviewTable, bool>(nameof(HasAudioGraphics));
+    public bool HasAudioGraphics { get => GetValue(HasAudioGraphicsProperty); set => SetValue(HasAudioGraphicsProperty, value); }
     public static readonly StyledProperty<bool> ShowTimingDetailsProperty =
         AvaloniaProperty.Register<TempoPreviewTable, bool>(nameof(ShowTimingDetails));
 

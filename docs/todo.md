@@ -32,7 +32,7 @@
 
 - [ ] **Check Audio+G tempo changes in karaoke players** — review representative
   exports with dense lyric wipes, including the default 20 ms tolerance and
-  opt-in catch-up. See [Change Tempo for Audio+G](user/audio-gain.md#change-tempo-for-audiog).
+  opt-in catch-up. See [CDG timing](user/audio-gain.md#cdg-timing).
 
 - [ ] **Stem extraction** — separate a song locally into vocal and instrumental
   WAV files for lyric timing and backing tracks. Preserve the original audio

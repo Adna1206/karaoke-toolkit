@@ -3,7 +3,7 @@ using KaraokeToolkit.Core.Recovery;
 namespace KaraokeToolkit.Core.Conversion;
 
 /// <summary>Collects one run's verified outputs and pending listings for the desktop review.</summary>
-internal sealed class ConversionConflictReview(string journal)
+internal sealed class ConversionConflictReview(string stagingRoot)
 {
     private sealed record StagedOutput(string Path, string Hash);
     private sealed record DeferredOutput(string Destination, TransactionObservation Observation,
@@ -20,7 +20,21 @@ internal sealed class ConversionConflictReview(string journal)
     internal IEnumerable<OutputConflict> Conflicts => deferred.Values.Select(item => item.Conflict)
         .Concat(listings.Values.Select(item => item.Conflict).OfType<OutputConflict>());
 
-    internal void Decide(OutputConflict conflict, ConflictDecision decision) => decisions.Add(conflict, decision);
+    internal static async Task<bool> ResolveAsync(IReadOnlyList<ConversionConflictReview> reviews,
+        ResolveOutputConflicts resolve, CancellationToken token)
+    {
+        var pending = reviews.SelectMany(review => review.Conflicts.Select(conflict => (review, conflict))).ToArray();
+        if (pending.Length == 0) return true;
+        IReadOnlyList<ConflictDecision>? choices;
+        try { choices = await resolve(pending.Select(item => item.conflict).ToArray(), token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
+        if (choices == null || token.IsCancellationRequested) return false;
+        if (choices.Count != pending.Length || choices.Any(choice => choice is not (ConflictDecision.Skip or ConflictDecision.Replace)))
+            throw new InvalidOperationException("Choose Skip or Replace for every output group.");
+        for (int i = 0; i < pending.Length; i++)
+            pending[i].review.decisions.Add(pending[i].conflict, choices[i]);
+        return true;
+    }
 
     internal void DeferIfConflicting(string source, string destination, FileTransaction transaction,
         IReadOnlyList<string> outputs, string[] retired, string message, CancellationToken token, string? warning = null)
@@ -29,9 +43,9 @@ internal sealed class ConversionConflictReview(string journal)
         string[] existing = observation.Targets.Where(pair => pair.Value != null).Select(pair => pair.Key).ToArray();
         if (existing.Length == 0) return;
 
-        // Disposable staging stays under the run checkpoint. An interruption before
-        // publication can regenerate it from the remaining sources on recovery.
-        string staging = Path.Combine(Path.GetDirectoryName(journal)!, "review-" + Guid.NewGuid().ToString("N"));
+        // Each batch owns its disposable staging. Recoverable runs can regenerate
+        // unpublished groups from their original sources after an interruption.
+        string staging = Path.Combine(stagingRoot, "review-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         var files = new List<StagedOutput>();
         foreach (string output in outputs)
@@ -53,6 +67,8 @@ internal sealed class ConversionConflictReview(string journal)
             throw new OutputSkippedException();
 
         using var transaction = new FileTransaction(item.Destination, item.Verification);
+        foreach (string path in item.Observation.Inputs.Keys.Concat(item.Observation.Targets.Keys))
+            RunSession.CheckPlainPath(path);
         transaction.RestoreObservation(item.Observation);
         var outputs = new List<string>();
         foreach (var file in item.Outputs)

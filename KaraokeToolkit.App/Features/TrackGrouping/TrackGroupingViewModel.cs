@@ -157,7 +157,7 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
                         TrackGroupingPlanningStage.CheckingDestinations => "Checking item destinations",
                         TrackGroupingPlanningStage.CheckingConflicts => "Checking grouping conflicts",
                         _ => "Preparing preview"
-                    }, completed, total));
+                    }, completed, total), skipOccupiedGroups: true);
                 report("Preparing preview", 0, 0);
                 var tree = DestinationPreview.Build(plan.Items.Select(item => new DestinationPreviewItem(item.Source,
                     item.Destination, item.DestinationRoot ?? destination, item.IsDirectory, TrackGroupingPlanner.ApprovalGroup(item))),

@@ -29,12 +29,13 @@ public class OperationSectionTests
             OperationId.CleanUpFilenames, OperationId.ChangeTrackIdSeparator,
             OperationId.TagKaraoke, OperationId.RenameByPattern
         }, namesAndTags.Operations.Select(operation => operation.Definition.Operation!.Value));
-        Assert.Equal(new[] { OperationId.NormalizeAudioGain, OperationId.ChangeAudioKey, OperationId.ChangeAudioTempo, OperationId.ChangeVideoTempo },
+        Assert.Equal(new[] { OperationId.NormalizeAudioGain, OperationId.ChangeAudioKey, OperationId.ChangeAudioTempo },
             audioTools.Operations.Select(operation => operation.Definition.Operation!.Value));
         Assert.Equal(new[]
         {
             OperationId.GroupByTrackId, OperationId.GroupByDiscId, OperationId.OrganizeFiles, OperationId.FlattenOneLayer
         }, organization.Operations.Select(operation => operation.Definition.Operation!.Value));
+        Assert.Equal("Change Tempo", Assert.Single(audioTools.Operations, operation => operation.IsAudioTempo).Label);
         Assert.Equal("Group by Alphabet", Assert.Single(organization.Operations, operation => operation.IsOrganizer).Label);
         Assert.Contains(OperationDefinitions.All, definition => definition.Operation == OperationId.OrganizeFolders && definition.CanUseInRecipes);
         Assert.Equal("Flatten Folders", Assert.Single(organization.Operations, operation => operation.IsFlatten).Label);

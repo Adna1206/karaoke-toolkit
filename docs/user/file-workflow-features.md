@@ -102,12 +102,19 @@ view shows completed items out of the batch total once processing starts.
 
 ## Review existing conversion outputs
 
-With **Skip existing outputs**, a conversion skips the whole track when a
-known output is already present. Output names determined during conversion are
-checked before publication.
+**Settings → General → Existing output files (including CUE/TXT)** applies to
+standalone desktop conversions, archive extraction and repacking, Audio Tools
+and disc ripping. The default is **Ask at end of batch**. Each track and its
+companion files share one decision.
 
-Set **Existing output files (including CUE/TXT)** to **Ask each time** in Settings.
-Standalone desktop conversions publish outputs without conflicts as they finish.
+| Choice | When an output already exists |
+| --- | --- |
+| Ask at end of batch | Review all conflicting groups together after processing. |
+| Skip existing outputs | Keep the existing group and report a skip. |
+| Replace existing outputs | Replace the existing files after verification. |
+| Fail — keep existing files | Report the affected group as failed and continue with safe groups. |
+
+With **Ask at end of batch**, operations publish outputs without conflicts as they finish.
 They keep new outputs with conflicts in temporary staging. At the end, one review
 lists the conflicting groups across the selected folders, including existing
 automatic CUE or TXT outputs where applicable. Select individual groups to
@@ -119,6 +126,10 @@ Matching outputs for one track are kept together. **Cancel operation**
 discards unpublished work and keeps completed changes. If a source or an
 observed destination changes while the review is open, publication of that
 group fails and the affected files are kept in place.
+
+Moves, renames and grouping protect occupied destinations even with **Replace**
+selected. The desktop skips isolated occupied groups and shows structural
+conflicts in the preview. [Recipes](recipes.md) save their own step policies.
 
 ## Repack ZIP for Compatibility
 
@@ -239,11 +250,6 @@ files for approval.
 audio and CDG entries in a supported single-track ZIP the new ZIP's base name.
 The preview shows the proposed member names. Extras such as artwork keep
 their original names and contents.
-
-This replaces the separate Add and Remove operations. Use the combined
-operation when recreating affected favourites, scripts and recipe steps.
-Desktop removes unrecognized favourites from the saved list when it loads
-the operation and recipe lists.
 
 ## Rename by Filename Pattern
 

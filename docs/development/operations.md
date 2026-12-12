@@ -51,12 +51,12 @@ and records its own ID after deletion succeeds.
 
 1. Add a new `OperationId`; persist its name, never its numeric value.
 2. Add its shared requirements and capabilities to `OperationCatalog`.
-3. Explicitly expose or exclude it in `CliOperationCatalog`.
+3. Explicitly expose or exclude it in both `CliOperationCatalog` and `McpOperationCatalog`.
 4. Add the engine route and relevant interface metadata/setting validation.
    Recipe support is an independent choice in `RecipeOperations`.
 5. Extend the relevant contracts and adapter tests.
 
-Core's catalogue and CLI's registration use exhaustive enum switches. Their projects
+Core, CLI and MCP catalogues use exhaustive enum switches. Their projects
 treat **CS8509 as an error**, so adding an enum entry without accounting for it fails
 compilation. There is intentionally no catch-all that could hide a new named entry.
 Only the unnamed-numeric-value warning CS8524 is suppressed locally; public lookup
@@ -99,14 +99,12 @@ accepts MP4 and AVI with one audio stream. CLI and MCP requests use an explicit
 `OutputFolder` and preserve originals when starting a new run.
 See [Change Audio Key](../user/audio-gain.md#change-audio-key).
 
-`ChangeAudioTempo` is a desktop operation with an approved tempo preview. It
-retimes the matching CDG and audio together and uses the audio adjustment
-publication and recovery workflow. Recovery is available from the desktop.
-See [Change Tempo for Audio+G](../user/audio-gain.md#change-tempo-for-audiog).
-
-`ChangeVideoTempo` uses the same desktop preview and recovery workflow with
-video stream checks and estimated durations. It exports approved MP4 and AVI
-copies. See [Change Tempo for Video](../user/audio-gain.md#change-tempo-for-video).
+`ChangeAudioTempo` identifies the desktop **Change Tempo** operation. One
+approved plan can include loose Audio+G pairs, karaoke ZIPs, MP4s and AVIs.
+Each row carries its CDG schedule details or its video timing. The desktop
+resolves existing `ChangeVideoTempo` favourites and recovery jobs to the same
+entry. Video-only checkpoints retain their original identity. Both IDs are
+excluded from CLI, MCP and recipes. See [Change Tempo](../user/audio-gain.md#change-tempo).
 
 Desktop key and tempo plans save final output paths and the approved
 `DeleteOriginals` choice. Each output defaults to its input directory. For a
@@ -149,7 +147,8 @@ eligible empty-folder cleanup. Fixed depths above one and the all-levels mode
 use `FlattenAllLayers` in recovery because the saved plan contains the final
 paths. CLI and MCP use `flatten-folders` with `OperationRequest.FlattenLevels`.
 The fixed-scope `FlattenOneLayer` and `FlattenAllLayers` recipe identities
-keep their existing scopes.
+keep their existing scopes. MCP permits `FlattenAllLayers` in recipes and
+recovery without registering a second standalone command.
 
 ## Persistence and disc ripping
 

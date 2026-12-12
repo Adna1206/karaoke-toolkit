@@ -59,7 +59,10 @@ Ripping shares the automatic CUE/TXT preference, configured only in General.
 After successful tracks are published, BIN output generates a
 CUE sheet and TXT listing; Audio+G and ZIP generate a TXT listing. Reports describe
 the matching files in the destination folder and use the usual existing-file policy,
-including Ask/Skip/Replace. Metadata failures leave completed tracks intact.
+including **Ask at end of batch**, Skip, Replace and Fail. With Ask, one
+desktop review covers captured tracks and existing CUE/TXT files. The app
+generates listings after applying the track choices. Metadata failures leave
+completed tracks intact.
 Failed tracks cannot overwrite existing outputs. Cancellation kills the owned
 process and discards unpublished staging; completed tracks remain. Temporary images
 are removed on normal completion, failure and cancellation. A hard app crash can leave

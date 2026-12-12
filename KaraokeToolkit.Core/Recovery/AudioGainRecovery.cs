@@ -11,8 +11,8 @@ internal static class AudioGainRecovery
     internal static void Validate(WorkflowData data)
     {
         bool key = data.OperationId == OperationId.ChangeAudioKey;
-        bool video = data.OperationId == OperationId.ChangeVideoTempo;
-        bool tempo = video || data.OperationId == OperationId.ChangeAudioTempo;
+        bool videoOnly = data.OperationId == OperationId.ChangeVideoTempo;
+        bool tempo = videoOnly || data.OperationId == OperationId.ChangeAudioTempo;
         if (data.OperationId is not (OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey or
                 OperationId.ChangeAudioTempo or OperationId.ChangeVideoTempo) ||
             key != (data.KeyOptions != null) || tempo != (data.TempoOptions != null) ||
@@ -20,7 +20,7 @@ internal static class AudioGainRecovery
             (data.GainUseInputFolders || data.GainDeleteOriginals) && !data.NameAdjustedCopies ||
             data.GainItems is not { Length: > 0 } items || data.GainRows is not { } rows || rows.Length != items.Length ||
             data.GainOptions == null || data.GainResults == null || data.VerificationMode != RecoveryVerificationMode.XxHash128 ||
-            data.GainPolicy is not (OverwritePolicy.Fail or OverwritePolicy.Skip or OverwritePolicy.Replace))
+            !Enum.IsDefined(data.GainPolicy))
             throw new IOException("Invalid audio gain checkpoint.");
         data.GainOptions.Validate();
         data.KeyOptions?.Validate();
@@ -40,10 +40,12 @@ internal static class AudioGainRecovery
             if (!AudioGainService.CanApply(row)) continue;
             string? folder = Path.GetDirectoryName(item.Source);
             string destination = data.GainUseInputFolders ? folder! : root;
-            bool videoKey = key && VideoTempoMedia.IsSupportedPath(item.Source);
+            bool video = VideoTempoMedia.IsSupportedPath(item.Source);
+            bool videoKey = key && video;
             if (folder == null || !data.NameAdjustedCopies && InputSelection.Paths.Equals(folder, root) ||
                 !data.Roots.Contains(folder, InputSelection.Paths) ||
-                (video ? !VideoTempoMedia.IsSupportedPath(item.Source) :
+                videoOnly && !video ||
+                !(tempo && video) && (
                     !videoKey && !AudioGainService.Extensions.Contains(Path.GetExtension(item.Source), StringComparer.OrdinalIgnoreCase) ||
                     item.Measurement is not { DurationUs: > 0 }) ||
                 !RecoveryFingerprint.IsValid(item.SourceHash ?? "", data.VerificationMode) ||
@@ -51,7 +53,7 @@ internal static class AudioGainRecovery
                 throw new IOException("Invalid saved audio gain output.");
             bool validAdjustment = data.OperationId switch
             {
-                OperationId.ChangeVideoTempo => ValidVideoTempo(data, item, row),
+                OperationId.ChangeVideoTempo or OperationId.ChangeAudioTempo when video => ValidVideoTempo(data, item, row),
                 OperationId.ChangeAudioTempo => row.VideoTiming == null && ValidTempo(data, item, row),
                 OperationId.ChangeAudioKey => row.VideoTiming == null && row.Timing == null && row.GainDb == null &&
                     item.Measurement!.Samples > 0 && row.Semitones is not (null or 0) && row.Semitones == data.KeyOptions!.Semitones &&
@@ -59,6 +61,8 @@ internal static class AudioGainRecovery
                 _ => row.VideoTiming == null && row.Timing == null && row.Semitones == null &&
                     row.GainDb is double gain && double.IsFinite(gain)
             };
+            if (data.GainPolicy == OverwritePolicy.Ask && item.ApprovedTargets != null && !ValidTargets(data, item, row))
+                throw new IOException("Invalid saved output conflict.");
             if (!validAdjustment) throw new IOException("Invalid saved audio adjustment.");
             if (item.Graphics == null ? row.GraphicsOutput != null : AudioGainService.IsZip(item.Source) ||
                 !InputSelection.Paths.Equals(Path.GetDirectoryName(item.Graphics), folder) ||
@@ -109,7 +113,7 @@ internal static class AudioGainRecovery
     }
 
     private static bool ValidVideoTempo(WorkflowData data, AudioGainItem item, AudioGainRow row) =>
-        data.TempoOptions is { AllowCatchUp: false, TempoPercent: not 100 } options &&
+        data.TempoOptions is { TempoPercent: not 100 } options &&
         row is { Status: AudioGainStatus.Ready, Semitones: null, GainDb: null, Timing: null, GraphicsOutput: null } &&
         item is { Graphics: null, GraphicsHash: null, SlotHash: null } &&
         row.VideoTiming is { } timing && timing.TempoPercent == options.TempoPercent &&
@@ -118,10 +122,12 @@ internal static class AudioGainRecovery
         ValidTempoTargets(data, item, row);
 
     private static bool ValidTempoTargets(WorkflowData data, AudioGainItem item, AudioGainRow row) =>
-        data.GainPolicy == OverwritePolicy.Replace
-            ? item.ApprovedTargets is { } targets && targets.Length == AudioGainService.Outputs(row).Length &&
-                targets.All(hash => hash == null || RecoveryFingerprint.IsValid(hash, data.VerificationMode))
-            : item.ApprovedTargets == null;
+        data.GainPolicy == OverwritePolicy.Replace ? ValidTargets(data, item, row)
+            : data.GainPolicy == OverwritePolicy.Ask || item.ApprovedTargets == null;
+
+    private static bool ValidTargets(WorkflowData data, AudioGainItem item, AudioGainRow row) =>
+        item.ApprovedTargets is { } targets && targets.Length == AudioGainService.Outputs(row).Length &&
+        targets.All(hash => hash == null || RecoveryFingerprint.IsValid(hash, data.VerificationMode));
 
     internal static bool UsesSeparateRetirement(WorkflowData data, AudioGainRow row) =>
         data.GainDeleteOriginals && !InputSelection.Paths.Equals(Path.GetDirectoryName(row.Source), Path.GetDirectoryName(row.Output));
@@ -170,9 +176,11 @@ internal static class AudioGainRecovery
                 data.GainDeleteOriginals && (retiring || !UsesSeparateRetirement(data, row)))
             .ToDictionary(path => Path.GetFileName(path), path => InputSelection.Paths.Equals(path, item.Source)
                 ? item.SourceHash : item.GraphicsHash, InputSelection.Paths);
+        bool canReplace = data.GainPolicy == OverwritePolicy.Replace ||
+            data.GainPolicy == OverwritePolicy.Ask && item.ApprovedTargets != null;
         if (journal.DestinationSubfolder != null || journal.Outputs == null || !journal.Outputs.Select(o => o?.Name).SequenceEqual(names, InputSelection.Paths) ||
             journal.Backups == null || journal.Backups.Any(b => b == null || !originals.ContainsKey(b.Name) &&
-                (data.GainPolicy != OverwritePolicy.Replace || !names.Contains(b.Name, InputSelection.Paths))) ||
+                (!canReplace || !names.Contains(b.Name, InputSelection.Paths))) ||
             originals.Any(original => !journal.Backups.Any(b => InputSelection.Paths.Equals(b.Name, original.Key) && b.Hash == original.Value)))
             throw new IOException("Interrupted publication differs from the saved audio gain plan.");
         if (journal.VerificationMode != data.VerificationMode.ToString())
@@ -184,7 +192,7 @@ internal static class AudioGainRecovery
             var replaced = journal.Backups.Where(backup => !originals.ContainsKey(backup.Name)).ToArray();
             if (replaced.Length != expected.Count ||
                 replaced.Any(backup => !expected.TryGetValue(backup.Name, out string? hash) || hash != backup.Hash))
-                throw new IOException("A transaction backup differs from the approved tempo replacement.");
+                throw new IOException("A transaction backup differs from the approved replacement.");
         }
     }
 }

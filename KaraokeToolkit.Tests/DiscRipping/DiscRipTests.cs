@@ -11,6 +11,32 @@ namespace KaraokeToolkit.Tests.DiscRipping;
 
 public class DiscRipTests
 {
+    [Fact]
+    public async Task ReviewsDiscTracksAndListingsTogetherAfterCapture()
+    {
+        var reader = new FakeReader();
+        string folder = TestMediaFixture.NewFolder();
+        var request = Request(reader, folder) with { Tracks = [1, 2], Options = Options with { AutoCreateCueText = true } };
+        string existing = Path.Combine(folder, "DISC-01.bin");
+        string listing = Path.Combine(folder, new DirectoryInfo(folder).Name + ".txt");
+        File.WriteAllText(existing, "replace");
+        File.WriteAllText(listing, "keep");
+        int reviews = 0;
+        var result = await new DiscRipService(reader).RunAsync(request, OverwritePolicy.Ask, resolveConflicts: (groups, _) =>
+        {
+            reviews++;
+            Assert.Equal(new[] { 1, 2 }, reader.ReadTracks);
+            Assert.True(File.Exists(Path.Combine(folder, "DISC-02.bin")));
+            Assert.Equal(new[] { existing, listing }, groups.SelectMany(group => group.ExistingFiles));
+            return Task.FromResult<IReadOnlyList<ConflictDecision>?>([ConflictDecision.Replace, ConflictDecision.Skip]);
+        });
+        Assert.Equal(1, reviews);
+        Assert.Equal(2, result.Succeeded);
+        Assert.Equal(150 * 2448, new FileInfo(existing).Length);
+        Assert.Equal("keep", File.ReadAllText(listing));
+        Assert.Empty(Directory.GetDirectories(folder, ".karaoke-job-*"));
+    }
+
     [Theory]
     [InlineData(RipFormat.Bin, true, true)]
     [InlineData(RipFormat.Bin, false, false)]

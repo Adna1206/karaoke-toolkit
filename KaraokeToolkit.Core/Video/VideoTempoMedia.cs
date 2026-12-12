@@ -43,25 +43,32 @@ internal static class VideoTempoMedia
         var video = source.PrimaryVideoStream!;
         string videoEncoder = avi ? "mpeg4" : await VideoEncoderService.ChooseH264Async(executable, token);
         int audioBitrate = VideoEncoderService.SelectAudioBitrateKbps(audio.CodecName, audio.BitRate / 1000.0, 192);
-        var decoded = await AudioGainMedia.MeasureLengthAsync(input, audio.SampleRateHz, token);
+        // Materialize timestamp gaps before counting or stretching samples. Keep the initial offset separate.
+        const string timeline = "aresample=async=1:min_hard_comp=0.001";
+        var decoded = await AudioGainMedia.MeasureLengthAsync(input, audio.SampleRateHz, token, timeline);
         long samples = AudioGainMedia.TempoSampleCount(decoded.Samples, tempoPercent);
         string speed = (tempoPercent / 100m).ToString("0.###", CultureInfo.InvariantCulture);
-        // Scale the cadence too so a constant-rate source keeps its frames on the new timeline.
+        // AVI requires a fixed cadence. MP4 can retain individual frame timestamps.
         double fps = Math.Round(video.FrameRate * (double)tempoPercent / 100, 3);
         if (fps <= 0) throw new InvalidDataException("Video has no usable frame rate.");
         string rate = fps.ToString("0.###", CultureInfo.InvariantCulture);
+        string cadence = avi ? $",fps={rate}" : "";
         string bitrate = Math.Clamp(video.BitRate / 1000, 1500, 30000).ToString(CultureInfo.InvariantCulture) + "k";
         var arguments = new List<string>
         {
             "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-n",
             "-copyts", "-start_at_zero", "-protocol_whitelist", "file,pipe", "-i", FFmpegRuntime.LocalPath(input),
             "-map", "0:v:0", "-map", "0:a:0", "-map_metadata", "0",
-            "-vf", $"settb=AVTB,setpts=PTS/{speed},fps={rate},pad=ceil(iw/2)*2:ceil(ih/2)*2",
-            "-af", $"atempo={speed},apad=whole_len={samples},atrim=end_sample={samples},asetpts=N/SR/TB+STARTPTS/{speed}",
+            "-vf", $"settb=AVTB,setpts=PTS/{speed}{cadence},pad=ceil(iw/2)*2:ceil(ih/2)*2",
+            "-af", $"{timeline},atempo={speed},apad=whole_len={samples},atrim=end_sample={samples},asetpts=N/SR/TB+STARTPTS/{speed}",
             "-c:v", videoEncoder, "-b:v", bitrate, "-pix_fmt", "yuv420p", "-bf:v", "0",
             "-c:a", avi ? "libmp3lame" : "aac", "-b:a", audioBitrate.ToString(CultureInfo.InvariantCulture) + "k"
         };
-        if (!avi) arguments.AddRange(["-movflags", "+faststart"]);
+        // Avoid inserting leading AVI frames to compensate for the MP3 encoder's priming timestamp.
+        if (avi) arguments.AddRange(["-avoid_negative_ts", "disabled"]);
+        // setpts scales presentation times. Scale packet duration too for the final frame.
+        else arguments.AddRange(["-fps_mode:v", "passthrough", "-enc_time_base:v", "1:60000",
+            "-bsf:v", $"setts=duration=round(DURATION/{speed})", "-movflags", "+faststart"]);
         arguments.Add(FFmpegRuntime.LocalPath(output));
         await VideoEncoderService.RunAsync(executable, arguments, folder, token);
 

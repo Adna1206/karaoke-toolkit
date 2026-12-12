@@ -28,7 +28,6 @@ public sealed record OperationDefinition(string Id, Action? Action, string Label
     public bool IsAudioGain => Operation == OperationId.NormalizeAudioGain;
     public bool IsAudioKey => Operation == OperationId.ChangeAudioKey;
     public bool IsAudioTempo => Operation == OperationId.ChangeAudioTempo;
-    public bool IsVideoTempo => Operation == OperationId.ChangeVideoTempo;
     public bool IsFilenameRename => Operation == OperationId.RenameByPattern;
     public bool IsTrackIdSeparator => Operation == OperationId.ChangeTrackIdSeparator;
     // The Core allowlist is authoritative for both the builder and imported recipes.
@@ -36,7 +35,7 @@ public sealed record OperationDefinition(string Id, Action? Action, string Label
     public AlphabeticalOrganizeScope? OrganizeMode { get; init; }
     public FolderFlattenScope? FlattenScope { get; init; }
     public bool IsValidation => Section != OperationSection.Recipes && Action == null && !IsRip && !IsRestore && !IsTagging &&
-        !IsTrackGrouping && !IsDiscGrouping && !IsAudioGain && !IsAudioKey && !IsAudioTempo && !IsVideoTempo && !IsFilenameRename &&
+        !IsTrackGrouping && !IsDiscGrouping && !IsAudioGain && !IsAudioKey && !IsAudioTempo && !IsFilenameRename &&
         OrganizeMode == null && FlattenScope == null;
 }
 

@@ -63,7 +63,10 @@ checked. Use the header checkbox for the whole tree or a file's checkbox for
 an individual item. Related audio and CDG files stay selected together.
 When there are skipped items or conflicts, drag the divider above their panel
 to resize it. Drag it to the bottom to hide the panel and back up to reopen it.
-Resolve conflicts shown in the preview before applying. Applying uses the
+The desktop skips a whole track or folder if its destination is occupied,
+including both members of an audio/CDG pair. Other groups can proceed.
+The General **Replace** setting never replaces a destination folder.
+Resolve structural conflicts such as overlapping folders before applying. Applying uses the
 approved list. A missing source or newly occupied destination skips the affected
 group, and new files enter the list when you refresh. The desktop preview
 defaults to Move, which requires a same-volume

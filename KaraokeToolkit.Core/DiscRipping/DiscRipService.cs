@@ -1,4 +1,5 @@
 using KaraokeToolkit.Core.Execution;
+using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
@@ -28,12 +29,32 @@ public sealed class DiscRipService(IDiscReader reader)
     /// Multi-file track publication uses the transaction journal and rollback safeguards.</remarks>
     public async Task<ConversionResult> RunAsync(DiscRipRequest request, OverwritePolicy policy,
         IProgress<ConversionProgress>? progress = null, CancellationToken token = default,
-        Func<OutputConflict, CancellationToken, Task<ConflictDecision>>? resolve = null)
+        Func<OutputConflict, CancellationToken, Task<ConflictDecision>>? resolve = null, ResolveOutputConflicts? resolveConflicts = null)
     {
         ValidateRequest(request, policy);
-        var tracks = request.Tracks.Select(n => request.Disc.Tracks.Single(t => t.Number == n)).OrderBy(t => t.Number).ToArray();
         string destination = Path.GetFullPath(request.Destination);
+        string? staging = policy == OverwritePolicy.Ask && resolveConflicts != null
+            ? Path.Combine(destination, ".karaoke-job-" + Guid.NewGuid().ToString("N")) : null;
+        try
+        {
+            return await CaptureAsync(request with { Destination = destination }, policy, progress, token, resolve, resolveConflicts,
+                staging == null ? null : new ConversionConflictReview(staging));
+        }
+        finally
+        {
+            if (staging != null) RecoveryWorkspaceCleanup.Delete(staging);
+        }
+    }
+
+    private async Task<ConversionResult> CaptureAsync(DiscRipRequest request, OverwritePolicy policy,
+        IProgress<ConversionProgress>? progress, CancellationToken token,
+        Func<OutputConflict, CancellationToken, Task<ConflictDecision>>? resolve, ResolveOutputConflicts? resolveConflicts,
+        ConversionConflictReview? review)
+    {
+        string destination = request.Destination;
+        var tracks = request.Tracks.Select(n => request.Disc.Tracks.Single(t => t.Number == n)).OrderBy(t => t.Number).ToArray();
         var results = new List<ConversionFileResult>();
+        var pending = new Dictionary<string, int>();
         var watch = Stopwatch.StartNew();
         bool cancelled = false;
         await using var batch = (reader as IDiscBatchReader)?.BeginBatch(request.Disc);
@@ -72,7 +93,13 @@ public sealed class DiscRipService(IDiscReader reader)
                 }
                 transaction.ObserveTargets(outputs);
                 var effective = policy;
-                if (effective == OverwritePolicy.Ask)
+                const string message = "Track read, verified and published.";
+                if (review != null)
+                {
+                    review.DeferIfConflicting(label, destination, transaction, outputs, [], message, token);
+                    effective = OverwritePolicy.Fail;
+                }
+                else if (effective == OverwritePolicy.Ask)
                 {
                     string[] existing = outputs.Select(p => Path.Combine(destination, Path.GetFileName(p))).Where(File.Exists).ToArray();
                     if (existing.Length == 0) effective = OverwritePolicy.Fail;
@@ -88,22 +115,56 @@ public sealed class DiscRipService(IDiscReader reader)
                     }
                 }
                 var committed = transaction.Commit(outputs, [], effective, token);
-                results.Add(new(label, ConversionStatus.Succeeded, committed, "Track read, verified and published."));
+                results.Add(new(label, ConversionStatus.Succeeded, committed, message));
                 Report(100);
+            }
+            catch (ConversionConflictDeferredException)
+            {
+                pending.Add(label, results.Count);
+                results.Add(new(label, ConversionStatus.Cancelled, [], "Cancelled before publication."));
             }
             catch (OperationCanceledException) { results.Add(new(label, ConversionStatus.Cancelled, [], "Cancelled; incomplete track discarded.")); cancelled = true; break; }
             catch (OutputSkippedException) { results.Add(new(label, ConversionStatus.Skipped, [], "Existing output retained.")); }
             catch (Exception error) { results.Add(new(label, ConversionStatus.Failed, [], error.Message)); }
         }
-        // Match conversion metadata preferences and conflict handling after publishing tracks.
-        if (request.Options.AutoCreateCueText && !cancelled && results.Any(r => r.Status == ConversionStatus.Succeeded))
+        string extension = request.Format switch { RipFormat.Bin => ".bin", RipFormat.Zip => ".zip", _ => ".cdg" };
+        bool writeMetadata = request.Options.AutoCreateCueText && !cancelled &&
+            (pending.Count > 0 || results.Any(r => r.Status == ConversionStatus.Succeeded));
+        if (review != null && !cancelled)
         {
-            string extension = request.Format switch { RipFormat.Bin => ".bin", RipFormat.Zip => ".zip", _ => ".cdg" };
+            if (writeMetadata)
+            {
+                try
+                {
+                    review.PlanListing(destination, CueTextService.PlannedTargets(destination, request.Options, extension),
+                        RecoveryVerificationMode.Sha256);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    writeMetadata = false;
+                    results.Add(new(destination, ConversionStatus.Failed, [], "CUE/TXT: " + error.Message) { IsMetadata = true });
+                }
+            }
+            cancelled = token.IsCancellationRequested || !await ConversionConflictReview.ResolveAsync([review], resolveConflicts!, token);
+            review.IsApplying = true;
+            foreach (var (label, index) in pending)
+            {
+                if (cancelled) break;
+                try { results[index] = review.Publish(label, token); }
+                catch (OperationCanceledException) { cancelled = true; }
+                catch (OutputSkippedException) { results[index] = new(label, ConversionStatus.Skipped, [], "Existing output retained."); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                { results[index] = new(label, ConversionStatus.Failed, [], error.Message); }
+            }
+        }
+        // Generate listings only after the track decisions are published.
+        if (writeMetadata && !cancelled && results.Any(r => r.Status == ConversionStatus.Succeeded))
+        {
             try
             {
                 var metadata = await ConversionService.WriteMetadataAsync(destination, request.Options, policy, token, resolve, extension,
                     label => progress?.Report(new(100, 100, tracks.Length, results.Count, $"{label}: {destination}",
-                        watch.Elapsed.ToString(@"hh\:mm\:ss"))));
+                        watch.Elapsed.ToString(@"hh\:mm\:ss"))), review);
                 int first = results.FindIndex(r => r.Status == ConversionStatus.Succeeded);
                 results[first] = results[first] with { Outputs = results[first].Outputs.Concat(metadata.Outputs).ToArray() };
             }

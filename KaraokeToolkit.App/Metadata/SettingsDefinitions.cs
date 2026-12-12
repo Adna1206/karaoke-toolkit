@@ -56,9 +56,9 @@ public sealed class SettingsDefinitions
         "Create track lists and BIN cue sheets after supported conversions or rips. Create CUE/TXT Files is also available on its own.",
         SettingCategory.General);
     public ChoiceSettingDefinition<string> Overwrite { get; } = new(
-        "OverwritePolicy", "Existing output files (including CUE/TXT)", "Ask prompts before replacing existing files.",
-        "Keep and report a failure, skip, replace, or ask when an output already exists. Includes CUE and TXT files.",
-        SettingCategory.General, Array.AsReadOnly<string>(["Fail — keep existing files", "Skip existing outputs", "Replace existing outputs", "Ask each time"]));
+        "OverwritePolicy", "Existing output files (including CUE/TXT)", "Ask lets you review conflicts together after processing.",
+        "Applies to standalone conversions, Audio Tools and disc ripping. Each track and its companion files stay together. Folder moves and renames protect occupied destinations.",
+        SettingCategory.General, Array.AsReadOnly<string>(["Fail — keep existing files", "Skip existing outputs", "Replace existing outputs", "Ask at end of batch"]));
     public SettingDefinition NamingFormat { get; } = new(
         "NamingFormat", "Legacy naming format", "Legacy naming format",
         "Naming template saved for older setups.",

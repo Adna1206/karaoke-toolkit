@@ -43,8 +43,7 @@ public partial class ActionChoice(OperationDefinition definition, RecipeDefiniti
     public bool IsAudioGain => Definition.IsAudioGain;
     public bool IsAudioKey => Definition.IsAudioKey;
     public bool IsAudioTempo => Definition.IsAudioTempo;
-    public bool IsVideoTempo => Definition.IsVideoTempo;
-    public bool IsAudioAdjustment => IsAudioGain || IsAudioKey || IsAudioTempo || IsVideoTempo;
+    public bool IsAudioAdjustment => IsAudioGain || IsAudioKey || IsAudioTempo;
     public bool IsTrackGrouping => Definition.IsTrackGrouping;
     public bool IsDiscGrouping => Definition.IsDiscGrouping;
     public bool IsFilenameRename => Definition.IsFilenameRename;
@@ -60,7 +59,6 @@ public partial class ActionChoice(OperationDefinition definition, RecipeDefiniti
         Recipe is { } recipe ? RecipeOperations.FileExtensions(recipe.Steps[0].OperationId) :
         IsOrganizer || IsTrackGrouping ? null :
         IsTagging ? KaraokeTaggingService.InputExtensions :
-        IsVideoTempo ? AudioGainService.VideoTempoExtensions :
         IsAudioTempo ? AudioGainService.TempoExtensions :
         IsAudioKey ? AudioGainService.KeyExtensions :
         IsAudioAdjustment ? AudioGainService.Extensions :

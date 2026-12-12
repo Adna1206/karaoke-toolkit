@@ -21,15 +21,20 @@ public sealed partial class AudioGainService
             try
             {
                 if (!VideoTempoMedia.IsSupportedPath(source)) throw new NotSupportedException("Choose an MP4 or AVI video.");
-                string hash = await HashAsync(source, token);
-                var info = await VideoTempoMedia.ProbeAsync(source, token);
-                if (hash != await HashAsync(source, token)) throw new IOException("Video changed during the scan.");
-                items.Add(new(source, hash, Error: VideoTempoMedia.Issue(info, source)) { VideoDuration = info.Duration });
+                items.Add(await ScanVideoAsync(source, token));
             }
             catch (Exception error) when (IsItemError(error)) { items.Add(new(source, Error: error.Message)); }
             Report(progress, clock, sources.Count, items.Count, $"Read {items.Count} of {sources.Count} videos.");
         }
         return new(selection, items.ToArray());
+    }
+
+    private static async Task<AudioGainItem> ScanVideoAsync(string source, CancellationToken token)
+    {
+        string hash = await HashAsync(source, token);
+        var info = await VideoTempoMedia.ProbeAsync(source, token);
+        if (hash != await HashAsync(source, token)) throw new IOException("Video changed during the scan.");
+        return new(source, hash, Error: VideoTempoMedia.Issue(info, source)) { VideoDuration = info.Duration };
     }
 
     public Task<AudioGainPlan> PlanVideoTempoAsync(AudioGainScan scan, decimal tempoPercent, string? outputFolder,
@@ -41,21 +46,7 @@ public sealed partial class AudioGainService
         string folder = CheckOutputFolder(scan, outputFolder, policy, true, deleteOriginals);
         string suffix = AudioAdjustmentNames.Suffix(null, options);
         var items = scan.Items.ToArray();
-        var rows = items.Select(item =>
-        {
-            token.ThrowIfCancellationRequested();
-            string? issue = item.Error ?? (item.VideoDuration == null ? "Read the video before planning a tempo change." : null);
-            var status = issue != null ? AudioGainStatus.Blocked : tempoPercent == 100 ? AudioGainStatus.Skipped : AudioGainStatus.Ready;
-            string destination = OutputFolder(item, outputFolder, folder);
-            return new AudioGainRow(item.Source, issue == null ? Path.Combine(destination, AudioAdjustmentNames.FileName(item.Source, suffix)) : null,
-                null, null, null, null, null, null, status, issue ??
-                    (tempoPercent == 100 ? "Choose a tempo above or below 100%." : "Ready. Video and audio will be re-encoded."))
-            {
-                SourceDuration = item.VideoDuration,
-                VideoTiming = item.VideoDuration is { Ticks: > 0 } duration && duration.Ticks <= TimeSpan.MaxValue.Ticks / 2
-                    ? new(tempoPercent, ScaleVideoDuration(duration, tempoPercent)) : null
-            };
-        }).ToArray();
+        var rows = items.Select(item => VideoTempoRow(item, tempoPercent, OutputFolder(item, outputFolder, folder), suffix)).ToArray();
         CheckConflicts(rows, items, policy);
         await ObserveTempoTargetsAsync(items, rows, policy, token);
         return new AudioGainPlan(folder, policy, new(), null, items, rows, options, videoTempo: true)
@@ -63,6 +54,20 @@ public sealed partial class AudioGainService
             UseInputFolders = outputFolder == null, DeleteOriginals = deleteOriginals
         };
     }, token);
+
+    private static AudioGainRow VideoTempoRow(AudioGainItem item, decimal tempoPercent, string destination, string suffix)
+    {
+        string? issue = item.Error ?? (item.VideoDuration == null ? "Read the video before planning a tempo change." : null);
+        var status = issue != null ? AudioGainStatus.Blocked : tempoPercent == 100 ? AudioGainStatus.Skipped : AudioGainStatus.Ready;
+        return new AudioGainRow(item.Source, issue == null ? Path.Combine(destination, AudioAdjustmentNames.FileName(item.Source, suffix)) : null,
+            null, null, null, null, null, null, status, issue ??
+                (tempoPercent == 100 ? "Choose a tempo above or below 100%." : "Ready. Video and audio will be re-encoded."))
+        {
+            SourceDuration = item.VideoDuration,
+            VideoTiming = item.VideoDuration is { Ticks: > 0 } duration && duration.Ticks <= TimeSpan.MaxValue.Ticks / 2
+                ? new(tempoPercent, ScaleVideoDuration(duration, tempoPercent)) : null
+        };
+    }
 
     internal static TimeSpan ScaleVideoDuration(TimeSpan duration, decimal tempoPercent) =>
         TimeSpan.FromTicks((long)decimal.Round(duration.Ticks * 100m / tempoPercent));

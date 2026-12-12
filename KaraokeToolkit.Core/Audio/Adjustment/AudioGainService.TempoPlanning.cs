@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.Video;
 
 namespace KaraokeToolkit.Core.Audio.Adjustment;
 
@@ -11,22 +12,27 @@ public sealed partial class AudioGainService
     public async Task<AudioGainScan> ScanTempoAsync(IReadOnlyList<string> inputs, bool recurse,
         IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
     {
-        var (selection, sources) = CollectInputs(inputs, recurse, path => IsZip(path) || IsTempoMember(path), token);
+        var (selection, sources) = CollectInputs(inputs, recurse, path => IsZip(path) || IsTempoMember(path) || VideoTempoMedia.IsSupportedPath(path), token);
         var items = FindTempoTracks(sources, token).OrderBy(item => item.Source, InputSelection.Paths).ToArray();
         var clock = Stopwatch.StartNew();
-        Report(progress, clock, items.Length, 0, "Reading audio and graphics…");
+        Report(progress, clock, items.Length, 0, "Reading tracks…");
         for (int i = 0; i < items.Length; i++)
         {
             token.ThrowIfCancellationRequested();
             var item = items[i];
             if (item.Error == null)
             {
-                try { items[i] = await ScanTempoTrackAsync(item, token); }
+                try
+                {
+                    items[i] = VideoTempoMedia.IsSupportedPath(item.Source)
+                        ? await ScanVideoAsync(item.Source, token)
+                        : await ScanTempoTrackAsync(item, token);
+                }
                 catch (Exception error) when (IsItemError(error)) { items[i] = item with { Error = error.Message }; }
             }
             Report(progress, clock, items.Length, i + 1, $"Read {i + 1} of {items.Length} tracks.");
         }
-        return new(selection, items);
+        return new(selection, items) { SelectedFiles = sources };
     }
 
     private static bool IsTempoMember(string path) => IsLooseAudio(path) ||
@@ -41,8 +47,8 @@ public sealed partial class AudioGainService
             token.ThrowIfCancellationRequested();
             var members = folder.Where(path => IsTempoMember(path) && File.Exists(path)).ToArray();
             foreach (string path in folder.Except(members, InputSelection.Paths))
-                yield return new(path, Error: IsZip(path) ? null :
-                    "Select an existing supported audio file and its matching CDG, or a single-track karaoke ZIP.");
+                yield return new(path, Error: IsZip(path) || VideoTempoMedia.IsSupportedPath(path) ? null :
+                    "Select an existing supported audio file and its matching CDG, a single-track karaoke ZIP, or an MP4 or AVI video.");
             if (members.Length == 0) continue;
             RunSession.CheckPlainPath(folder.Key);
             var siblings = Directory.EnumerateFiles(folder.Key).Where(IsTempoMember)
@@ -103,6 +109,11 @@ public sealed partial class AudioGainService
             token.ThrowIfCancellationRequested();
             var item = items[i];
             string destination = OutputFolder(item, outputFolder, folder);
+            if (VideoTempoMedia.IsSupportedPath(item.Source))
+            {
+                rows[i] = VideoTempoRow(item, options.TempoPercent, destination, suffix);
+                continue;
+            }
             var row = new AudioGainRow(item.Source, null, null, null, null, null, null, null,
                 AudioGainStatus.Blocked, item.Error ?? "Read the audio and graphics before planning a tempo change.");
             if (item.Measurement != null && item.Commands != null)
@@ -124,7 +135,7 @@ public sealed partial class AudioGainService
             }
             rows[i] = row;
         }
-        CheckConflicts(rows, items, policy);
+        CheckConflicts(rows, items, policy, scan.SelectedFiles);
         await ObserveTempoTargetsAsync(items, rows, policy, token);
         return new AudioGainPlan(folder, policy, new(), null, items, rows, options)
         {

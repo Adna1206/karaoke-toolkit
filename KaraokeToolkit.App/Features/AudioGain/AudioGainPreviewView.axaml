@@ -39,11 +39,6 @@
         </StackPanel>
         <CheckBox Content="Delete originals" IsChecked="{Binding DeleteOriginals}" IsVisible="{Binding IsKeyChange}"
                   ToolTip.Tip="Deletes originals after the adjusted files are verified."/>
-        <StackPanel Spacing="5">
-          <TextBlock Text="Existing output files"/>
-          <ComboBox ItemsSource="{Binding OverwritePolicies}" SelectedItem="{Binding Overwrite}"
-                    HorizontalAlignment="Stretch" AutomationProperties.Name="Existing output files"/>
-        </StackPanel>
         <TextBlock Text="{Binding Help}"
                    TextWrapping="Wrap" Opacity="0.8" FontSize="{DynamicResource SmallTextSize}"/>
       </StackPanel>

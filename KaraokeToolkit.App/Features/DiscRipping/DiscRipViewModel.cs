@@ -23,6 +23,7 @@ public partial class DiscRipViewModel : ViewModelBase, IBusyViewModel
     private readonly ConversionOptions options;
     private readonly OverwritePolicy policy;
     private readonly Func<OutputConflict, CancellationToken, Task<ConflictDecision>>? resolve;
+    private readonly ResolveOutputConflicts? resolveConflicts;
     private CancellationTokenSource? cancellation;
     public ConversionResult? Result { get; private set; }
     public ObservableCollection<OpticalDisc> Drives { get; } = new();
@@ -41,8 +42,14 @@ public partial class DiscRipViewModel : ViewModelBase, IBusyViewModel
     public bool CanEdit => !IsBusy;
     public bool CanStart => !IsBusy && Result == null && options.ExperimentalDiscRipping && SelectedDrive is { SupportsCdg: true } && Tracks.Any(t => t.Selected);
     public DiscRipViewModel(ConversionOptions options, OverwritePolicy policy, IDiscReader? reader = null,
-        Func<OutputConflict, CancellationToken, Task<ConflictDecision>>? resolve = null)
-    { this.options = options; this.policy = policy; this.reader = reader ?? new NativeDiscReader(options.CdrdaoExecutablePath); this.resolve = resolve; }
+        Func<OutputConflict, CancellationToken, Task<ConflictDecision>>? resolve = null, ResolveOutputConflicts? resolveConflicts = null)
+    {
+        this.options = options;
+        this.policy = policy;
+        this.reader = reader ?? new NativeDiscReader(options.CdrdaoExecutablePath);
+        this.resolve = resolve;
+        this.resolveConflicts = resolveConflicts;
+    }
     partial void OnSelectedDriveChanged(OpticalDisc? value)
     {
         Tracks.Clear();
@@ -93,7 +100,7 @@ public partial class DiscRipViewModel : ViewModelBase, IBusyViewModel
             var reporter = new Progress<ConversionProgress>(p => { if (accepting) { Progress = p.FilePercent; Status = p.Message; } });
             try
             {
-                Result = await new DiscRipService(reader).RunAsync(new(SelectedDrive!, Tracks.Where(t => t.Selected).Select(t => t.Track.Number).ToArray(), Destination, DiscName, (RipFormat)Format, options), policy, reporter, source.Token, resolve);
+                Result = await new DiscRipService(reader).RunAsync(new(SelectedDrive!, Tracks.Where(t => t.Selected).Select(t => t.Track.Number).ToArray(), Destination, DiscName, (RipFormat)Format, options), policy, reporter, source.Token, resolve, resolveConflicts);
             }
             finally { accepting = false; }
             StatusSeverity = Result.Failed > 0 ? StatusKind.Failure

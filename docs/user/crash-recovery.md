@@ -20,7 +20,7 @@ the original scan are left for a subsequent run.
 The footer bar animates while the app checks saved files and interrupted
 publication before item processing resumes.
 
-For standalone desktop conversions using **Ask each time**, conflicting outputs wait in
+For standalone desktop conversions and Audio Tools using **Ask at end of batch**, conflicting outputs wait in
 disposable staging until the batch review. An interruption before publication
 leaves those source and destination files in place. Recovery can regenerate
 the unpublished outputs and review the remaining conflicts again. Published

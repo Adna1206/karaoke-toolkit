@@ -86,11 +86,12 @@ public static partial class TrackGroupingPlanner
         Plan(inputs, outputFolder, options, token, report, null);
 
     public static TrackGroupingPlan Plan(InputScan scan, string outputFolder, TrackGroupingOptions options,
-        CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report) =>
-        Plan(scan.Inputs, outputFolder, options, token, report, scan);
+        CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report, bool skipOccupiedGroups = false) =>
+        Plan(scan.Inputs, outputFolder, options, token, report, scan, skipOccupiedGroups);
 
     private static TrackGroupingPlan Plan(IReadOnlyList<string> inputs, string outputFolder, TrackGroupingOptions options,
-        CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report, InputScan? scan)
+        CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report, InputScan? scan,
+        bool skipOccupiedGroups = false)
     {
         Validate(options);
         var selected = inputs.Select(FullPath).Distinct(Paths).Order(Paths).ToArray();
@@ -225,6 +226,7 @@ public static partial class TrackGroupingPlanner
         }
 
         var items = new List<TrackGroupingItem>();
+        var occupiedGroups = new Dictionary<string, string>(Paths);
         var leafIntervals = new Dictionary<string, Interval>(Paths);
         var groupFolders = new HashSet<string>(Paths);
         int checkedDestinations = 0;
@@ -258,10 +260,22 @@ public static partial class TrackGroupingPlanner
                 issues.Add(new(candidate.Source, "The destination would be inside another selected folder: " + target, true));
                 continue;
             }
-            items.Add(new(candidate.Source, target, candidate.IsDirectory) { DestinationRoot = selectedRoots == null ? null : candidate.Root });
+            var item = new TrackGroupingItem(candidate.Source, target, candidate.IsDirectory) { DestinationRoot = selectedRoots == null ? null : candidate.Root };
+            items.Add(item);
             if (scan == null) RunSession.CheckPlainPath(target);
             if (checkDestination && (scan == null ? File.Exists(target) || Directory.Exists(target) : scan.CheckDestinationPath(target) != null))
-                issues.Add(new(candidate.Source, "Destination already exists: " + target, true));
+            {
+                if (skipOccupiedGroups) occupiedGroups.TryAdd(ApprovalGroup(item), target);
+                else issues.Add(new(candidate.Source, "Destination already exists: " + target, true));
+            }
+        }
+
+        if (occupiedGroups.Count > 0)
+        {
+            foreach (var item in items)
+                if (occupiedGroups.TryGetValue(ApprovalGroup(item), out string? target))
+                    issues.Add(new(item.Source, "Group stays in place. Destination already exists: " + target, false));
+            items.RemoveAll(item => occupiedGroups.ContainsKey(ApprovalGroup(item)));
         }
 
         report?.Invoke(TrackGroupingPlanningStage.CheckingConflicts, 0, 0);

@@ -49,10 +49,12 @@ internal static class AudioGainMedia
     private static long ReadSampleCount(string log) => long.TryParse(LastStatistic(log, "Number of samples:"),
         NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out long samples) ? samples : 0;
 
-    internal static async Task<AudioGainMeasurement> MeasureLengthAsync(string path, int sampleRate, CancellationToken token)
+    internal static async Task<AudioGainMeasurement> MeasureLengthAsync(string path, int sampleRate, CancellationToken token,
+        string? inputFilter = null)
     {
+        string prefix = inputFilter == null ? "" : inputFilter + ",";
         var (_, log) = await RunAsync(path, null,
-            "-af astats=measure_perchannel=none:measure_overall=Number_of_samples+Peak_level", token);
+            $"-af {prefix}astats=measure_perchannel=none:measure_overall=Number_of_samples+Peak_level", token);
         long samples = ReadSampleCount(log);
         if (samples <= 0) throw new InvalidDataException("Could not measure the decoded audio sample count.");
         var peak = LastStatistic(log, "Peak level dB:");

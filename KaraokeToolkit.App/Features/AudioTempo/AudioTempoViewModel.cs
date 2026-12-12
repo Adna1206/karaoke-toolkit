@@ -19,6 +19,7 @@ public sealed record TempoPreviewRow(AudioGainRow Row)
     public PreviewChoice? Approval { get; init; }
     public bool IsSelectable => Row.Status is AudioGainStatus.Ready or AudioGainStatus.Limited;
     public string FileName => Path.GetFileName(Row.Source);
+    public string Format => Path.GetExtension(Row.Source).TrimStart('.').ToUpperInvariant();
     public string Current => Row.TempoPercent.HasValue ? "100%" : "—";
     public string Target => Percent(Row.TempoPercent);
     public string CurrentDuration => Duration(Row.SourceDuration);
@@ -50,17 +51,17 @@ public sealed record TempoPreviewRow(AudioGainRow Row)
     private static string Position(decimal milliseconds) => TimeSpan.FromMilliseconds((double)milliseconds).ToString(@"hh\:mm\:ss\.fff");
 }
 
-public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bool recurse, string? outputFolder, bool video = false) : SelectablePreviewViewModel
+public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bool recurse, string? outputFolder,
+    OverwritePolicy overwrite = OverwritePolicy.Ask) : SelectablePreviewViewModel
 {
     private static readonly AudioTempoOptions Defaults = new();
     private readonly string? initialOutputFolder = outputFolder;
     private readonly AudioGainService service = new();
     private readonly PreviewWork<AudioGainScan> work = new();
     private AudioGainPlan? preview;
-    public bool IsVideo { get; } = video;
-    public string Title => IsVideo ? "Change Tempo for Video" : "Change Tempo for Audio+G";
+    public string Title => "Change Tempo";
+    [ObservableProperty] public partial bool HasAudioGraphics { get; private set; }
 
-    public IReadOnlyList<OverwritePolicy> OverwritePolicies { get; } = [OverwritePolicy.Fail, OverwritePolicy.Skip, OverwritePolicy.Replace];
     public PreviewProgress PreviewProgress { get; } = new();
     [ObservableProperty] public partial string? TempoText { get; set; } = Defaults.TempoPercent.ToString(CultureInfo.CurrentCulture);
     [ObservableProperty] public partial string? ToleranceText { get; set; } = Defaults.ToleranceMilliseconds.ToString(CultureInfo.CurrentCulture);
@@ -72,7 +73,6 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
     [ObservableProperty] public partial bool DeleteOriginals { get; set; }
     public string OutputFolderLabel => OutputFolder ?? "Same as each input";
     public bool CanUseInputFolders => OutputFolder != null;
-    [ObservableProperty] public partial OverwritePolicy Overwrite { get; set; } = OverwritePolicy.Fail;
     [ObservableProperty] public partial string Status { get; private set; } = "Reading tracks…";
     [ObservableProperty] public partial StatusKind StatusSeverity { get; private set; } = StatusKind.Info;
     [ObservableProperty] public partial string MaximumHelp { get; private set; } = MaximumSpeedHelp(Defaults.ToleranceMilliseconds);
@@ -89,7 +89,7 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
     internal bool HasEdits => TempoText != Defaults.TempoPercent.ToString(CultureInfo.CurrentCulture) ||
         ToleranceText != Defaults.ToleranceMilliseconds.ToString(CultureInfo.CurrentCulture) || AllowCatchUp ||
         MaximumDelayText != Defaults.MaximumDelayMilliseconds.ToString(CultureInfo.CurrentCulture) ||
-        Overwrite != OverwritePolicy.Fail || OutputFolder != initialOutputFolder || DeleteOriginals || Selection.HasExclusions;
+        OutputFolder != initialOutputFolder || DeleteOriginals || Selection.HasExclusions;
 
     partial void OnTempoTextChanged(string? value) => UpdatePreview();
     partial void OnToleranceTextChanged(string? value) => UpdatePreview();
@@ -97,7 +97,6 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
     partial void OnMaximumDelayTextChanged(string? value) => UpdatePreview();
     partial void OnOutputFolderChanged(string? value) => UpdatePreview();
     partial void OnDeleteOriginalsChanged(bool value) => UpdatePreview();
-    partial void OnOverwriteChanged(OverwritePolicy value) => UpdatePreview();
 
     private void UpdatePreview()
     {
@@ -130,29 +129,26 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
         {
             if (!refresh) await Task.Delay(PreviewWork<AudioGainScan>.EditDelay, cancellation);
             cancellation.ThrowIfCancellationRequested();
-            var options = new AudioTempoOptions
-            {
-                TempoPercent = ReadNumber(TempoText, "tempo"),
-                ToleranceMilliseconds = IsVideo ? Defaults.ToleranceMilliseconds : ReadNumber(ToleranceText, "timing tolerance"),
-                AllowCatchUp = !IsVideo && AllowCatchUp,
-                MaximumDelayMilliseconds = !IsVideo && AllowCatchUp ? ReadNumber(MaximumDelayText, "maximum delay") : Defaults.MaximumDelayMilliseconds
-            };
-            options.Validate();
-            string? output = OutputFolder;
-            bool deleteOriginals = DeleteOriginals;
-            var overwrite = Overwrite;
             var progress = new Progress<ConversionProgress>(item => report("Reading tracks", item.Completed, item.Found));
-            var reading = work.ReadAsync(scanToken => Task.Run(() => IsVideo
-                ? service.ScanVideoTempoAsync(inputs, recurse, progress, scanToken)
-                : service.ScanTempoAsync(inputs, recurse, progress, scanToken), scanToken), cancellation);
+            var reading = work.ReadAsync(scanToken => Task.Run(() =>
+                service.ScanTempoAsync(inputs, recurse, progress, scanToken), scanToken), cancellation);
             if (!reading.IsCompleted) Status = "Reading tracks…";
             var scan = await reading;
             cancellation.ThrowIfCancellationRequested();
+            HasAudioGraphics = scan.HasAudioGraphics;
+            if (!HasAudioGraphics) ShowTimingDetails = false;
+            var options = new AudioTempoOptions
+            {
+                TempoPercent = ReadNumber(TempoText, "tempo"),
+                ToleranceMilliseconds = HasAudioGraphics ? ReadNumber(ToleranceText, "timing tolerance") : Defaults.ToleranceMilliseconds,
+                AllowCatchUp = HasAudioGraphics && AllowCatchUp,
+                MaximumDelayMilliseconds = HasAudioGraphics && AllowCatchUp
+                    ? ReadNumber(MaximumDelayText, "maximum delay") : Defaults.MaximumDelayMilliseconds
+            };
+            options.Validate();
             PreviewProgress.Begin(message => Status = message);
-            Status = IsVideo ? "Checking video outputs…" : "Checking CDG timing…";
-            var plan = IsVideo
-                ? await service.PlanVideoTempoAsync(scan, options.TempoPercent, output, overwrite, cancellation, deleteOriginals)
-                : await service.PlanTempoAsync(scan, options, output, overwrite, cancellation, deleteOriginals);
+            Status = "Checking timing and outputs…";
+            var plan = await service.PlanTempoAsync(scan, options, OutputFolder, overwrite, cancellation, DeleteOriginals);
             cancellation.ThrowIfCancellationRequested();
             PreviewProgress.Finish();
             preview = plan;
@@ -201,10 +197,11 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
             Status = unavailable == 0 ? chooseTempo : $"{unavailable:N0} blocked. {chooseTempo}";
         }
         else
-            Status = IsVideo
-                ? rows.Length == 0 ? "No MP4 or AVI videos found." : $"{ready.Length:N0} ready · {unavailable:N0} skipped or blocked"
-                : rows.Length == 0 ? "No Audio+G tracks found." :
-                    $"{ready.Length:N0} ready · {catchUp.Length:N0} use catch-up · {unavailable:N0} skipped or blocked";
+        {
+            string catchUpCount = HasAudioGraphics ? $" · {catchUp.Length:N0} use catch-up" : "";
+            Status = rows.Length == 0 ? "No Audio+G tracks or MP4 or AVI videos found." :
+                $"{ready.Length:N0} ready{catchUpCount} · {unavailable:N0} skipped or blocked";
+        }
         StatusSeverity = unavailable > 0 || catchUp.Length > 0 || rows.Length == 0 ? StatusKind.Warning : StatusKind.Info;
     }
 

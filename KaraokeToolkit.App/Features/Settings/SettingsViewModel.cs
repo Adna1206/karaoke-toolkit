@@ -99,7 +99,7 @@ public partial class SettingsViewModel : ViewModelBase
     {
         get; set;
     }
-    public IReadOnlyList<string> OverwritePolicies => Definitions.Overwrite.Choices;
+    public virtual IReadOnlyList<string> OverwritePolicies => Definitions.Overwrite.Choices;
     [ObservableProperty]
     public partial int Overwrite
     {

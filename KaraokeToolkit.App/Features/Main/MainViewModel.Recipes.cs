@@ -52,6 +52,7 @@ public partial class MainViewModel
             RefreshNavigation();
             var recognized = Operations.Concat(RecipeChoices).Select(choice => choice.Id).ToHashSet(StringComparer.Ordinal);
             recognized.Add(nameof(OperationId.FlattenAllLayers)); // Desktop still resolves this favourite to Flatten Folders.
+            recognized.Add(nameof(OperationId.ChangeVideoTempo));
             if (savedFavourites.Any(id => !recognized.Contains(id)))
                 store.PruneFavouriteOperations(recognized);
         }

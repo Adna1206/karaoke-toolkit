@@ -260,6 +260,9 @@ specified folder and keep the originals. The same request works with `run_operat
 when the server starts with `--allow-writes` and the user authorizes the
 call with `confirmFileChanges: true`. See [Change Audio Key](audio-gain.md#change-audio-key).
 
+Use the desktop [Change Tempo](audio-gain.md#change-tempo) preview for tempo
+changes. MCP excludes these operations from planning, execution and recovery.
+
 ## Exposure and permissions
 
 `McpOperationCatalog` has one explicit include/exclude switch arm for every

@@ -82,8 +82,7 @@ public sealed class RecoveryStore
                         else if (!workflow.Finished && workflow.Kind == RecoveryKind.AudioGain)
                             jobs.Add(new(path, workflow.Roots[0], workflow.OperationId switch
                                 {
-                                    OperationId.ChangeVideoTempo => "Change Tempo for Video",
-                                    OperationId.ChangeAudioTempo => "Change Tempo for Audio+G",
+                                    OperationId.ChangeVideoTempo or OperationId.ChangeAudioTempo => "Change Tempo",
                                     OperationId.ChangeAudioKey => "Change Audio Key",
                                     _ => "Normalize Audio Gain"
                                 },

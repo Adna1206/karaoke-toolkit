@@ -43,8 +43,9 @@ unsaved edits; karaoke files and separately exported copies are untouched.
 
 ## Execution
 
-Start [Group by Disc ID](file-workflow-features.md#group-by-disc-id) from the
-desktop Organization section to review and approve its moves.
+[Group by Disc ID](file-workflow-features.md#group-by-disc-id) runs as a
+standalone operation in the desktop app, CLI and MCP. [Change Tempo](audio-gain.md#change-tempo)
+requires desktop approval. Neither is available as a recipe step.
 
 **Tag Karaoke Files** is available as a recipe step. Its Tagging tab saves the filename
 pattern (default `%DISC%-%TRACK% - %ARTIST% - %TITLE%`), fill-empty-only preference,

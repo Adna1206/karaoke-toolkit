@@ -43,7 +43,7 @@ public static class OperationCatalog
         OperationId.TagKaraoke => Local(id, "Apply filename-derived metadata without re-encoding"),
         OperationId.NormalizeAudioGain => Local(id, "Measure track loudness and write gain-adjusted audio or karaoke ZIP copies"),
         OperationId.ChangeAudioKey => Local(id, "Shift the key of audio files, karaoke ZIPs, and MP4 or AVI videos while keeping tempo"),
-        OperationId.ChangeAudioTempo => new(id, "Change the tempo of Audio+G pairs and karaoke ZIPs while preserving pitch",
+        OperationId.ChangeAudioTempo => new(id, "Change the tempo of Audio+G pairs, karaoke ZIPs and MP4 or AVI videos while preserving pitch",
             false, false, false, OperationSupport.Supported),
         OperationId.ChangeVideoTempo => new(id, "Change MP4 and AVI playback speed while preserving audio pitch",
             false, false, false, OperationSupport.Supported),

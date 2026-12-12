@@ -104,6 +104,22 @@ public class SelectableOperationPreviewTests
     }
 
     [Fact]
+    public async Task OccupiedGroupingDestinationSkipsThePairAndAllowsOtherTracks()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        Write(folder, "ABC-001.mp3");
+        Write(folder, "ABC-001.cdg");
+        string ready = Write(folder, "ABC-002.zip");
+        string destination = Directory.CreateDirectory(Path.Combine(folder, "ABC-0xx")).FullName;
+        Write(destination, "ABC-001.cdg");
+        var preview = new TrackGroupingViewModel([folder]);
+        await preview.PreviewAsync(refresh: true);
+        Assert.True(preview.CanApply);
+        Assert.Equal(ready, Assert.Single(preview.GetSubmission()!.Plan.Items).Source);
+        Assert.Equal(2, preview.Issues.Count);
+    }
+
+    [Fact]
     public async Task TrackGroupingTreeAndSubmissionUseTheSameGroupSelection()
     {
         string folder = TestMediaFixture.NewFolder();

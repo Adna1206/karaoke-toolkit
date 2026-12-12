@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using KaraokeToolkit.App.Features.AudioGain;
 using KaraokeToolkit.App.Features.AudioTempo;
 using KaraokeToolkit.Core.Execution;
+using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Reporting;
 using KaraokeToolkit.Core.Audio.Adjustment;
@@ -19,13 +20,13 @@ public partial class MainViewModel
 
     private async Task RunAudioGainAsync(RecoveryJob? job = null)
     {
-        var operation = job == null ? SelectedOperation! : Operations.Single(choice => choice.Definition.Operation ==
-            (job.OperationId ?? (job.Action == "Change Audio Key" ? OperationId.ChangeAudioKey : OperationId.NormalizeAudioGain)));
+        var savedOperation = job?.OperationId == OperationId.ChangeVideoTempo ? OperationId.ChangeAudioTempo :
+            job?.OperationId ?? (job?.Action == "Change Audio Key" ? OperationId.ChangeAudioKey : OperationId.NormalizeAudioGain);
+        var operation = job == null ? SelectedOperation! : Operations.Single(choice => choice.Definition.Operation == savedOperation);
         string title = operation.Label;
         var (action, reportType) = operation.Definition.Operation switch
         {
-            OperationId.ChangeVideoTempo => ("Video tempo change", "Video Tempo Report"),
-            OperationId.ChangeAudioTempo => ("Tempo change", "Audio Tempo Report"),
+            OperationId.ChangeAudioTempo => ("Tempo change", "Tempo Report"),
             OperationId.ChangeAudioKey => ("Key change", "Audio Key Report"),
             _ => ("Audio gain", "Audio Gain Report")
         };
@@ -44,25 +45,27 @@ public partial class MainViewModel
                     outputFolder = await PickAudioGainDestinationAsync();
                     if (outputFolder == null) return;
                 }
-                bool tempo = operation.IsAudioTempo || operation.IsVideoTempo;
+                bool tempo = operation.IsAudioTempo;
                 if (tempo && ConfigureAudioTempoAsync is { } reviewTempo)
-                    plan = await reviewTempo(new(CurrentInputs, Options.RecurseFolders, outputFolder, operation.IsVideoTempo));
+                    plan = await reviewTempo(new(CurrentInputs, Options.RecurseFolders, outputFolder, OverwritePolicy));
                 else if (!tempo && ConfigureAudioGainAsync is { } reviewGain)
-                    plan = await reviewGain(new(CurrentInputs, Options.RecurseFolders, outputFolder, operation.IsAudioKey));
+                    plan = await reviewGain(new(CurrentInputs, Options.RecurseFolders, outputFolder, operation.IsAudioKey, OverwritePolicy));
                 else throw new InvalidOperationException("The audio preview is unavailable.");
                 if (plan == null) return;
             }
             else SelectedOperation = operation;
 
-            string media = operation.IsVideoTempo ? "video" : "audio";
+            string media = operation.IsAudioTempo ? "media" : "audio";
             run = BeginRun(job == null ? title : "Recovery — " + title,
                 job == null ? $"Preparing {media} copies…" : $"Checking interrupted {media} processing…", isIndeterminate: true);
             IsRecoveryMode = job != null;
             if (job != null) RecoveryMessage = $"Recovery mode — resuming the approved {media} plan.";
             var service = new AudioGainService(recovery);
+            ResolveOutputConflicts? review = ResolveConflictsAsync is { } resolve
+                ? (conflicts, token) => run.WithEstimatePausedAsync(() => resolve(conflicts, token)) : null;
             var result = job == null
-                ? await service.ApplyAsync(plan!, run.Progress, run.Token)
-                : await service.ResumeAsync(job, run.Progress, run.Token);
+                ? await service.ApplyAsync(plan!, run.Progress, run.Token, review)
+                : await service.ResumeAsync(job, run.Progress, run.Token, review);
             run.StopProgress();
             LastReport = CompletionReport.FromConversion(title, result) with { ReportType = reportType };
             ActivityLog.Complete(result);

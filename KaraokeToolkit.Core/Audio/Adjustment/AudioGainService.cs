@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
-using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Video;
 
@@ -12,12 +11,12 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
     private static readonly string[] LooseAudioExtensions = [".mp3", ".m4a", ".aac", ".wav", ".flac", ".wma", ".ogg"];
     public static IReadOnlyList<string> Extensions { get; } = Array.AsReadOnly<string>([.. LooseAudioExtensions, ".zip"]);
     public static IReadOnlyList<string> KeyExtensions { get; } = Array.AsReadOnly<string>([.. Extensions, .. VideoTempoMedia.Extensions]);
-    public static IReadOnlyList<string> TempoExtensions { get; } = Array.AsReadOnly<string>([.. Extensions, ".cdg"]);
+    public static IReadOnlyList<string> TempoExtensions { get; } = Array.AsReadOnly<string>([.. KeyExtensions, ".cdg"]);
     private readonly RecoveryStore recovery = recovery ?? new();
     private const RecoveryVerificationMode Verification = RecoveryVerificationMode.XxHash128;
 
     public Task<ConversionResult> ApplyAsync(AudioGainPlan plan, IProgress<ConversionProgress>? progress = null,
-        CancellationToken token = default) => Task.Run(async () =>
+        CancellationToken token = default, ResolveOutputConflicts? resolveConflicts = null) => Task.Run(async () =>
     {
         token.ThrowIfCancellationRequested();
         string[] roots = plan.Items.Where((_, i) => CanApply(plan.Rows[i])).Select(i => Path.GetDirectoryName(i.Source)!)
@@ -28,17 +27,17 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
         using var session = new WorkflowSession(recovery, new WorkflowData
         {
             Kind = RecoveryKind.AudioGain, OperationId = plan.Operation,
-            Roots = roots, VerificationMode = Verification, GainItems = plan.Items, GainRows = plan.Rows.ToArray(),
+            Roots = roots, VerificationMode = Verification, GainItems = plan.Items.ToArray(), GainRows = plan.Rows.ToArray(),
             GainOptions = plan.Options, KeyOptions = plan.Key, TempoOptions = plan.Tempo, GainPolicy = plan.Policy,
             NameAdjustedCopies = plan.Key != null || plan.Tempo != null, LabelKeyInCopyNames = plan.Key != null,
             GainUseInputFolders = plan.UseInputFolders, GainDeleteOriginals = plan.DeleteOriginals
         });
         session.Enter();
-        return await ApplySavedAsync(session, progress, token);
+        return await ApplySavedAsync(session, progress, token, resolveConflicts);
     }, token);
 
     public Task<ConversionResult> ResumeAsync(RecoveryJob job, IProgress<ConversionProgress>? progress = null,
-        CancellationToken token = default) => Task.Run(async () =>
+        CancellationToken token = default, ResolveOutputConflicts? resolveConflicts = null) => Task.Run(async () =>
     {
         using var session = new WorkflowSession(recovery, job);
         if (session.Data.Kind != RecoveryKind.AudioGain) throw new IOException("This recovery job is not audio gain normalization.");
@@ -53,18 +52,42 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
             session.Data.Workspace = null;
             session.Save();
         }
-        return await ApplySavedAsync(session, progress, token);
+        return await ApplySavedAsync(session, progress, token, resolveConflicts);
     }, token);
 
-    private static async Task<ConversionResult> ApplySavedAsync(WorkflowSession session, IProgress<ConversionProgress>? progress, CancellationToken token)
+    private static async Task<ConversionResult> ApplySavedAsync(WorkflowSession session, IProgress<ConversionProgress>? progress,
+        CancellationToken token, ResolveOutputConflicts? resolveConflicts)
     {
         var data = session.Data;
         var clock = Stopwatch.StartNew();
         int total = data.GainRows!.Length;
-        string action = data.OperationId == OperationId.ChangeVideoTempo ? "Changing video tempo…" :
-            data.TempoOptions != null ? "Changing audio and graphics tempo…" :
+        string action = data.TempoOptions != null ? "Changing tempo…" :
             data.KeyOptions == null ? "Applying audio gain…" : "Changing audio key…";
         Report(progress, clock, total, data.GainResults.Count, action);
+        var review = data.GainPolicy == OverwritePolicy.Ask && resolveConflicts != null
+            ? new ConversionConflictReview(Path.GetDirectoryName(session.Journal)!) : null;
+        await ProcessPassAsync(session, review, progress, clock, token);
+        bool cancelled = token.IsCancellationRequested;
+        if (!cancelled && review is { HasPendingWork: true })
+        {
+            Report(progress, clock, total, data.GainResults.Count, "Reviewing existing output files…");
+            cancelled = !await ConversionConflictReview.ResolveAsync([review], resolveConflicts!, token);
+            if (!cancelled)
+            {
+                review.IsApplying = true;
+                await ProcessPassAsync(session, review, progress, clock, token);
+            }
+        }
+        session.Finish();
+        return new(data.GainRows.Where(r => data.GainResults.ContainsKey(r.Source)).Select(r => data.GainResults[r.Source]).ToArray(),
+            cancelled || token.IsCancellationRequested) { Found = total, Elapsed = clock.Elapsed };
+    }
+
+    private static async Task ProcessPassAsync(WorkflowSession session, ConversionConflictReview? review,
+        IProgress<ConversionProgress>? progress, Stopwatch clock, CancellationToken token)
+    {
+        var data = session.Data;
+        int total = data.GainRows!.Length;
         for (int i = 0; i < total; i++)
         {
             var row = data.GainRows[i];
@@ -79,7 +102,9 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
                 Report(progress, clock, total, data.GainResults.Count, "Processing: " + row.Source, row.Source, "Processing");
                 try
                 {
-                    result = await PublishAsync(session, i, token);
+                    result = review is { IsApplying: true }
+                        ? review.Publish(row.Source, token)
+                        : await PublishAsync(session, i, review, token);
                     if (data.GainPendingDeletion)
                     {
                         Report(progress, clock, total, data.GainResults.Count, "Removing originals: " + row.Source,
@@ -88,11 +113,22 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
                         result = data.GainResults[row.Source];
                     }
                 }
-                catch (OperationCanceledException) when (token.IsCancellationRequested && !session.HasPendingPublication && !data.GainPendingDeletion) { break; }
-                catch (OutputSkippedException) when (!session.HasPendingPublication && !data.GainPendingDeletion)
-                { result = new(row.Source, ConversionStatus.Skipped, [], "Existing output retained."); }
-                catch (Exception error) when (IsItemError(error) && !session.HasPendingPublication && !data.GainPendingDeletion)
-                { result = new(row.Source, ConversionStatus.Failed, [], error.Message); }
+                catch (ConversionConflictDeferredException)
+                {
+                    data.Workspace = null;
+                    data.GainCurrent = null;
+                    session.Save();
+                    continue;
+                }
+                catch (Exception error) when (IsItemError(error) || error is OperationCanceledException && token.IsCancellationRequested)
+                {
+                    // Exception filters run before a synchronous review transaction has disposed its workspace.
+                    if (session.HasPendingPublication || data.GainPendingDeletion) throw;
+                    if (error is OperationCanceledException) break;
+                    result = error is OutputSkippedException
+                        ? new(row.Source, ConversionStatus.Skipped, [], "Existing output retained.")
+                        : new(row.Source, ConversionStatus.Failed, [], error.Message);
+                }
                 data.Workspace = null;
                 data.GainCurrent = null;
             }
@@ -102,12 +138,9 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
                 Report(progress, clock, total, data.GainResults.Count, $"Processed {data.GainResults.Count} of {total} files.");
             else Report(progress, clock, total, data.GainResults.Count, result.Message, row.Source, result.Status.ToString());
         }
-        session.Finish();
-        return new(data.GainRows.Where(r => data.GainResults.ContainsKey(r.Source)).Select(r => data.GainResults[r.Source]).ToArray(),
-            token.IsCancellationRequested) { Found = total, Elapsed = clock.Elapsed };
     }
 
-    private static async Task<ConversionFileResult> PublishAsync(WorkflowSession session, int index, CancellationToken token)
+    private static async Task<ConversionFileResult> PublishAsync(WorkflowSession session, int index, ConversionConflictReview? review, CancellationToken token)
     {
         var data = session.Data;
         var item = data.GainItems![index];
@@ -118,11 +151,11 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
         foreach (string output in targets)
             RunSession.CheckPlainPath(output);
         transaction.ObserveTargets(targets);
-        if (data.TempoOptions != null)
+        if (data.TempoOptions != null || item.ApprovedTargets != null)
         {
             var observed = transaction.Observation.Targets;
             if (item.ApprovedTargets != null && !targets.Select(target => observed[target]).SequenceEqual(item.ApprovedTargets))
-                throw new IOException("An output changed after the tempo preview. Refresh the preview before replacing it.");
+                throw new IOException("An output changed after the preview. Refresh the preview before replacing it.");
             if (targets.Any(target => observed[target] != null))
             {
                 if (data.GainPolicy == OverwritePolicy.Skip) throw new OutputSkippedException();
@@ -138,7 +171,7 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
             graphics = await transaction.CopyInputAsync(item.Graphics, token, item.GraphicsHash, Path.GetFileName(row.GraphicsOutput));
         }
         string suffix = data.NameAdjustedCopies ? AudioAdjustmentNames.Suffix(data.KeyOptions, data.TempoOptions, data.LabelKeyInCopyNames) : "";
-        if (data.OperationId == OperationId.ChangeVideoTempo)
+        if (row.VideoTiming != null)
             await StageVideoTempoAsync(transaction.Workspace, staged, row, token);
         else if (data.TempoOptions != null)
             await StageTempoAsync(transaction.Workspace, staged, graphics, item, row, data.TempoOptions, suffix, token);
@@ -198,8 +231,20 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
         }
         string[] originals = OriginalsToRemove(item, data.GainDeleteOriginals && !AudioGainRecovery.UsesSeparateRetirement(data, row));
         foreach (string original in originals) RunSession.CheckPlainPath(original);
-        var outputs = transaction.Commit(graphics == null ? [staged] : [staged, graphics], originals, data.GainPolicy, token);
-        return new(row.Source, ConversionStatus.Succeeded, outputs, GainMessage(row, originals.Length != 0));
+        string[] files = graphics == null ? [staged] : [staged, graphics];
+        string message = GainMessage(row, originals.Length != 0);
+        if (review != null)
+        {
+            var observed = transaction.Observation.Targets;
+            if (observed.Values.Any(hash => hash != null))
+            {
+                data.GainItems[index] = item with { ApprovedTargets = targets.Select(path => observed[path]).ToArray() };
+                review.DeferIfConflicting(row.Source, folder, transaction, files, originals, message, token);
+            }
+        }
+        var policy = data.GainPolicy == OverwritePolicy.Ask ? OverwritePolicy.Fail : data.GainPolicy;
+        var outputs = transaction.Commit(files, originals, policy, token);
+        return new(row.Source, ConversionStatus.Succeeded, outputs, message);
     }
 
     private static void RetireOriginals(WorkflowSession session, AudioGainRow row)

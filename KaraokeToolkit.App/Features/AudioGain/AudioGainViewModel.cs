@@ -35,7 +35,8 @@ public sealed record GainPreviewRow(AudioGainRow Row, bool ShowPeak)
     private static string Level(double? level, string unit) => level is double value ? $"{value:0.00} {unit}" : "—";
 }
 
-public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, string? outputFolder, bool isKeyChange = false) : SelectablePreviewViewModel
+public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, string? outputFolder, bool isKeyChange = false,
+    OverwritePolicy overwrite = OverwritePolicy.Ask) : SelectablePreviewViewModel
 {
     public IReadOnlyList<GainModeChoice> Modes { get; } =
     [
@@ -43,13 +44,11 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
         new(AudioGainMode.Peak, "Normalize true peak (dBTP)"),
         new(AudioGainMode.Offset, "Adjust by dB")
     ];
-    public IReadOnlyList<OverwritePolicy> OverwritePolicies { get; } = [OverwritePolicy.Fail, OverwritePolicy.Skip, OverwritePolicy.Replace];
     public PreviewProgress PreviewProgress { get; } = new();
     private readonly AudioGainService service = new();
     private AudioGainScan? scan;
     internal AudioGainPlan? Plan { get; private set; }
     [ObservableProperty] public partial GainModeChoice? SelectedMode { get; set; }
-    [ObservableProperty] public partial OverwritePolicy Overwrite { get; set; } = OverwritePolicy.Fail;
     [ObservableProperty] public partial decimal? TargetLufs { get; set; } = -16;
     [ObservableProperty] public partial decimal? PeakCeiling { get; set; } = -1;
     [ObservableProperty] public partial decimal? OffsetDb { get; set; } = 0;
@@ -94,7 +93,6 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
     partial void OnPeakCeilingChanged(decimal? value) => UpdatePlan();
     partial void OnOffsetDbChanged(decimal? value) => UpdatePlan();
     partial void OnSemitonesChanged(decimal? value) => UpdatePlan();
-    partial void OnOverwriteChanged(OverwritePolicy value) => UpdatePlan();
     partial void OnOutputFolderChanged(string? value) => UpdatePlan();
     partial void OnDeleteOriginalsChanged(bool value) => UpdatePlan();
 
@@ -142,7 +140,7 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
             {
                 decimal shift = Semitones!.Value;
                 if (shift != decimal.Truncate(shift)) throw new ArgumentException("Enter a whole number of semitones.");
-                Plan = service.PlanKey(scan, new() { Semitones = (int)shift }, OutputFolder, Overwrite, DeleteOriginals);
+                Plan = service.PlanKey(scan, new() { Semitones = (int)shift }, OutputFolder, overwrite, DeleteOriginals);
             }
             else
             {
@@ -151,7 +149,7 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
                     Mode = SelectedMode?.Mode ?? AudioGainMode.Loudness, TargetLufs = (double)(TargetLufs ?? -16),
                     PeakCeilingDbtp = (double)PeakCeiling!.Value, OffsetDb = (double)(OffsetDb ?? 0)
                 };
-                Plan = service.Plan(scan, options, OutputFolder!, Overwrite);
+                Plan = service.Plan(scan, options, OutputFolder!, overwrite);
             }
             var rows = Plan.Rows.Select(row => new GainPreviewRow(row, !IsLoudness)).ToArray();
             var readyRows = rows.Where(row => row.IsReady).ToArray();

@@ -1,3 +1,4 @@
+using System.Linq;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.App.Features.Settings;
 using KaraokeToolkit.Core.Audio;
@@ -17,6 +18,8 @@ public sealed class RecipeStepOptionsViewModel : SettingsViewModel
     public bool CanChooseEncoder { get; }
     public bool CanDeleteOriginals { get; }
     public bool HasMetadataSettings { get; }
+    public override System.Collections.Generic.IReadOnlyList<string> OverwritePolicies =>
+        [.. Definitions.Overwrite.Choices.Take(3), "Ask each time"];
     public bool HasOverwriteSettings { get; }
     public bool HasOrganizationSettings { get; }
     public bool HasRecursionSettings { get; }

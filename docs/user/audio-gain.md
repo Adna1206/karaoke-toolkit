@@ -36,9 +36,8 @@ Matching CDG files are copied byte for byte as part of the same publication.
 Some lossy containers can add encoder padding. Output whose decoded duration
 differs from the source by more than 80 ms is rejected.
 Files use their original names in a flat output folder. Conflicting names
-within the batch are reported. **Fail** protects existing output files by
-default. You can also choose **Skip** or explicitly **Replace** existing
-copies. Originals stay in their source folders.
+within the batch are reported. Gain uses the [general output policy](file-workflow-features.md#review-existing-conversion-outputs).
+Originals stay in their source folders.
 
 The same operation is available through the [CLI](cli.md#normalize-audio-gain)
 and [MCP](mcp.md#normalize-audio-gain). See [crash recovery](crash-recovery.md)
@@ -64,13 +63,19 @@ mono or stereo.
 Use [CLI](cli.md#change-audio-key) or [MCP](mcp.md#change-audio-key) to plan
 or run key changes without the desktop.
 
-## Change Tempo for Audio+G
+## Change Tempo
 
-Open **Audio Tools → Change Tempo for Audio+G**.
-The operation accepts matching audio and CDG files or single-track karaoke ZIPs.
-**Current tempo** is 100% of the input track. Set **Tempo (%)** between 50% and
-200% in 0.1% steps to change playback speed while preserving musical pitch.
-This operation runs in the desktop app.
+Open **Audio Tools → Change Tempo** and select a mix of loose audio and CDG
+pairs, single-track karaoke ZIPs, MP4s and AVIs. The desktop preview shows each
+track's format, current tempo and duration, target tempo and estimated duration.
+Set **Tempo (%)** between 50% and 200% in 0.1% steps. The original speed is
+100%. Apply changes the speed of all approved tracks while preserving pitch.
+
+### CDG timing
+
+The **CDG timing** section appears for Audio+G selections. In a mixed batch,
+its settings apply only to the loose pairs and karaoke ZIPs. Video rows show
+a dash in the CDG timing columns.
 
 **Timing tolerance (ms)** defaults to 20 and applies in both directions from
 each graphics command's ideal time at the requested tempo. The preview shows
@@ -85,7 +90,7 @@ By default, the preview blocks tracks that cannot fit within tolerance. Enable
 **Maximum delay (ms)** separately. It defaults to 100. The schedule must fit
 the scaled CDG duration.
 Review the timing errors and check the row for each eligible catch-up track you
-want to include. The header checkbox selects tracks within the timing tolerance.
+want to include. The header checkbox selects ready videos and tracks within the timing tolerance.
 **Apply Changes** becomes available when at least one eligible track is checked.
 The **Skipped items** panel shows timing estimates and reasons for tracks that
 cannot be applied. At 100%, the main preview still shows capacity estimates
@@ -98,13 +103,9 @@ and container when supported for encoding. The timing columns measure CDG packet
 placement. A lossy audio codec can add its own encoder delay or padding.
 See [Crash recovery](crash-recovery.md) for interrupted desktop runs.
 
-## Change Tempo for Video
+### Video
 
-Open **Audio Tools → Change Tempo for Video** to retime MP4 or AVI karaoke videos
-with one picture stream and one audio stream. Choose a tempo from 50% to 200%
-in 0.1% steps. The preview shows the input-relative tempo, requested tempo,
-current duration, and estimated output duration for each file.
-
+MP4 and AVI files need one picture stream and one audio stream.
 The operation scales the video timeline and preserves musical pitch in the
 audio. Lyrics drawn into the picture move with the video. The preview blocks
 files with separate subtitles, detected closed captions, chapters, or extra
@@ -118,13 +119,16 @@ and MP3 audio and accepts mono or stereo. Resume interrupted runs from the
 
 ## Output folders and originals
 
-On desktop, **Change Audio Key** and both **Change Tempo** tools save each
+On desktop, **Change Audio Key** and **Change Tempo** save each
 adjusted copy beside its own input. Matching loose audio and CDG files stay
 together. Use **Browse** in the preview to send all adjusted files to one folder,
 or **Use input folders** to return to the default.
 
-The default **Fail** policy protects existing outputs. You can choose **Skip**
-or explicitly **Replace** an existing output. The preview blocks tracks that
+All three Audio Tools use **Settings → General → Existing output files**.
+The default **Ask at end of batch** publishes uncontested tracks first, then
+opens one [review](file-workflow-features.md#review-existing-conversion-outputs)
+for existing outputs. If either file in a loose pair exists, the decision
+applies to both files. The preview blocks tracks that
 would write to the same path or replace a selected input.
 
 **Delete originals** starts unchecked and works with either destination. It
