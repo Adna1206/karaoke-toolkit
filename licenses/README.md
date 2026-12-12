@@ -23,6 +23,7 @@ runtime source matches, source assembly and remaining FFmpeg work.
 | FFMpegCore | 6.0.0 | `FFMpegCore.txt` (MIT) | Common |
 | SharpCompress | 0.50.12 | `SharpCompress.txt` (MIT) | Common |
 | System.IO.Hashing | 11.0.0 | `System.IO.Hashing.txt` (MIT), `System.IO.Hashing.ThirdPartyNotices.txt` | Core recovery fingerprints |
+| System.Text.Json, System.Text.Encodings.Web and System.IO.Pipelines | 11.0.1 | `Microsoft.Extensions.txt` (shared .NET MIT terms), `System.Text.Json.ThirdPartyNotices.txt` | MCP JSON processing. All three NuGet packages carry identical notices. |
 | TagLibSharp | 2.3.0 | `TagLibSharp.txt` (LGPL-2.1-only) | Common, separate managed DLL |
 | Velopack | 1.2.161 | `Velopack.txt` (MIT) | Common, App installation/update lifecycle; checks disabled |
 | ModelContextProtocol / ModelContextProtocol.Core | 2.4.0 | `ModelContextProtocol.txt` (Apache-2.0 plus retained MIT notices) | MCP executable, dormant until client-launched |

@@ -87,6 +87,8 @@ public partial class AboutViewModel : ViewModelBase
         "MicroCom.Runtime.txt" => "MicroCom.Runtime · MIT",
         "Microsoft.Extensions.txt" => "Microsoft Extensions · MIT",
         "Microsoft.Extensions.ThirdPartyNotices.txt" => "Microsoft Extensions · notices",
+        "Microsoft.Extensions.11.ThirdPartyNotices.txt" => "Microsoft Extensions 11 · notices",
+        "System.Text.Json.ThirdPartyNotices.txt" => "System.Text.Json, Encodings.Web and Pipelines · notices",
         "Microsoft.IO.RecyclableMemoryStream.txt" => "RecyclableMemoryStream · MIT",
         "Tmds.DBus.Protocol.txt" => "Tmds.DBus.Protocol · MIT",
         "CDRDAO.GPLv2.txt" => "cdrdao · GPL v2 or later",
