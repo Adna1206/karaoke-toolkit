@@ -12,7 +12,6 @@
     <ProjectReference Include="../KaraokeToolkit.Core/KaraokeToolkit.Core.csproj" />
     <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
-    <PackageReference Include="System.Text.Json" Version="11.0.1" />
     <None Include="../licenses/*.txt;../licenses/README.md" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

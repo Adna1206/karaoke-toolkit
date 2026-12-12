@@ -88,6 +88,15 @@ try {
             'licenses/README.md', 'licenses/Velopack.txt', 'licenses/TagLibSharp.txt')) {
             if (!(Test-Path -LiteralPath (Join-Path $publish $file) -PathType Leaf)) { throw "Published $rid build is missing $file" }
         }
+        # Shared staging can leave incompatible runtime DLLs even when every executable exists.
+        if ($isWindowsTarget -and $env:OS -eq 'Windows_NT') {
+            foreach ($entryPoint in @($cliExe, $mcpExe)) {
+                $reported = & (Join-Path $publish $entryPoint) --version
+                if ($LASTEXITCODE -ne 0 -or $reported -cne $version) {
+                    throw "Published $entryPoint failed to report version $version."
+                }
+            }
+        }
         $ffmpegLock = Get-Content -LiteralPath (Join-Path $publish 'ffmpeg/runtime-manifest.json') -Raw | ConvertFrom-Json
         if ($ffmpegLock.runtimeIdentifier -cne $rid -or !$ffmpegLock.packages.Count) {
             throw "Published $rid build has an invalid FFmpeg runtime lock."

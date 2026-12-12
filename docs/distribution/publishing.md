@@ -32,7 +32,8 @@ fetches pinned native archives on a cache miss and verifies their checksums.
    Trimming and single-file publishing are disabled to preserve dependency behaviour
    and the separate TagLibSharp library.
 4. Checks required files, including FFmpeg/ffprobe, their manifest, common notices
-   and Windows cdrdao. Existing build targets select the right vendor archives.
+   and Windows cdrdao. Windows hosts also check that the staged Windows CLI
+   and MCP executables start and report the release version.
 5. Runs Velopack packaging for each target and writes SHA256 checksums.
 
 Each invocation uses fresh output directories so builds cannot pick up native files

@@ -18,7 +18,9 @@
     <None Include="..\licenses\System.IO.Hashing.txt;..\licenses\System.IO.Hashing.ThirdPartyNotices.txt" Link="licenses\system-io-hashing\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="System.IO.Hashing" Version="11.0.0" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
-    <!-- Keep shared abstractions aligned across the combined App/CLI/MCP payload. -->
+    <!-- All three executables publish into one folder. Resolve the same JSON stack
+         so incremental publishing cannot retain the runtime's older assemblies. -->
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
   </ItemGroup>
