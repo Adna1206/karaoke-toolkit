@@ -1,14 +1,16 @@
 # Current handoff
 
-2026-12-13 · `master` · base `24da3c2` · version 2026.12.1 · previous tag `v2026.11.19`.
+2026-12-13 · `master` · base `22b36ec` · version 2026.12.1 · previous tag `v2026.11.19`.
 
 ## Release scope
 
 [2026.12.1 changelog](changelogs/2026.12.1.md) covers the mixed desktop
 tempo preview, video key changes, file workflows, shared conflict review
 and breaking CLI/MCP command changes. Use one flattening command for all
-depths. Fixed recipe and recovery scopes remain internal. The MCP build
+depths. Fixed recipe and recovery scopes remain internal. The shared Core project
 pins System.Text.Json 11.0.1 and includes updated third-party notices.
+
+The initial candidate failed packaged MCP startup because the shared folder held a .NET 10 JSON assembly. The Windows packaging script now checks both console entry points before packing.
 
 ## Windows verification
 
