@@ -134,6 +134,8 @@ public class OperationCatalogTests
         Assert.Equal("restore-quarantined-files", CliOperationCatalog.Get(OperationId.RestoreQuarantined).Name);
         Assert.Equal("group-by-alphabet-files", CliOperationCatalog.Get(OperationId.OrganizeFiles).Name);
         Assert.Equal("group-by-alphabet-folders", CliOperationCatalog.Get(OperationId.OrganizeFolders).Name);
+        Assert.Equal("flatten-folders", Assert.Single(CliOperationCatalog.Exposed,
+            entry => entry.Name!.StartsWith("flatten-", StringComparison.Ordinal)).Name);
         Assert.Equal(Enum.GetValues<OperationId>().Length, Enum.GetValues<OperationId>().Select(OperationCommandNames.Get)
             .Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }

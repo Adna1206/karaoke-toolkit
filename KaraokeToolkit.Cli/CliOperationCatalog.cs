@@ -64,7 +64,7 @@ public static class CliOperationCatalog
         OperationId.OrganizeFolders => Include(id),
         OperationId.GroupByTrackId => Include(id),
         OperationId.FlattenOneLayer => Include(id),
-        OperationId.FlattenAllLayers => Include(id),
+        OperationId.FlattenAllLayers => Exclude(id, "Use flatten-folders --levels all."),
         OperationId.RestoreQuarantined => Include(id),
         OperationId.QuarantineInvalid => Include(id),
         OperationId.DiscRip

@@ -211,7 +211,7 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
                 "source-pattern" or "destination-pattern" or "keep-disc-case" or "keep-disc-spaces" => operation == OperationId.RenameByPattern,
                 "write-recovery-verification" => operation is OperationId.GroupByDiscId or OperationId.RenameByPattern,
                 "alphabetical-track-id-separator" => operation == OperationId.OrganizeFiles,
-                "levels" => operation is OperationId.FlattenOneLayer or OperationId.FlattenAllLayers,
+                "levels" => operation == OperationId.FlattenOneLayer,
                 _ => true
             };
             if (!applies) throw new CliUsageException($"--{name} does not apply to {OperationCommandNames.Get(operation)}.");

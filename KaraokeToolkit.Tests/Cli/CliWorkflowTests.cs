@@ -142,7 +142,6 @@ public class CliWorkflowTests
     [InlineData("group-by-alphabet-files")]
     [InlineData("group-by-alphabet-folders")]
     [InlineData("flatten-folders")]
-    [InlineData("flatten-all-folder-levels")]
     [InlineData("clean-up-filenames")]
     [InlineData("change-track-id-separator")]
     [InlineData("create-cue-txt-files")]

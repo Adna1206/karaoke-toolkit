@@ -4,7 +4,10 @@ namespace KaraokeToolkit.Core.Execution;
 public static class OperationCommandNames
 {
     private static readonly IReadOnlyDictionary<string, OperationId> Ids =
-        Enum.GetValues<OperationId>().ToDictionary(Get, StringComparer.OrdinalIgnoreCase);
+        Enum.GetValues<OperationId>().Where(HasCommand).ToDictionary(Get, StringComparer.OrdinalIgnoreCase);
+
+    // Fixed all-level scope is a recipe and recovery identity only.
+    public static bool HasCommand(OperationId id) => id != OperationId.FlattenAllLayers;
 
     public static bool TryResolve(string name, out OperationId id) => Ids.TryGetValue(name, out id);
 
@@ -41,7 +44,7 @@ public static class OperationCommandNames
         OperationId.OrganizeFolders => "group-by-alphabet-folders",
         OperationId.GroupByTrackId => "group-by-track-id",
         OperationId.FlattenOneLayer => "flatten-folders",
-        OperationId.FlattenAllLayers => "flatten-all-folder-levels",
+        OperationId.FlattenAllLayers => nameof(OperationId.FlattenAllLayers),
         OperationId.RestoreQuarantined => "restore-quarantined-files",
         OperationId.QuarantineInvalid => "quarantine-invalid",
         OperationId.DiscRip => "rip-cdg",

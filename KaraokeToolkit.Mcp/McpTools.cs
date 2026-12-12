@@ -18,7 +18,8 @@ public sealed class McpTools(McpOperationsService service, McpAccessPolicy polic
     public object GetOperations() => new
     {
         policy.AllowFileChanges,
-        Operations = McpOperationCatalog.All.Select(r => new { r.Name, CoreId = r.Id.ToString(), r.Included, r.ChangesFiles, r.ExclusionReason, OperationCatalog.Get(r.Id).Description, OperationCatalog.Get(r.Id).RequiresFolders })
+        Operations = McpOperationCatalog.All.Where(r => OperationCommandNames.HasCommand(r.Id))
+            .Select(r => new { r.Name, CoreId = r.Id.ToString(), r.Included, r.ChangesFiles, r.ExclusionReason, OperationCatalog.Get(r.Id).Description, OperationCatalog.Get(r.Id).RequiresFolders })
     };
 
     [McpServerTool(Name = "get_settings", ReadOnly = true, OpenWorld = false, UseStructuredContent = true)]

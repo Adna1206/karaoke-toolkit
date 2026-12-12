@@ -55,7 +55,6 @@ internal static class CliHelp
                 OperationId.OrganizeFiles => "Alphabetical grouping: --ignore-leading-the, --alphabetical-track-id-separator TEXT|whitespace. Selected folders are scanned recursively.",
                 OperationId.OrganizeFolders => "Groups immediate child folders. This operation moves directories; --no-recurse does not change its scope.",
                 OperationId.FlattenOneLayer => "Moves entries into selected roots. Use --levels N|all. The default is 1.",
-                OperationId.FlattenAllLayers => "Moves entries into selected roots. Use --levels N|all. The default is all.",
                 OperationId.GroupByDiscId => "Disc grouping: --filename-pattern PATTERN, --no-normalize-folders, --normalize-filenames, --uppercase-disc, --no-rename-zip-members, --recurse, --no-recurse, --write-recovery-verification MODE.",
                 OperationId.RenameByPattern => "Rename: --source-pattern PATTERN, --destination-pattern PATTERN, --keep-disc-case, --keep-disc-spaces, --rename-zip-members, --recurse, --no-recurse, --write-recovery-verification MODE.",
                 OperationId.RestoreQuarantined => "Inputs must be Damaged batch manifest.json files. Existing originals are protected.",

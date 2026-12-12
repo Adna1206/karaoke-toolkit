@@ -338,7 +338,11 @@ public class McpTests
         Assert.Contains("request", schema); Assert.Contains("operationId", schema); Assert.Contains("confirmFileChanges", schema);
         using var operations = Json(await client.CallToolAsync("get_operations"));
         Assert.False(operations.RootElement.GetProperty("allowFileChanges").GetBoolean());
-        Assert.Equal(Enum.GetValues<OperationId>().Length, operations.RootElement.GetProperty("operations").GetArrayLength());
+        var commands = operations.RootElement.GetProperty("operations").EnumerateArray().ToArray();
+        Assert.Equal(Enum.GetValues<OperationId>().Count(OperationCommandNames.HasCommand), commands.Length);
+        var flatten = Assert.Single(commands, entry =>
+            entry.GetProperty("name").GetString()!.StartsWith("flatten-", StringComparison.Ordinal));
+        Assert.Equal("flatten-folders", flatten.GetProperty("name").GetString());
         var alphabetical = operations.RootElement.GetProperty("operations").EnumerateArray()
             .Single(entry => entry.GetProperty("coreId").GetString() == "OrganizeFiles");
         Assert.Equal("group-by-alphabet-files", alphabetical.GetProperty("name").GetString());
