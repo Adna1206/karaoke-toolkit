@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KaraokeToolkit.App.Features.AlphabeticalGrouping"
              xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews" x:Class="KaraokeToolkit.App.Features.AlphabeticalGrouping.AlphabeticalGroupingPreviewView"
              x:DataType="vm:AlphabeticalGroupingViewModel">
@@ -7,31 +7,26 @@
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="8">
-        <TextBlock Text="Group"/>
-        <ComboBox SelectedIndex="{Binding ScopeIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="Group files or folders">
-          <ComboBoxItem Content="Files"/>
-          <ComboBoxItem Content="Folders"/>
-        </ComboBox>
-        <TextBlock IsVisible="{Binding OrganizeFiles}" Text="Includes files in selected folders and their subfolders."
-                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
-        <TextBlock IsVisible="{Binding !OrganizeFiles}" Text="Moves immediate subfolders as whole folders."
-                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
-        <CheckBox Content="Ignore leading ‘The’" IsChecked="{Binding IgnoreLeadingThe}" IsVisible="{Binding OrganizeFiles}"/>
-        <CheckBox Content="Skip leading Track ID" IsChecked="{Binding SkipLeadingTrackId}" IsVisible="{Binding OrganizeFiles}"/>
-        <StackPanel Spacing="6" IsVisible="{Binding ShowTrackIdSeparator}">
-          <TextBlock Text="Separator after Track ID"/>
-          <ComboBox ItemsSource="{Binding TrackIdSeparators}" Text="{Binding TrackIdSeparator, Mode=TwoWay}"
-                    IsEditable="True" IsTextSearchEnabled="False" HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Separator after Track ID">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding Converter={x:Static vm:AlphabeticalGroupingViewModel.TrackIdSeparatorLabel}}"/>
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <TextBlock Text="Choose or type a separator. Spaces count. Whitespace matches spaces or tabs."
-                     TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
-        </StackPanel>
+        <ui:FormField Label="Group">
+            <ComboBox SelectedIndex="{Binding ScopeIndex}">
+              <ComboBoxItem Content="Files"/>
+              <ComboBoxItem Content="Folders"/>
+            </ComboBox>
+        </ui:FormField>
+        <TextBlock Classes="fieldNote" IsVisible="{Binding OrganizeFiles}" Text="Includes files in selected folders and their subfolders."/>
+        <TextBlock Classes="fieldNote" IsVisible="{Binding !OrganizeFiles}" Text="Moves immediate subfolders as whole folders."/>
+        <ui:CheckField Label="Ignore leading ‘The’" IsVisible="{Binding OrganizeFiles}" IsChecked="{Binding IgnoreLeadingThe}"/>
+        <ui:CheckField Label="Skip leading Track ID" IsVisible="{Binding OrganizeFiles}" IsChecked="{Binding SkipLeadingTrackId}"/>
+        <ui:FormField Label="Separator after Track ID" Note="Choose or type a separator. Spaces count. Whitespace matches spaces or tabs." IsVisible="{Binding ShowTrackIdSeparator}">
+            <ComboBox ItemsSource="{Binding TrackIdSeparators}" Text="{Binding TrackIdSeparator, Mode=TwoWay}"
+                      IsEditable="True" IsTextSearchEnabled="False">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Text="{Binding Converter={x:Static vm:AlphabeticalGroupingViewModel.TrackIdSeparatorLabel}}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+        </ui:FormField>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

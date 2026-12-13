@@ -1,29 +1,20 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:KaraokeToolkit.App.Features.Tagging" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews" x:Class="KaraokeToolkit.App.Features.Tagging.TaggingPreviewView"
         x:DataType="vm:TaggingViewModel">
-  <UserControl.Styles>
-    <Style Selector="ComboBox.filenamePattern /template/ TextBox#PART_EditableTextBox">
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-    </Style>
-  </UserControl.Styles>
   <previews:OperationPreviewLayout Title="Tag Karaoke Files" PreviewTitle="Tag preview" IssuesTitle="Skipped items"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="8">
-        <TextBlock Text="Filename pattern"/>
-        <ComboBox Classes="filenamePattern" ItemsSource="{Binding Patterns}" Text="{Binding Pattern, Mode=TwoWay}" IsEditable="True"
-                  Padding="11,5" HorizontalAlignment="Stretch" PlaceholderText="Filename pattern"
-                  AutomationProperties.Name="Filename pattern" ToolTip.Tip="Choose a built-in or previously accepted pattern, or type your own."/>
-        <TextBlock Text="%DISC% → Album · %TRACK% → numeric Track · %ARTIST% → Artist · %TITLE% → Title. Reorder fields and type any separators. ZIPs use the archive filename."
-                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
+        <ui:FormField Label="Filename pattern" Help="Choose a built-in or previously accepted pattern, or type your own." Note="%DISC% → Album · %TRACK% → numeric Track · %ARTIST% → Artist · %TITLE% → Title. Reorder fields and type any separators. ZIPs use the archive filename.">
+            <ComboBox Classes="filenamePattern" ItemsSource="{Binding Patterns}" Text="{Binding Pattern, Mode=TwoWay}" IsEditable="True"
+                      Padding="11,5" PlaceholderText="Filename pattern"/>
+        </ui:FormField>
         <Separator Margin="0,4"/>
-        <CheckBox Content="Fill empty fields only" IsChecked="{Binding FillEmptyOnly}" ToolTip.Tip="Keep existing Album, Track, Artist and Title when they are already populated."/>
-        <CheckBox Content="Clear existing comments" IsChecked="{Binding ClearComments}"/>
-        <CheckBox Content="Clear other descriptive tags" IsChecked="{Binding ClearOtherDescriptiveTags}"
-                  ToolTip.Tip="Remove old genre, year, lyrics, composer, sort fields, numeric disc and totals. Technical playback metadata and artwork are preserved where the container supports them."/>
-        <TextBlock Text="Files are updated in place. Audio and video streams are preserved along with CDG files. ZIPs use your compression settings."
-                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
+        <ui:CheckField Label="Fill empty fields only" Help="Keep existing Album, Track, Artist and Title when they are already populated." IsChecked="{Binding FillEmptyOnly}"/>
+        <ui:CheckField Label="Clear existing comments" IsChecked="{Binding ClearComments}"/>
+        <ui:CheckField Label="Clear other descriptive tags" Help="Remove old genre, year, lyrics, composer, sort fields, numeric disc and totals. Technical playback metadata and artwork are preserved where the container supports them." IsChecked="{Binding ClearOtherDescriptiveTags}"/>
+        <TextBlock Classes="fieldNote" Text="Files are updated in place. Audio and video streams are preserved along with CDG files. ZIPs use your compression settings."/>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KaraokeToolkit.App.Features.AudioTempo" xmlns:shared="using:KaraokeToolkit.App.Shared"
              xmlns:previews="using:KaraokeToolkit.App.Shared.Previews"
              x:Class="KaraokeToolkit.App.Features.AudioTempo.AudioTempoPreviewView" x:DataType="vm:AudioTempoViewModel">
@@ -8,38 +8,24 @@
                                    HasIssues="{Binding HasIssues}" IssuesTitle="Skipped items">
     <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="12">
-        <StackPanel Spacing="5">
-          <TextBlock Text="Tempo (%)"/>
-          <TextBox Text="{Binding TempoText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Tempo (%)"/>
-          <TextBlock Text="{Binding TempoHelp}"
-                     TextWrapping="Wrap" Opacity="0.8" FontSize="{DynamicResource SmallTextSize}"/>
-        </StackPanel>
+        <ui:FormField Label="Tempo (%)" Note="{Binding TempoHelp}">
+            <TextBox Text="{Binding TempoText, UpdateSourceTrigger=PropertyChanged}"/>
+        </ui:FormField>
         <StackPanel Spacing="10" IsVisible="{Binding HasAudioGraphics}">
           <Separator Margin="0,4"/>
           <TextBlock Classes="heading3" Text="CDG timing"/>
-          <StackPanel Spacing="5">
-            <TextBlock Text="Timing tolerance (ms)"/>
-            <TextBox Text="{Binding ToleranceText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Timing tolerance (ms)"/>
-          </StackPanel>
-          <StackPanel Spacing="5">
-            <CheckBox Content="Allow catch-up" IsChecked="{Binding AllowCatchUp}"/>
-            <TextBlock Text="Catch-up can draw graphics late. Check each catch-up track individually. Select all includes ready videos and tracks within tolerance."
-                       TextWrapping="Wrap" Opacity="0.8" FontSize="{DynamicResource SmallTextSize}"/>
-          </StackPanel>
-          <StackPanel Spacing="5" IsVisible="{Binding AllowCatchUp}">
-            <TextBlock Text="Maximum delay (ms)"/>
-            <TextBox Text="{Binding MaximumDelayText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Maximum delay (ms)"/>
-          </StackPanel>
+          <ui:FormField Label="Timing tolerance (ms)">
+              <TextBox Text="{Binding ToleranceText, UpdateSourceTrigger=PropertyChanged}"/>
+          </ui:FormField>
+          <ui:CheckField Label="Allow catch-up" Note="Catch-up can draw graphics late. Check each catch-up track individually. Select all includes ready videos and tracks within tolerance." IsChecked="{Binding AllowCatchUp}"/>
+          <ui:FormField Label="Maximum delay (ms)" IsVisible="{Binding AllowCatchUp}">
+              <TextBox Text="{Binding MaximumDelayText, UpdateSourceTrigger=PropertyChanged}"/>
+          </ui:FormField>
         </StackPanel>
         <Separator Margin="0,4"/>
-        <StackPanel Spacing="5">
-          <TextBlock Text="Output folder"/>
-          <TextBlock Text="{Binding OutputFolderLabel}" TextWrapping="Wrap" Opacity="0.8"/>
-          <Button Content="Browse…" Click="Browse_Click"/>
-          <Button Content="Use input folders" Click="UseInputFolders_Click" IsVisible="{Binding CanUseInputFolders}"/>
-        </StackPanel>
-        <CheckBox Content="Delete originals" IsChecked="{Binding DeleteOriginals}"
-                  ToolTip.Tip="Deletes originals after the adjusted files are verified."/>
+        <ui:OutputFolderField FolderLabel="{Binding OutputFolderLabel}" CanReset="{Binding CanUseInputFolders}"
+                              Browse="Browse_Click" Reset="UseInputFolders_Click"/>
+        <ui:CheckField Label="Delete originals" Help="Deletes originals after the adjusted files are verified." IsChecked="{Binding DeleteOriginals}"/>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

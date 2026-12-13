@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KaraokeToolkit.App.Features.DiscGrouping"
              xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews" x:Class="KaraokeToolkit.App.Features.DiscGrouping.DiscGroupingPreviewView"
              x:DataType="vm:DiscGroupingViewModel">
@@ -7,17 +7,15 @@
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="8">
-        <TextBlock Text="Filename pattern"/>
-        <ComboBox ItemsSource="{Binding Patterns}" Text="{Binding FilenamePattern, Mode=TwoWay}"
-                  IsEditable="True" IsTextSearchEnabled="False" HorizontalAlignment="Stretch"
-                  AutomationProperties.Name="Filename pattern"/>
-        <CheckBox Content="Normalize Disc ID in folder names" IsChecked="{Binding NormalizeFolders}"/>
-        <CheckBox Content="Normalize Disc ID in filenames" IsChecked="{Binding NormalizeFiles}"/>
-        <CheckBox Content="Rename audio and CDG inside ZIPs" IsChecked="{Binding RenameZipMembers}"
-                  IsEnabled="{Binding NormalizeFiles}" Margin="20,0,0,0"/>
-        <CheckBox Content="Uppercase Disc ID" IsChecked="{Binding UppercaseDisc}" IsEnabled="{Binding CanUppercaseDisc}"
-                  ToolTip.Tip="Applies to the folder and filename normalization options you select."/>
-        <CheckBox Content="Include subfolders" IsChecked="{Binding IncludeSubfolders}"/>
+        <ui:FormField Label="Filename pattern">
+            <ComboBox ItemsSource="{Binding Patterns}" Text="{Binding FilenamePattern, Mode=TwoWay}"
+                      IsEditable="True" IsTextSearchEnabled="False"/>
+        </ui:FormField>
+        <ui:CheckField Label="Normalize Disc ID in folder names" IsChecked="{Binding NormalizeFolders}"/>
+        <ui:CheckField Label="Normalize Disc ID in filenames" IsChecked="{Binding NormalizeFiles}"/>
+        <ui:CheckField Label="Rename audio and CDG inside ZIPs" IsEnabled="{Binding NormalizeFiles}" Margin="20,0,0,0" IsChecked="{Binding RenameZipMembers}"/>
+        <ui:CheckField Label="Uppercase Disc ID" Help="Applies to the folder and filename normalization options you select." IsEnabled="{Binding CanUppercaseDisc}" IsChecked="{Binding UppercaseDisc}"/>
+        <ui:CheckField Label="Include subfolders" IsChecked="{Binding IncludeSubfolders}"/>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

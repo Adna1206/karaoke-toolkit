@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:core="using:KaraokeToolkit.Core"
+<Window xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:core="using:KaraokeToolkit.Core"
         xmlns:vm="using:KaraokeToolkit.App.Features.Settings"
         xmlns:integrations="using:KaraokeToolkit.App.Features.Settings.Integrations"
         x:Class="KaraokeToolkit.App.Features.Settings.SettingsWindow" x:DataType="vm:SettingsViewModel"
@@ -24,50 +24,38 @@
                     <StackPanel Margin="0,14,8,14" Spacing="12">
                         <Expander Classes="settingsCard" Header="Appearance" IsExpanded="True">
                             <StackPanel Spacing="10">
-                                <TextBlock Text="{Binding Definitions.Theme.Label}" ToolTip.Tip="{Binding Definitions.Theme.Description}"/>
-                                <ComboBox ItemsSource="{Binding Themes}" SelectedIndex="{Binding Theme}" Width="300"
-                                          AutomationProperties.Name="{Binding Definitions.Theme.Label}" ToolTip.Tip="{Binding Definitions.Theme.Description}"/>
-                                <TextBlock Text="{Binding Definitions.Backdrop.Label}" ToolTip.Tip="{Binding Definitions.Backdrop.Description}"/>
-                                <ComboBox ItemsSource="{Binding Backdrops}" SelectedIndex="{Binding Backdrop}" Width="300"
-                                          AutomationProperties.Name="{Binding Definitions.Backdrop.Label}" ToolTip.Tip="{Binding Definitions.Backdrop.Description}"/>
-                                <TextBlock Text="{Binding Definitions.Backdrop.ShortDescription}" TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"
-                                           ToolTip.Tip="{Binding Definitions.Backdrop.Description}"/>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.Theme}">
+                                    <ComboBox ItemsSource="{Binding Themes}" SelectedIndex="{Binding Theme}"/>
+                                </ui:FormField>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.Backdrop}">
+                                    <ComboBox ItemsSource="{Binding Backdrops}" SelectedIndex="{Binding Backdrop}"/>
+                                </ui:FormField>
                             </StackPanel>
                         </Expander>
                         <Expander Classes="settingsCard" Header="Updates" IsExpanded="True">
-                            <CheckBox Content="Check for Updates on Startup" IsChecked="{Binding CheckForUpdatesOnStartup}"/>
+                            <ui:ToggleField Definition="{Binding Definitions.CheckForUpdatesOnStartup}" IsChecked="{Binding CheckForUpdatesOnStartup}"/>
                         </Expander>
                         <Expander Classes="settingsCard" Header="File processing" IsExpanded="True">
                             <StackPanel Spacing="10">
-                                <CheckBox Content="{Binding Definitions.RecurseFolders.Label}" IsChecked="{Binding RecurseFolders}" ToolTip.Tip="{Binding Definitions.RecurseFolders.Description}"/>
-                                <CheckBox Content="Remember last input folder" IsChecked="{Binding RememberInputFolder}"
-                                          ToolTip.Tip="Start Add Files and Add Folders in the last folder you picked."/>
-                                <CheckBox Content="{Binding Definitions.DeleteOriginals.Label}" IsChecked="{Binding DeleteOriginals}" ToolTip.Tip="{Binding Definitions.DeleteOriginals.Description}"/>
-                                <ToggleSwitch Content="{Binding Definitions.ValidateBeforeConversion.Label}" IsChecked="{Binding ValidateBeforeConversion}" ToolTip.Tip="{Binding Definitions.ValidateBeforeConversion.Description}"/>
-                                <TextBlock Text="{Binding Definitions.ValidateBeforeConversion.ShortDescription}" TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7" ToolTip.Tip="{Binding Definitions.ValidateBeforeConversion.Description}"/>
-                                <ToggleSwitch Content="{Binding Definitions.AutoCreateCueText.Label}"
-                                              IsChecked="{Binding AutoCreateCueText}" ToolTip.Tip="{Binding Definitions.AutoCreateCueText.Description}"/>
-                                <TextBlock Text="{Binding Definitions.AutoCreateCueText.ShortDescription}"
-                                           TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7" ToolTip.Tip="{Binding Definitions.AutoCreateCueText.Description}"/>
+                                <ui:ToggleField Definition="{Binding Definitions.RecurseFolders}" IsChecked="{Binding RecurseFolders}"/>
+                                <ui:ToggleField Definition="{Binding Definitions.RememberInputFolder}" IsChecked="{Binding RememberInputFolder}"/>
+                                <ui:ToggleField Definition="{Binding Definitions.DeleteOriginals}" IsChecked="{Binding DeleteOriginals}"/>
+                                <ui:ToggleField Definition="{Binding Definitions.ValidateBeforeConversion}" IsChecked="{Binding ValidateBeforeConversion}"/>
+                                <ui:ToggleField Definition="{Binding Definitions.AutoCreateCueText}" IsChecked="{Binding AutoCreateCueText}"/>
                                 <Separator/>
-                                <TextBlock Text="Output naming" FontWeight="SemiBold"/>
-                                <TextBlock Text="Enter a name or use {folder} for the folder name. The app adds the extension."
-                                           TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
-                                <TextBlock Text="TXT track listing"/>
-                                <TextBox Text="{Binding TrackListingName}" Width="300" HorizontalAlignment="Left"
-                                         AutomationProperties.Name="TXT track listing name"/>
-                                <TextBlock Text="{Binding TrackListingPreview}" TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
-                                <TextBlock Text="CUE sheet"/>
-                                <TextBox Text="{Binding CueSheetName}" Width="300" HorizontalAlignment="Left"
-                                         AutomationProperties.Name="CUE sheet name"/>
-                                <TextBlock Text="{Binding CueSheetPreview}" TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
+                                <TextBlock Text="Output naming" Classes="heading3"/>
+                                <TextBlock Classes="fieldNote" Text="Enter a name or use {folder} for the folder name. The app adds the extension."/>
+                                <ui:FormField Classes="preference" Label="TXT track listing" Note="{Binding TrackListingPreview}">
+                                    <TextBox Text="{Binding TrackListingName}"/>
+                                </ui:FormField>
+                                <ui:FormField Classes="preference" Label="CUE sheet" Note="{Binding CueSheetPreview}">
+                                    <TextBox Text="{Binding CueSheetName}"/>
+                                </ui:FormField>
                                 <Button Content="Reset output names" Command="{Binding ResetOutputNamesCommand}"/>
                                 <Separator/>
-                                <TextBlock Text="{Binding Definitions.Overwrite.Label}" FontWeight="SemiBold" ToolTip.Tip="{Binding Definitions.Overwrite.Description}"/>
-                                <ComboBox ItemsSource="{Binding OverwritePolicies}" SelectedIndex="{Binding Overwrite}" Width="300"
-                                          AutomationProperties.Name="{Binding Definitions.Overwrite.Label}" ToolTip.Tip="{Binding Definitions.Overwrite.Description}"/>
-                                <TextBlock Text="{Binding Definitions.Overwrite.ShortDescription}"
-                                           TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7" ToolTip.Tip="{Binding Definitions.Overwrite.Description}"/>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.Overwrite}">
+                                    <ComboBox ItemsSource="{Binding OverwritePolicies}" SelectedIndex="{Binding Overwrite}"/>
+                                </ui:FormField>
                             </StackPanel>
                         </Expander>
                     </StackPanel>
@@ -75,12 +63,12 @@
             </TabItem>
             <TabItem Header="ZIP Compression">
                 <StackPanel Margin="0,20" Spacing="12">
-                    <TextBlock Text="{Binding Definitions.Algorithm.Label}" ToolTip.Tip="{Binding Definitions.Algorithm.Description}"/>
-                    <ComboBox ItemsSource="{Binding ZipAlgorithms}" SelectedIndex="{Binding Algorithm}" Width="300" ToolTip.Tip="{Binding Definitions.Algorithm.Description}"/>
-                    <TextBlock Text="{Binding Definitions.Algorithm.ShortDescription}" TextWrapping="Wrap" Opacity="0.7" ToolTip.Tip="{Binding Definitions.Algorithm.Description}"/>
-                    <TextBlock Text="{Binding Definitions.CompressionLevel.Label}" ToolTip.Tip="{Binding Definitions.CompressionLevel.Description}"/>
-                    <ComboBox IsEnabled="{Binding IsDeflate}" ItemsSource="{Binding CompressionLevels}" SelectedIndex="{Binding CompressionLevel}" Width="300" ToolTip.Tip="{Binding Definitions.CompressionLevel.Description}"/>
-                    <TextBlock Text="{Binding Definitions.CompressionLevel.ShortDescription}" TextWrapping="Wrap" Opacity="0.7" ToolTip.Tip="{Binding Definitions.CompressionLevel.Description}"/>
+                    <ui:FormField Classes="preference" Definition="{Binding Definitions.Algorithm}">
+                        <ComboBox ItemsSource="{Binding ZipAlgorithms}" SelectedIndex="{Binding Algorithm}"/>
+                    </ui:FormField>
+                    <ui:FormField Classes="preference" Definition="{Binding Definitions.CompressionLevel}">
+                        <ComboBox ItemsSource="{Binding CompressionLevels}" SelectedIndex="{Binding CompressionLevel}" IsEnabled="{Binding IsDeflate}"/>
+                    </ui:FormField>
                 </StackPanel>
             </TabItem>
             <TabItem Header="Encoding">
@@ -88,33 +76,35 @@
                     <StackPanel Margin="0,14,8,14" Spacing="12">
                         <Expander Classes="settingsCard" Header="Audio" IsExpanded="True">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="{Binding Definitions.Encoder.Label}" ToolTip.Tip="{Binding Definitions.Encoder.Description}"/>
-                                <ComboBox ItemsSource="{Binding Encoders}" SelectedIndex="{Binding Encoder}" Width="260" ToolTip.Tip="{Binding Definitions.Encoder.Description}"/>
-                                <TextBlock Text="{Binding Definitions.Bitrate.Label}" ToolTip.Tip="{Binding Definitions.Bitrate.Description}"/>
-                                <ComboBox ItemsSource="{Binding Bitrates}" SelectedItem="{Binding Bitrate}" IsEnabled="{Binding UsesAudioBitrate}" Width="260" ToolTip.Tip="{Binding Definitions.Bitrate.Description}"/>
-                                <TextBlock Text="{Binding Definitions.Bitrate.ShortDescription}"
-                                           TextWrapping="Wrap" Opacity="0.7" ToolTip.Tip="{Binding Definitions.Bitrate.Description}"/>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.Encoder}">
+                                    <ComboBox ItemsSource="{Binding Encoders}" SelectedIndex="{Binding Encoder}"/>
+                                </ui:FormField>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.Bitrate}">
+                                    <ComboBox ItemsSource="{Binding Bitrates}" SelectedItem="{Binding Bitrate}" IsEnabled="{Binding UsesAudioBitrate}"/>
+                                </ui:FormField>
                             </StackPanel>
                         </Expander>
                         <Expander Classes="settingsCard" Header="Video" IsExpanded="True">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="{Binding Definitions.VideoContainer.Label}" FontWeight="SemiBold" ToolTip.Tip="{Binding Definitions.VideoContainer.Description}"/>
-                                <ComboBox ItemsSource="{Binding VideoContainers}" SelectedIndex="{Binding VideoContainer}" Width="300" ToolTip.Tip="{Binding Definitions.VideoContainer.Description}"/>
-                                <TextBlock Text="{Binding Definitions.VideoResolution.Label}" FontWeight="SemiBold" ToolTip.Tip="{Binding Definitions.VideoResolution.Description}"/>
-                                <ComboBox ItemsSource="{Binding VideoResolutions}" SelectedIndex="{Binding VideoResolution}" Width="300" ToolTip.Tip="{Binding Definitions.VideoResolution.Description}"/>
-                                <TextBlock Text="{Binding Definitions.VideoGraphicsSmoothing.Label}" FontWeight="SemiBold" ToolTip.Tip="{Binding Definitions.VideoGraphicsSmoothing.Description}"/>
-                                <ComboBox ItemsSource="{Binding VideoGraphicsSmoothingOptions}" SelectedIndex="{Binding VideoGraphicsSmoothing}" Width="300" ToolTip.Tip="{Binding Definitions.VideoGraphicsSmoothing.Description}"/>
-                                <TextBlock Text="{Binding Definitions.VideoFrameRate.Label}" FontWeight="SemiBold" ToolTip.Tip="{Binding Definitions.VideoFrameRate.Description}"/>
-                                <ComboBox ItemsSource="{Binding VideoFrameRates}" SelectedItem="{Binding VideoFrameRate}" Width="300" ToolTip.Tip="{Binding Definitions.VideoFrameRate.Description}"/>
-                                <TextBlock Text="{Binding Definitions.VideoBitrateKbps.Label}" FontWeight="SemiBold" ToolTip.Tip="{Binding Definitions.VideoBitrateKbps.Description}"/>
-                                <ComboBox ItemsSource="{Binding VideoBitrates}" SelectedItem="{Binding VideoBitrateKbps}" Width="300" ToolTip.Tip="{Binding Definitions.VideoBitrateKbps.Description}"/>
-                                <ToggleSwitch Content="{Binding Definitions.VideoAudioMatchSourceBitrate.Label}" IsChecked="{Binding VideoAudioMatchSourceBitrate}" ToolTip.Tip="{Binding Definitions.VideoAudioMatchSourceBitrate.Description}"/>
-                                <TextBlock Text="{Binding Definitions.VideoAudioBitrateKbps.Label}" FontWeight="SemiBold" ToolTip.Tip="{Binding Definitions.VideoAudioBitrateKbps.Description}"/>
-                                <ComboBox ItemsSource="{Binding VideoAudioBitrates}" SelectedItem="{Binding VideoAudioBitrateKbps}" Width="300" ToolTip.Tip="{Binding Definitions.VideoAudioBitrateKbps.Description}"/>
-                                <TextBlock Text="{Binding Definitions.VideoAudioMatchSourceBitrate.ShortDescription}"
-                                           TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7" ToolTip.Tip="{Binding Definitions.VideoAudioMatchSourceBitrate.Description}"/>
-                                <TextBlock Text="{Binding Definitions.VideoContainer.ShortDescription}"
-                                           TextWrapping="Wrap" Opacity="0.7" ToolTip.Tip="{Binding Definitions.VideoContainer.Description}"/>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoContainer}">
+                                    <ComboBox ItemsSource="{Binding VideoContainers}" SelectedIndex="{Binding VideoContainer}"/>
+                                </ui:FormField>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoResolution}">
+                                    <ComboBox ItemsSource="{Binding VideoResolutions}" SelectedIndex="{Binding VideoResolution}"/>
+                                </ui:FormField>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoGraphicsSmoothing}">
+                                    <ComboBox ItemsSource="{Binding VideoGraphicsSmoothingOptions}" SelectedIndex="{Binding VideoGraphicsSmoothing}"/>
+                                </ui:FormField>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoFrameRate}">
+                                    <ComboBox ItemsSource="{Binding VideoFrameRates}" SelectedItem="{Binding VideoFrameRate}"/>
+                                </ui:FormField>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoBitrateKbps}">
+                                    <ComboBox ItemsSource="{Binding VideoBitrates}" SelectedItem="{Binding VideoBitrateKbps}"/>
+                                </ui:FormField>
+                                <ui:ToggleField Definition="{Binding Definitions.VideoAudioMatchSourceBitrate}" IsChecked="{Binding VideoAudioMatchSourceBitrate}"/>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoAudioBitrateKbps}">
+                                    <ComboBox ItemsSource="{Binding VideoAudioBitrates}" SelectedItem="{Binding VideoAudioBitrateKbps}"/>
+                                </ui:FormField>
                             </StackPanel>
                         </Expander>
                     </StackPanel>
@@ -123,25 +113,22 @@
             <TabItem Header="CD+G Ripping">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,20" Spacing="12">
-                        <CheckBox Content="{Binding Definitions.ExperimentalDiscRipping.Label}" IsChecked="{Binding ExperimentalDiscRipping}" ToolTip.Tip="{Binding Definitions.ExperimentalDiscRipping.Description}"/>
+                        <ui:ToggleField Definition="{Binding Definitions.ExperimentalDiscRipping}" IsChecked="{Binding ExperimentalDiscRipping}"/>
                         <StackPanel Spacing="12" IsEnabled="{Binding ExperimentalDiscRipping}">
                             <StackPanel.Styles>
                                 <Style Selector="StackPanel:disabled">
                                     <Setter Property="Opacity" Value="0.5"/>
                                 </Style>
                             </StackPanel.Styles>
-                        <TextBlock Text="CD+G Ripping Drive Information" FontWeight="SemiBold" Margin="0,12,0,0"/>
-                        <TextBlock Text="{Binding Definitions.ExperimentalDiscRipping.ShortDescription}" TextWrapping="Wrap" Opacity="0.7" ToolTip.Tip="{Binding Definitions.ExperimentalDiscRipping.Description}"/>
-                        <TextBlock Text="{Binding Definitions.CdrdaoExecutablePath.Label}" FontWeight="SemiBold" ToolTip.Tip="{Binding Definitions.CdrdaoExecutablePath.Description}"/>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                            <TextBox Text="{Binding CdrdaoExecutablePath}" PlaceholderText="Use bundled cdrdao or system PATH"
-                                     AutomationProperties.Name="{Binding Definitions.CdrdaoExecutablePath.Label}" ToolTip.Tip="{Binding Definitions.CdrdaoExecutablePath.Description}"/>
-                            <Button Grid.Column="1" Content="{Binding Definitions.BrowseCdrdao.Label}" Click="BrowseCdrdao_Click" ToolTip.Tip="{Binding Definitions.BrowseCdrdao.Description}"/>
-                        </Grid>
-                        <TextBlock Text="{Binding Definitions.CdrdaoExecutablePath.ShortDescription}"
-                                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7" ToolTip.Tip="{Binding Definitions.CdrdaoExecutablePath.Description}"/>
-                        <TextBlock Text="{Binding Definitions.RipSharedSettings.Label}"
-                                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7" ToolTip.Tip="{Binding Definitions.RipSharedSettings.Description}"/>
+                            <TextBlock Text="CD+G Ripping Drive Information" Classes="heading3" Margin="0,12,0,0"/>
+                            <ui:FormField Definition="{Binding Definitions.CdrdaoExecutablePath}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <TextBox Text="{Binding CdrdaoExecutablePath}" PlaceholderText="Use bundled cdrdao or system PATH"
+                                             AutomationProperties.Name="{Binding Definitions.CdrdaoExecutablePath.Label}"/>
+                                    <Button Grid.Column="1" Content="{Binding Definitions.BrowseCdrdao.Label}" Click="BrowseCdrdao_Click" ToolTip.Tip="{Binding Definitions.BrowseCdrdao.Description}"/>
+                                </Grid>
+                            </ui:FormField>
+                            <TextBlock Classes="fieldNote" Text="{Binding Definitions.RipSharedSettings.Label}" ToolTip.Tip="{Binding Definitions.RipSharedSettings.Description}"/>
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
@@ -153,31 +140,18 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="16" Spacing="10">
                     <TextBlock Text="Recovery verification" Classes="heading3"/>
-                    <StackPanel Spacing="5">
-                        <TextBlock Text="{Binding Definitions.MoveRecoveryVerification.Label}" ToolTip.Tip="{Binding Definitions.MoveRecoveryVerification.Description}"/>
-                        <ComboBox ItemsSource="{Binding Definitions.MoveRecoveryVerification.Choices}" SelectedIndex="{Binding MoveRecoveryVerification}"
-                                  AutomationProperties.Name="{Binding Definitions.MoveRecoveryVerification.Label}"/>
-                        <TextBlock Text="{Binding Definitions.MoveRecoveryVerification.ShortDescription}"
-                                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
-                    </StackPanel>
-                    <StackPanel Spacing="5">
-                        <TextBlock Text="{Binding Definitions.WriteRecoveryVerification.Label}" ToolTip.Tip="{Binding Definitions.WriteRecoveryVerification.Description}"/>
-                        <ComboBox ItemsSource="{Binding Definitions.WriteRecoveryVerification.Choices}" SelectedIndex="{Binding RecoveryVerification}"
-                                  AutomationProperties.Name="{Binding Definitions.WriteRecoveryVerification.Label}"/>
-                        <TextBlock Text="{Binding Definitions.WriteRecoveryVerification.ShortDescription}"
-                                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
-                    </StackPanel>
-                    <TextBlock Text="Content checks read file bytes. Metadata only checks file size and last modified time."
-                               TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
-                    <TextBlock Text="{Binding Definitions.FileCheckTiming.Label}" ToolTip.Tip="{Binding Definitions.FileCheckTiming.Description}"/>
-                    <ComboBox ItemsSource="{Binding Definitions.FileCheckTiming.Choices}" SelectedIndex="{Binding CheckTiming}"
-                              AutomationProperties.Name="{Binding Definitions.FileCheckTiming.Label}"/>
-                    <TextBlock Text="{Binding Definitions.FileCheckTiming.ShortDescription}"
-                               TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
-                    <CheckBox IsChecked="{Binding SaveResumableRun}" Content="Continue batch after recovery"/>
-                    <TextBlock Text="Applies to standalone conversions, tagging, and file moves. When off, Recover handles only the interrupted item."
-                               TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
-                    <CheckBox IsChecked="{Binding CheckForInterruptedRunsOnStartup}" Content="Check for interrupted runs on startup"/>
+                    <ui:FormField Classes="preference" Definition="{Binding Definitions.MoveRecoveryVerification}">
+                        <ComboBox ItemsSource="{Binding Definitions.MoveRecoveryVerification.Choices}" SelectedIndex="{Binding MoveRecoveryVerification}"/>
+                    </ui:FormField>
+                    <ui:FormField Classes="preference" Definition="{Binding Definitions.WriteRecoveryVerification}">
+                        <ComboBox ItemsSource="{Binding Definitions.WriteRecoveryVerification.Choices}" SelectedIndex="{Binding RecoveryVerification}"/>
+                    </ui:FormField>
+                    <TextBlock Classes="fieldNote" Text="Content checks read file bytes. Metadata only checks file size and last modified time."/>
+                    <ui:FormField Classes="preference" Definition="{Binding Definitions.FileCheckTiming}">
+                        <ComboBox ItemsSource="{Binding Definitions.FileCheckTiming.Choices}" SelectedIndex="{Binding CheckTiming}"/>
+                    </ui:FormField>
+                    <ui:ToggleField Definition="{Binding Definitions.SaveResumableRun}" IsChecked="{Binding SaveResumableRun}"/>
+                    <ui:ToggleField Definition="{Binding Definitions.CheckForInterruptedRunsOnStartup}" IsChecked="{Binding CheckForInterruptedRunsOnStartup}"/>
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>

@@ -1,50 +1,34 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KaraokeToolkit.App.Features.FilenameRename"
              xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews" x:Class="KaraokeToolkit.App.Features.FilenameRename.FilenameRenamePreviewView"
              x:DataType="vm:FilenameRenameViewModel">
-  <UserControl.Styles>
-    <Style Selector="ComboBox.filenamePattern /template/ TextBox#PART_EditableTextBox">
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-    </Style>
-  </UserControl.Styles>
   <previews:OperationPreviewLayout Title="{Binding Title}" PreviewTitle="Filename preview" IssuesTitle="Skipped items" SettingsWidth="365"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="10">
-        <StackPanel Spacing="4" IsVisible="{Binding IsTrackIdSeparator}">
-          <TextBlock Text="Track ID separator"/>
-          <ComboBox SelectedIndex="{Binding SeparatorModeIndex}" HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="Track ID separator">
-            <ComboBoxItem Content="Add hyphen (ABC123 → ABC-123)"/>
-            <ComboBoxItem Content="Remove hyphen (ABC-123 → ABC123)"/>
-          </ComboBox>
-        </StackPanel>
+        <ui:FormField Label="Track ID separator" IsVisible="{Binding IsTrackIdSeparator}">
+            <ComboBox SelectedIndex="{Binding SeparatorModeIndex}">
+              <ComboBoxItem Content="Add hyphen (ABC123 → ABC-123)"/>
+              <ComboBoxItem Content="Remove hyphen (ABC-123 → ABC123)"/>
+            </ComboBox>
+        </ui:FormField>
         <StackPanel Spacing="10" IsVisible="{Binding !IsTrackIdSeparator}">
-          <StackPanel Spacing="4">
-            <TextBlock Text="Source pattern"/>
-            <ComboBox Classes="filenamePattern" ItemsSource="{Binding SourcePatterns}" Text="{Binding SourcePattern, Mode=TwoWay}"
-                      IsEditable="True" Padding="11,5" HorizontalAlignment="Stretch"
-                      AutomationProperties.Name="Source pattern" ToolTip.Tip="{Binding SourcePattern}"/>
-          </StackPanel>
-          <StackPanel Spacing="4">
-            <TextBlock Text="Destination pattern"/>
-            <ComboBox Classes="filenamePattern" ItemsSource="{Binding DestinationPatterns}" Text="{Binding DestinationPattern, Mode=TwoWay}"
-                      IsEditable="True" Padding="11,5" HorizontalAlignment="Stretch"
-                      AutomationProperties.Name="Destination pattern" ToolTip.Tip="{Binding DestinationPattern}"/>
-          </StackPanel>
-          <TextBlock Text="%DISC% · %TRACK% · %ARTIST% · %TITLE%&#10;Match separators. Omit the extension."
-                     TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
+          <ui:FormField Label="Source pattern" Help="{Binding SourcePattern}">
+              <ComboBox Classes="filenamePattern" ItemsSource="{Binding SourcePatterns}" Text="{Binding SourcePattern, Mode=TwoWay}"
+                        IsEditable="True" Padding="11,5"/>
+          </ui:FormField>
+          <ui:FormField Label="Destination pattern" Help="{Binding DestinationPattern}">
+              <ComboBox Classes="filenamePattern" ItemsSource="{Binding DestinationPatterns}" Text="{Binding DestinationPattern, Mode=TwoWay}"
+                        IsEditable="True" Padding="11,5"/>
+          </ui:FormField>
+          <TextBlock Classes="fieldNote" Text="%DISC% · %TRACK% · %ARTIST% · %TITLE%&#10;Match separators. Omit the extension."/>
           <Separator Margin="0,4"/>
-          <CheckBox Content="Uppercase Disc ID" IsChecked="{Binding UppercaseDisc}"/>
-          <CheckBox Content="Remove spaces from Disc ID" IsChecked="{Binding RemoveDiscWhitespace}"/>
+          <ui:CheckField Label="Uppercase Disc ID" IsChecked="{Binding UppercaseDisc}"/>
+          <ui:CheckField Label="Remove spaces from Disc ID" IsChecked="{Binding RemoveDiscWhitespace}"/>
         </StackPanel>
-        <CheckBox Content="Include subfolders" IsChecked="{Binding IncludeSubfolders}"/>
-        <StackPanel Spacing="4">
-          <CheckBox Content="Rename audio and CDG inside ZIPs" IsChecked="{Binding RenameZipMembers}"/>
-          <TextBlock Text="Rebuilds ZIPs that contain one audio file and one CDG file."
-                     FontSize="{DynamicResource SmallTextSize}" Opacity="0.8" TextWrapping="Wrap"/>
-        </StackPanel>
+        <ui:CheckField Label="Include subfolders" IsChecked="{Binding IncludeSubfolders}"/>
+        <ui:CheckField Label="Rename audio and CDG inside ZIPs" Note="Rebuilds ZIPs that contain one audio file and one CDG file." IsChecked="{Binding RenameZipMembers}"/>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

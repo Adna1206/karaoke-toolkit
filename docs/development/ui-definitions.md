@@ -51,6 +51,36 @@ normal window close path, including any close guards.
 Use `Shared.PromptDialog` for short app-owned prompts. Native pickers use the
 platform's layout and a task-specific title.
 
+## Shared form fields
+
+Use `KaraokeToolkit.App.Shared.Controls` for settings, recipe steps and preview
+forms. The field owns spacing, wrapping, help and the editor's accessible name.
+Bind visibility to the field so its caption and note disappear with the editor.
+
+```xml
+<ui:ToggleField Definition="{Binding Definitions.ValidateBeforeConversion}"
+                IsChecked="{Binding ValidateBeforeConversion}"/>
+<ui:CheckField Label="Include subfolders" IsChecked="{Binding IncludeSubfolders}"/>
+<ui:FormField Classes="preference" Definition="{Binding Definitions.Theme}">
+    <ComboBox ItemsSource="{Binding Themes}" SelectedIndex="{Binding Theme}"/>
+</ui:FormField>
+```
+
+- Use `ToggleField` for preferences and `CheckField` for operation options.
+  Both bind `IsChecked` two ways. Keep selection and mixed states in table controls.
+- Supply a `Definition` for catalogue wording. Its short description appears
+  below the label or editor when distinct from the label. Its full description
+  supplies hover and accessibility help. For local wording use `Label`, optional
+  `Note` and optional `Help` together instead.
+- Put native choices, numeric inputs and text editors in `FormField`. Keep
+  typed bindings, ranges, validation and editable choice templates on the editor.
+  Name each input separately in a composite field. The `preference` class
+  sizes desktop settings editors. Preview editors fill the available width.
+- Use `OutputFolderField` for the browse and reset actions in gain and tempo
+  previews. The host handles folder selection and changes to the destination.
+- Edit `Shared/Controls/Fields.axaml` for shared templates and spacing. Use
+  `TextBlock.fieldNote` for standalone field guidance and `heading3` for sections.
+
 ## Operation and setting definitions
 
 `KaraokeToolkit.App/Metadata` contains immutable presentation definitions. These

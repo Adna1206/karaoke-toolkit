@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:KaraokeToolkit.App.Shared.Controls"
+             x:Class="KaraokeToolkit.App.Shared.Controls.OutputFolderField"
+             x:Name="Picker" x:DataType="ui:OutputFolderField">
+  <StackPanel Spacing="5">
+    <TextBlock Text="Output folder"/>
+    <TextBlock Classes="fieldNote" Text="{Binding #Picker.FolderLabel}"/>
+    <Button Content="Browse…" AutomationProperties.Name="Browse for output folder" Click="OnBrowse"/>
+    <Button Content="Use input folders" Click="OnReset" IsVisible="{Binding #Picker.CanReset}"/>
+  </StackPanel>
+</UserControl>

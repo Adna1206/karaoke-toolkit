@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KaraokeToolkit.App.Features.Flattening" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews"
              xmlns:conversion="using:KaraokeToolkit.Core.Conversion"
              x:Class="KaraokeToolkit.App.Features.Flattening.FlattenPreviewView" x:DataType="vm:FlattenViewModel">
@@ -8,12 +8,12 @@
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasDetails}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="8">
-        <TextBlock Text="Levels to flatten"/>
-        <NumericUpDown Value="{Binding Levels}" Minimum="1" Maximum="2147483647" FormatString="0"
-                       IsEnabled="{Binding !AllLevels}" AutomationProperties.Name="Levels to flatten"/>
-        <CheckBox Content="All levels" IsChecked="{Binding AllLevels}"/>
-        <TextBlock Text="Move items into each selected root. Folders below the chosen depth move intact."
-                   TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
+        <ui:FormField Label="Levels to flatten">
+            <NumericUpDown Value="{Binding Levels}" Minimum="1" Maximum="2147483647" FormatString="0"
+                           IsEnabled="{Binding !AllLevels}"/>
+        </ui:FormField>
+        <ui:CheckField Label="All levels" IsChecked="{Binding AllLevels}"/>
+        <TextBlock Classes="fieldNote" Text="Move items into each selected root. Folders below the chosen depth move intact."/>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

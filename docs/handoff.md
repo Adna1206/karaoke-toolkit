@@ -1,28 +1,32 @@
 # Current handoff
 
-2026-12-13 · `master` · base `22b36ec` · version 2026.12.1 · previous tag `v2026.11.19`.
+2026-12-14 · `master` · base `64bdb59` · version 2026.12.1.
 
-## Release scope
+## Shared desktop fields
 
-[2026.12.1 changelog](changelogs/2026.12.1.md) covers the mixed desktop
-tempo preview, video key changes, file workflows, shared conflict review
-and breaking CLI/MCP command changes. Use one flattening command for all
-depths. Fixed recipe and recovery scopes remain internal. The shared Core project
-pins System.Text.Json 11.0.1 and includes updated third-party notices.
-
-The initial candidate failed packaged MCP startup because the shared folder held a .NET 10 JSON assembly. The Windows packaging script now checks both console entry points before packing.
+This commit adds [shared form controls](development/ui-definitions.md#shared-form-fields)
+to Settings, integrations, recipe step settings, disc ripping and eight operation
+previews. The new fields share captions, notes, hover help and accessible names.
+Gain and tempo share the output folder picker. Recipe changes are confined to
+the view. The recipe-specific overwrite choices, processing, defaults and saved
+keys are unchanged. No release bump or shipped dependency change.
 
 ## Windows verification
 
 - `dotnet build --disable-build-servers KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj -c Release --no-restore -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=StandaloneTests` succeeded with zero warnings and errors.
-- `KaraokeToolkit.Tests.exe -parallelMode none -noColor` passed 1,060 tests, none skipped.
-- Compared `operations --json` and MCP stdio `get_operations`. Both expose
-  the new file commands. Experimental disc capture is CLI-only among these
-  two interfaces. Tempo changes require the desktop preview.
-- Local Markdown links and `git diff --check` passed.
+- `KaraokeToolkit.Tests.exe -parallelMode none -noColor -longRunning 30`
+  passed all 1,062 tests locally, including two new field tests. The sandbox
+  denied fixture moves and recovery writes. One earlier local run stalled
+  during an AAC tempo test and required a restart.
+- Local Markdown link checks and `git diff --check` passed.
+- An isolated Avalonia.Headless 12.2.0 and Skia check under ignored
+  `artifacts/checks/forms` rendered Settings, a BIN-to-ZIP recipe step and
+  all eight preview forms. Also checked disc output layout without a drive,
+  the MCP read-only default, two-way edits, keyboard toggling, accessible names,
+  help and output folder reset. No live desktop or screen-reader verification.
 
-The release commit includes all pending work. Check the [GitHub release](https://github.com/Adna1206/karaoke-toolkit/releases/tag/v2026.12.1)
-for the Windows package and source archive after [packaging](distribution/publishing.md).
-The next check is an installed Windows upgrade from the previous prerelease.
-Physical disc capture, separate-volume removal and tempo playback in karaoke
-players remain unverified. See the [backlog](todo.md).
+## Next checks
+
+Review keyboard navigation and screen-reader announcements in the Windows app.
+The [2026.12.1 release](changelogs/2026.12.1.md) still needs an installed upgrade
+check from the previous prerelease. See the [backlog](todo.md).

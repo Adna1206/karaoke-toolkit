@@ -1,0 +1,50 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:KaraokeToolkit.App.Shared.Controls"
+        xmlns:converters="using:Avalonia.Data.Converters">
+  <Style Selector="ui|FormField">
+    <Setter Property="Template">
+      <ControlTemplate TargetType="ui:FormField">
+        <StackPanel Spacing="5">
+          <TextBlock Name="FieldLabel" Text="{TemplateBinding Label}" TextWrapping="Wrap"/>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch"/>
+          <TextBlock Classes="fieldNote" Text="{TemplateBinding Note}"
+                     IsVisible="{Binding Note, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ui|FormField:check /template/ TextBlock#FieldLabel">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="ui|FormField:switch">
+    <Setter Property="Template">
+      <ControlTemplate TargetType="ui:FormField">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <StackPanel Spacing="3" VerticalAlignment="Center">
+            <TextBlock Text="{TemplateBinding Label}" TextWrapping="Wrap"/>
+            <TextBlock Classes="fieldNote" Text="{TemplateBinding Note}"
+                       IsVisible="{Binding Note, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+          <ContentPresenter Grid.Column="1" Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                            Width="84" VerticalAlignment="Center"/>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TextBlock.fieldNote">
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="FontSize" Value="{DynamicResource SmallTextSize}"/>
+    <Setter Property="Opacity" Value="0.75"/>
+  </Style>
+  <Style Selector="ComboBox.filenamePattern /template/ TextBox#PART_EditableTextBox">
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="ui|FormField > ComboBox, ui|FormField > TextBox">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="ui|FormField.preference > ComboBox, ui|FormField.preference > TextBox">
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="Width" Value="300"/>
+  </Style>
+</Styles>

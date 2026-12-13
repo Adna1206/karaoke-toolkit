@@ -35,6 +35,23 @@ public sealed class SettingsDefinitions
         "Backdrop", "Window backdrop", "Unavailable effects fall back to Solid.",
         "On Windows 11, Automatic tries Mica, Acrylic, then Solid. Elsewhere it uses Solid. Acrylic uses Dark with System Default. Choose Light to override it.",
         SettingCategory.General, Array.AsReadOnly<string>(["Automatic", "Solid", "Mica", "Acrylic"]));
+    public SettingDefinition CheckForUpdatesOnStartup { get; } = new(
+        "CheckForUpdatesOnStartup", "Check for updates on startup", "Check for updates on startup",
+        "Look for a new release when Karaoke Toolkit opens. You choose when to install it.",
+        SettingCategory.General);
+    public SettingDefinition RememberInputFolder { get; } = new(
+        "RememberInputFolder", "Remember last input folder", "Remember last input folder",
+        "Start Add Files and Add Folders in the last folder you picked.",
+        SettingCategory.General);
+    public SettingDefinition SaveResumableRun { get; } = new(
+        "SaveResumableRun", "Continue batch after recovery",
+        "Applies to standalone conversions, tagging, and file moves. When off, Recover handles only the interrupted item.",
+        "Save the remaining work so recovery can continue the batch after handling the interrupted item.",
+        SettingCategory.Recovery);
+    public SettingDefinition CheckForInterruptedRunsOnStartup { get; } = new(
+        "CheckForInterruptedRunsOnStartup", "Check for interrupted runs on startup", "Check for interrupted runs on startup",
+        "Look for unfinished work when Karaoke Toolkit opens.",
+        SettingCategory.Recovery);
     public SettingDefinition RecurseFolders { get; } = new(
         "RecurseFolders", "Recurse folders", "Recurse folders",
         "Include subfolders where supported. Folder organization and flattening use their own scope.",
@@ -133,7 +150,8 @@ public sealed class SettingsDefinitions
     public HelpDefinition Cancel { get; } = new("Cancel", "Close without saving pending changes. Settings already saved with Apply remain in effect.");
     public HelpDefinition Apply { get; } = new("Apply", "Save pending settings and keep this window open.");
     public IReadOnlyList<SettingDefinition> All => Array.AsReadOnly<SettingDefinition>([
-        MoveRecoveryVerification, WriteRecoveryVerification,
+        MoveRecoveryVerification, WriteRecoveryVerification, FileCheckTiming, SaveResumableRun, CheckForInterruptedRunsOnStartup,
+        Backdrop, CheckForUpdatesOnStartup, RememberInputFolder,
         Theme, RecurseFolders, IgnoreLeadingTheForFileOrganization, DeleteOriginals, ValidateBeforeConversion, AutoCreateCueText, Overwrite, NamingFormat, Algorithm, CompressionLevel, Encoder, Bitrate, ExperimentalDiscRipping, CdrdaoExecutablePath, VideoContainer, VideoResolution, VideoGraphicsSmoothing, VideoFrameRate, VideoBitrateKbps, VideoAudioMatchSourceBitrate, VideoAudioBitrateKbps
     ]);
 }

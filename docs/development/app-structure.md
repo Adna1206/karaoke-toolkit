@@ -24,6 +24,7 @@ directories, and views share their feature namespace with their view models.
 | Metadata | Shared operation and setting definitions |
 | Services | Explorer integration, folder launching and Velopack update checks against GitHub Releases |
 | Shared | View model base, view locator, window titles and modal dialog presentation |
+| Shared/Controls | Form fields, option controls, output folder picker and shared field styles |
 | Shared/Previews | Shared preview layouts, selectable destination trees, selection state and background preview work |
 | Assets | Logos, icons and other bundled visuals |
 

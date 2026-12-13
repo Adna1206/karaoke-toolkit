@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:vm="using:KaraokeToolkit.App.Features.Recipes"
+<Window xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:vm="using:KaraokeToolkit.App.Features.Recipes"
  x:Class="KaraokeToolkit.App.Features.Recipes.RecipeStepSettingsWindow" x:DataType="vm:RecipeStepOptionsViewModel"
  Width="650" Height="620" MinWidth="550" MinHeight="450" WindowStartupLocation="CenterOwner">
  <Grid Margin="{x:Static shared:WindowSpacing.ContentInset}" RowDefinitions="Auto,*,Auto" RowSpacing="14">
@@ -9,53 +9,72 @@
   <TabControl Grid.Row="1">
    <TabItem Header="Processing"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
     <StackPanel Spacing="6" IsVisible="{Binding HasTrackIdSeparatorSettings}">
-      <TextBlock Text="Track ID separator" FontWeight="SemiBold"/>
-      <ComboBox SelectedIndex="{Binding TrackIdSeparator}" HorizontalAlignment="Stretch" AutomationProperties.Name="Track ID separator">
-        <ComboBoxItem Content="Add hyphen"/>
-        <ComboBoxItem Content="Remove hyphen"/>
-      </ComboBox>
-      <CheckBox Content="Rename audio and CDG inside ZIPs" IsChecked="{Binding RenameTrackIdZipMembers}"/>
+      <ui:FormField Label="Track ID separator">
+          <ComboBox SelectedIndex="{Binding TrackIdSeparator}">
+            <ComboBoxItem Content="Add hyphen"/>
+            <ComboBoxItem Content="Remove hyphen"/>
+          </ComboBox>
+      </ui:FormField>
+      <ui:CheckField Label="Rename audio and CDG inside ZIPs" IsChecked="{Binding RenameTrackIdZipMembers}"/>
     </StackPanel>
-    <CheckBox Content="{Binding Definitions.RecurseFolders.Label}" IsChecked="{Binding RecurseFolders}" IsVisible="{Binding HasRecursionSettings}" ToolTip.Tip="{Binding Definitions.RecurseFolders.Description}"/>
-    <CheckBox Content="{Binding Definitions.DeleteOriginals.Label}" IsChecked="{Binding DeleteOriginals}" IsVisible="{Binding CanDeleteOriginals}" ToolTip.Tip="{Binding Definitions.DeleteOriginals.Description}"/>
-    <CheckBox Content="{Binding Definitions.AutoCreateCueText.Label}" IsChecked="{Binding AutoCreateCueText}" IsVisible="{Binding CanAutoCreateMetadata}" ToolTip.Tip="{Binding Definitions.AutoCreateCueText.Description}"/>
-    <CheckBox Content="{Binding Definitions.ValidateBeforeConversion.Label}" IsChecked="{Binding ValidateBeforeConversion}" IsVisible="{Binding CanValidateInputs}" ToolTip.Tip="{Binding Definitions.ValidateBeforeConversion.Description}"/>
-    <CheckBox Content="{Binding Definitions.IgnoreLeadingTheForFileOrganization.Label}" IsChecked="{Binding IgnoreLeadingTheForFileOrganization}" IsVisible="{Binding HasOrganizationSettings}" ToolTip.Tip="{Binding Definitions.IgnoreLeadingTheForFileOrganization.Description}"/>
-    <TextBlock Text="{Binding Definitions.Overwrite.Label}" FontWeight="SemiBold" IsVisible="{Binding HasOverwriteSettings}"/>
-    <ComboBox ItemsSource="{Binding OverwritePolicies}" SelectedIndex="{Binding Overwrite}" HorizontalAlignment="Stretch" IsVisible="{Binding HasOverwriteSettings}"/>
-    <TextBlock Text="{Binding Definitions.NamingFormat.Label}" FontWeight="SemiBold" IsVisible="{Binding HasMetadataSettings}"/>
-    <TextBox Text="{Binding NamingFormat}" IsVisible="{Binding HasMetadataSettings}" ToolTip.Tip="{Binding Definitions.NamingFormat.Description}"/>
+    <ui:ToggleField Definition="{Binding Definitions.RecurseFolders}" IsVisible="{Binding HasRecursionSettings}" IsChecked="{Binding RecurseFolders}"/>
+    <ui:ToggleField Definition="{Binding Definitions.DeleteOriginals}" IsVisible="{Binding CanDeleteOriginals}" IsChecked="{Binding DeleteOriginals}"/>
+    <ui:ToggleField Definition="{Binding Definitions.AutoCreateCueText}" IsVisible="{Binding CanAutoCreateMetadata}" IsChecked="{Binding AutoCreateCueText}"/>
+    <ui:ToggleField Definition="{Binding Definitions.ValidateBeforeConversion}" IsVisible="{Binding CanValidateInputs}" IsChecked="{Binding ValidateBeforeConversion}"/>
+    <ui:ToggleField Definition="{Binding Definitions.IgnoreLeadingTheForFileOrganization}" IsVisible="{Binding HasOrganizationSettings}" IsChecked="{Binding IgnoreLeadingTheForFileOrganization}"/>
+    <ui:FormField Label="{Binding Definitions.Overwrite.Label}" IsVisible="{Binding HasOverwriteSettings}">
+        <ComboBox ItemsSource="{Binding OverwritePolicies}" SelectedIndex="{Binding Overwrite}"/>
+    </ui:FormField>
+    <ui:FormField Definition="{Binding Definitions.NamingFormat}" IsVisible="{Binding HasMetadataSettings}">
+        <TextBox Text="{Binding NamingFormat}"/>
+    </ui:FormField>
    </StackPanel></ScrollViewer></TabItem>
    <TabItem Header="Tagging" IsVisible="{Binding HasTaggingSettings}"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
-    <TextBlock Text="Filename pattern" FontWeight="SemiBold"/>
-    <TextBox Text="{Binding TaggingPattern}" ToolTip.Tip="Use %DISC%, %TRACK%, %ARTIST% and %TITLE% with your own separators. DISC is stored as Album; TRACK allows zero."/>
+    <ui:FormField Label="Filename pattern" Help="Use %DISC%, %TRACK%, %ARTIST% and %TITLE% with your own separators. DISC is stored as Album; TRACK allows zero.">
+        <TextBox Text="{Binding TaggingPattern}"/>
+    </ui:FormField>
     <TextBlock Text="The recipe updates supported audio tags from filenames without a review step." TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}"
                ToolTip.Tip="ZIP updates the audio member. BIN and unpaired CDG files cannot be tagged."/>
-    <CheckBox Content="Fill empty tags only" IsChecked="{Binding FillEmptyTagsOnly}" ToolTip.Tip="Keep existing Album, Track, Artist and Title values when present."/>
-    <CheckBox Content="Clear comments" IsChecked="{Binding ClearTagComments}"/>
-    <CheckBox Content="Clear other descriptive tags" IsChecked="{Binding ClearOtherTags}" ToolTip.Tip="Remove descriptive fields outside Album, Track, Artist and Title while preserving media and technical metadata."/>
+    <ui:CheckField Label="Fill empty tags only" Help="Keep existing Album, Track, Artist and Title values when present." IsChecked="{Binding FillEmptyTagsOnly}"/>
+    <ui:CheckField Label="Clear comments" IsChecked="{Binding ClearTagComments}"/>
+    <ui:CheckField Label="Clear other descriptive tags" Help="Remove descriptive fields outside Album, Track, Artist and Title while preserving media and technical metadata." IsChecked="{Binding ClearOtherTags}"/>
    </StackPanel></ScrollViewer></TabItem>
    <TabItem Header="ZIP" IsVisible="{Binding HasZipSettings}"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
-    <TextBlock Text="{Binding Definitions.Algorithm.Label}" FontWeight="SemiBold"/>
-    <ComboBox ItemsSource="{Binding ZipAlgorithms}" SelectedIndex="{Binding Algorithm}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding Definitions.Algorithm.Description}"/>
-    <TextBlock Text="{Binding Definitions.CompressionLevel.Label}" FontWeight="SemiBold"/>
-    <ComboBox ItemsSource="{Binding CompressionLevels}" SelectedIndex="{Binding CompressionLevel}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding Definitions.CompressionLevel.Description}"/>
-    <TextBlock Text="Legacy karaoke software prefers Deflate." TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}"/>
+    <ui:FormField Definition="{Binding Definitions.Algorithm}">
+        <ComboBox ItemsSource="{Binding ZipAlgorithms}" SelectedIndex="{Binding Algorithm}"/>
+    </ui:FormField>
+    <ui:FormField Definition="{Binding Definitions.CompressionLevel}">
+        <ComboBox ItemsSource="{Binding CompressionLevels}" SelectedIndex="{Binding CompressionLevel}"/>
+    </ui:FormField>
    </StackPanel></ScrollViewer></TabItem>
    <TabItem Header="Audio" IsVisible="{Binding HasAudioSettings}"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
-    <TextBlock Text="{Binding Definitions.Encoder.Label}" FontWeight="SemiBold"/>
-    <ComboBox ItemsSource="{Binding Encoders}" SelectedIndex="{Binding Encoder}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanChooseEncoder}"/>
-    <TextBlock Text="{Binding Definitions.Bitrate.Label}" FontWeight="SemiBold"/>
-    <ComboBox ItemsSource="{Binding Bitrates}" SelectedItem="{Binding Bitrate}" IsEnabled="{Binding UsesAudioBitrate}" HorizontalAlignment="Stretch"/>
+    <ui:FormField Definition="{Binding Definitions.Encoder}">
+        <ComboBox ItemsSource="{Binding Encoders}" SelectedIndex="{Binding Encoder}" IsEnabled="{Binding CanChooseEncoder}"/>
+    </ui:FormField>
+    <ui:FormField Definition="{Binding Definitions.Bitrate}">
+        <ComboBox ItemsSource="{Binding Bitrates}" SelectedItem="{Binding Bitrate}" IsEnabled="{Binding UsesAudioBitrate}"/>
+    </ui:FormField>
    </StackPanel></ScrollViewer></TabItem>
    <TabItem Header="Video" IsVisible="{Binding HasVideoSettings}"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
-    <TextBlock Text="{Binding Definitions.VideoContainer.Label}" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding VideoContainers}" SelectedIndex="{Binding VideoContainer}" HorizontalAlignment="Stretch"/>
-    <TextBlock Text="{Binding Definitions.VideoResolution.Label}" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding VideoResolutions}" SelectedIndex="{Binding VideoResolution}" HorizontalAlignment="Stretch"/>
-    <TextBlock Text="{Binding Definitions.VideoGraphicsSmoothing.Label}" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding VideoGraphicsSmoothingOptions}" SelectedIndex="{Binding VideoGraphicsSmoothing}" HorizontalAlignment="Stretch"/>
-    <TextBlock Text="{Binding Definitions.VideoFrameRate.Label}" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding VideoFrameRates}" SelectedItem="{Binding VideoFrameRate}" HorizontalAlignment="Stretch"/>
-    <TextBlock Text="{Binding Definitions.VideoBitrateKbps.Label}" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding VideoBitrates}" SelectedItem="{Binding VideoBitrateKbps}" HorizontalAlignment="Stretch"/>
-    <CheckBox Content="{Binding Definitions.VideoAudioMatchSourceBitrate.Label}" IsChecked="{Binding VideoAudioMatchSourceBitrate}"/>
-    <TextBlock Text="{Binding Definitions.VideoAudioBitrateKbps.Label}" FontWeight="SemiBold"/><ComboBox ItemsSource="{Binding VideoAudioBitrates}" SelectedItem="{Binding VideoAudioBitrateKbps}" HorizontalAlignment="Stretch"/>
+    <ui:FormField Definition="{Binding Definitions.VideoContainer}">
+        <ComboBox ItemsSource="{Binding VideoContainers}" SelectedIndex="{Binding VideoContainer}"/>
+    </ui:FormField>
+    <ui:FormField Definition="{Binding Definitions.VideoResolution}">
+        <ComboBox ItemsSource="{Binding VideoResolutions}" SelectedIndex="{Binding VideoResolution}"/>
+    </ui:FormField>
+    <ui:FormField Definition="{Binding Definitions.VideoGraphicsSmoothing}">
+        <ComboBox ItemsSource="{Binding VideoGraphicsSmoothingOptions}" SelectedIndex="{Binding VideoGraphicsSmoothing}"/>
+    </ui:FormField>
+    <ui:FormField Definition="{Binding Definitions.VideoFrameRate}">
+        <ComboBox ItemsSource="{Binding VideoFrameRates}" SelectedItem="{Binding VideoFrameRate}"/>
+    </ui:FormField>
+    <ui:FormField Definition="{Binding Definitions.VideoBitrateKbps}">
+        <ComboBox ItemsSource="{Binding VideoBitrates}" SelectedItem="{Binding VideoBitrateKbps}"/>
+    </ui:FormField>
+    <ui:ToggleField Definition="{Binding Definitions.VideoAudioMatchSourceBitrate}" IsChecked="{Binding VideoAudioMatchSourceBitrate}"/>
+    <ui:FormField Definition="{Binding Definitions.VideoAudioBitrateKbps}">
+        <ComboBox ItemsSource="{Binding VideoAudioBitrates}" SelectedItem="{Binding VideoAudioBitrateKbps}"/>
+    </ui:FormField>
    </StackPanel></ScrollViewer></TabItem>
   </TabControl>
   <Border Grid.Row="2" Classes="windowFooter dialog">
