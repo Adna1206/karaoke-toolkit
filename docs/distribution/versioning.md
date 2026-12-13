@@ -7,10 +7,14 @@ Use YEAR.MONTH.BUILD. MONTH has no leading zero.
 BUILD counts releases within the month, not local compilations. For example:
 2026.9.1, 2026.9.2, then 2026.10.1.
 
-Before releasing, update the single `<Version>` value and rebuild/publish. Nothing
-automatically increments it. Keep BUILD below 65535 for Windows version metadata.
+Keep the version unchanged during development, testing and feature or fix
+merges. Once the maintainer is ready to release the changes on `master`,
+use the [branch workflow](../CONTRIBUTING.md#branch-workflow) for a separate
+release preparation change. Update the single `<Version>` value and changelog
+together. Keep BUILD below 65535 for Windows version metadata.
 
-Tag the exact release commit with a `v` prefix, such as `v2026.11.17`, and
+After merging and verifying the release on `master`, tag the exact release
+commit with a `v` prefix, such as `v2026.11.17`, and
 publish packages from that commit. Mark beta builds as GitHub prereleases.
 See [publishing](publishing.md#sharing-a-windows-test-build) for release assets.
 

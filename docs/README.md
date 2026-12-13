@@ -26,6 +26,7 @@ the current checkout. [Planned work](todo.md) is a backlog, not implemented beha
 
 | Guide | Covers |
 | --- | --- |
+| [Contributing](CONTRIBUTING.md) | Feature branches, pull requests, cleanup after merging and release preparation |
 | [Changelog](changelogs/README.md) | Version history, user-visible changes and upgrade steps |
 | [App structure](development/app-structure.md) | Avalonia features, views/viewmodels and shared services |
 | [Core structure](development/core-structure.md) | Processing responsibilities and namespace organization |

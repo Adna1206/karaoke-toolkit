@@ -11,6 +11,17 @@
 Repository files and Git are the source of truth. Treat handoff versions, commit
 IDs and test counts as dated evidence; verify them before relying on them.
 
+## Branch workflow
+
+- Follow the [contribution workflow](docs/CONTRIBUTING.md#branch-workflow).
+  Start each change on a short-lived `feature/<topic>` or `fix/<topic>` branch
+  from current `master`. Reuse the branch for follow-up work on the same change.
+- Commit and push to the working branch when requested. Target `master` for
+  review. A request to push alone does not authorize a merge or release.
+- After merging, verify the change is in `origin/master` and the branch has no
+  unmerged work. Update local `master` and delete the merged branch locally
+  and on the remote if it still exists.
+
 ## Repository standards
 
 Use the guides relevant to the change. The [docs index](docs/README.md) lists
@@ -61,7 +72,9 @@ the remaining feature and reference guides.
   `InternalsVisibleTo` when renaming projects.
 - Use [Conventional Commits](docs/development/commit-conventions.md). The shared release version
   lives in `Directory.Build.props`, with YEAR.MONTH.BUILD and BUILD starting at 1
-  for a new month. Bump versions when requested. With each bump, create or
+  for a new month. Bump only when the maintainer requests preparation of the
+  next release. Keep the version unchanged during ordinary development and
+  merges. With each bump, create or
   update the release's changelog and link it at the top of the [changelog
   index](docs/changelogs/README.md). Follow the [versioning guide](docs/distribution/versioning.md).
 

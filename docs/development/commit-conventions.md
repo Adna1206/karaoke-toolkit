@@ -21,12 +21,13 @@ Write the description in the imperative mood, such as
 | `perf` | Performance improvements |
 | `build` | Build tooling or dependency changes |
 | `ci` | Continuous integration changes |
-| `chore` | Routine maintenance, including a version-only bump |
+| `chore` | Routine maintenance, including release version and changelog updates |
 
 Use `!` after the type or scope for a breaking change, and explain the change
 in the commit body. For example: `feat(controller)!: change telemetry format`.
 
-For a version-only commit, use `chore: bump version to <new-version>`, with
-the number from [`Directory.Build.props`](../../Directory.Build.props). This repository uses
+When preparing a release, use `chore: bump version to <new-version>` for the
+version and [changelog update](../distribution/versioning.md), with the number
+from [`Directory.Build.props`](../../Directory.Build.props). This repository uses
 `YEAR.MONTH.BUILD` for its version, so the version number is maintained
 independently of Conventional Commits' Semantic Versioning associations.
