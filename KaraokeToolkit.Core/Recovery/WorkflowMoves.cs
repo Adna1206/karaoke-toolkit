@@ -433,7 +433,7 @@ internal static class WorkflowMoves
             KaraokeCompanions.IsMember(path) && !expected.Contains(path) &&
             Path.GetFileNameWithoutExtension(path).Equals(stem, StringComparison.OrdinalIgnoreCase));
 
-    private static void DeleteEmptyFolder(string path, FileAttributes attributes)
+    internal static void DeleteEmptyFolder(string path, FileAttributes attributes)
     {
         if (!OperatingSystem.IsWindows() || (attributes & FileAttributes.ReadOnly) == 0)
         {

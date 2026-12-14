@@ -49,6 +49,11 @@ selection. Grouping reuses matching levels in the selected folder's path. The
 preview lists sibling destinations together and adds separate branches when
 destinations have different parents. Items already at their planned path are skipped.
 
+With **Include subfolders** and **Move**, grouping removes empty subfolders
+along the original paths of successfully moved files, starting with the deepest
+folder. It keeps selected folders, unrelated empty folders and any folder that
+still contains files or subfolders. Copy leaves the source folders in place.
+
 For individual files and whole-folder items with a common containing folder,
 the desktop uses that folder. For folders from different locations, switch to
 **Group selected folders as items** and use **Choose destination…** in the

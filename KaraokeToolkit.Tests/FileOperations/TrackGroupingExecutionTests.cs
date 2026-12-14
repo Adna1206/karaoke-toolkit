@@ -9,6 +9,40 @@ namespace KaraokeToolkit.Tests.FileOperations;
 
 public class TrackGroupingExecutionTests
 {
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task RecursiveGroupingCleansOnlyFoldersEmptiedByMoves(bool move, bool multipleRoots)
+    {
+        string root = TestMediaFixture.NewFolder();
+        string selected = Directory.CreateDirectory(Path.Combine(root, "A")).FullName;
+        string old = Path.Combine(selected, "Old");
+        string nested = Directory.CreateDirectory(Path.Combine(old, "Nested")).FullName;
+        string unrelated = Directory.CreateDirectory(Path.Combine(selected, "Empty")).FullName;
+        string retained = Directory.CreateDirectory(Path.Combine(selected, "Retained")).FullName;
+        File.WriteAllText(Path.Combine(nested, "ABC-12345.zip"), "first");
+        File.WriteAllText(Path.Combine(retained, "ABC-12346.zip"), "second");
+        var request = new OperationRequest(OperationId.GroupByTrackId, multipleRoots ? [root, selected] : [selected])
+        {
+            OutputFolder = multipleRoots ? "" : selected,
+            Grouping = new() { Move = move, Recurse = true, UseSelectedFolderRoots = multipleRoots }
+        };
+        var plan = TrackGroupingPlanner.Plan(request.Inputs, request.OutputFolder, request.Grouping);
+        Assert.Equal(2, plan.Items.Count);
+        string extra = Path.Combine(retained, "notes.txt");
+        File.WriteAllText(extra, "keep");
+
+        var result = await new OperationExecutionService(new RecoveryStore(Path.Combine(root, "index")))
+            .ExecuteGroupingAsync(request, plan);
+
+        Assert.False(result.HasIssues);
+        Assert.All(plan.Items, item => Assert.True(File.Exists(item.Destination)));
+        Assert.Equal(!move, Directory.Exists(old));
+        Assert.True(Directory.Exists(unrelated));
+        Assert.Equal("keep", File.ReadAllText(extra));
+    }
+
     [Fact]
     public async Task ResumesPreparedCopyFromItsSelectedDestinationRoot()
     {
@@ -108,13 +142,14 @@ public class TrackGroupingExecutionTests
     {
         string root = TestMediaFixture.NewFolder();
         string output = Path.Combine(root, "output");
-        string graphics = Path.Combine(root, "ABC-12345.cdg");
-        string audio = Path.Combine(root, "ABC-12345.mp3");
+        string old = Directory.CreateDirectory(Path.Combine(root, "Old")).FullName;
+        string graphics = Path.Combine(old, "ABC-12345.cdg");
+        string audio = Path.Combine(old, "ABC-12345.mp3");
         File.WriteAllText(graphics, "graphics");
         File.WriteAllText(audio, "audio");
         var request = new OperationRequest(OperationId.GroupByTrackId, [root])
         {
-            OutputFolder = output, Grouping = new() { Move = true }, CheckTiming = timing
+            OutputFolder = output, Grouping = new() { Move = true, Recurse = true }, CheckTiming = timing
         };
         var plan = TrackGroupingPlanner.Plan(request.Inputs, output, request.Grouping);
         string target = plan.Items.Single(item => item.Source == audio).Destination;
@@ -147,6 +182,7 @@ public class TrackGroupingExecutionTests
         var result = await service.ResumeAsync(job.JournalPath);
         Assert.False(result.HasIssues);
         Assert.Equal("audio", File.ReadAllText(target));
+        Assert.False(Directory.Exists(old));
         Assert.Empty(recovery.Find());
     }
 

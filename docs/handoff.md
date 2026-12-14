@@ -1,41 +1,31 @@
 # Current handoff
 
-2026-12-14 · `feature/pr-checks-todo` · base `ee6f8ea` · version 2026.12.1.
+2026-12-14 · `fix/grouping-empty-folders` · base `7d996e6` · version 2026.12.1.
 
-## Branch workflow
+## Recursive grouping
 
-The [branch workflow](CONTRIBUTING.md#branch-workflow) is on `master`.
-This branch adds a [backlog item](todo.md) for connector access, Windows
-tests on pull requests and automatic remote branch cleanup. The connector
-returned 403 on the previous PR attempt. The cause remains unverified.
-Workflow files and GitHub settings are unchanged.
-`git diff --check` and local Markdown link and heading checks passed.
+This fix covers Core, tests and documentation for [Group by Track ID](user/track-grouping.md).
+Recursive file moves save selected source roots for [recovery](user/crash-recovery.md).
+After successful moves, cleanup checks the affected subfolders deepest first,
+preserving selected roots and unrelated or nonempty folders. Copy and whole-folder
+operations are unchanged. Alphabet and Disc ID still group within each source folder.
 
-## Shared desktop fields
+## Windows verification
 
-Commit `c1fd298` on `master` added [shared form controls](development/ui-definitions.md#shared-form-fields)
-to Settings, integrations, recipe step settings, disc ripping and eight operation
-previews. The new fields share captions, notes, hover help and accessible names.
-Gain and tempo share the output folder picker. Recipe changes are confined to
-the view. The recipe-specific overwrite choices, processing, defaults and saved
-keys are unchanged. No release bump or shipped dependency change.
+`scripts/Test.ps1 -NoRestore -Filter 'FullyQualifiedName~TrackGrouping'` could
+not replace the StandaloneTests FFmpeg aom.dll. Used a separate build output.
 
-## Windows verification for `c1fd298`
+```powershell
+dotnet test KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj -c Release --no-restore -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=GroupingCleanupTests --filter 'FullyQualifiedName~TrackGrouping'
+dotnet test KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj -c Release --no-build -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=GroupingCleanupTests --filter 'FullyQualifiedName~FileOperations|FullyQualifiedName~Recovery|FullyQualifiedName~TrackGrouping'
+```
 
-- `dotnet build --disable-build-servers KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj -c Release --no-restore -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=StandaloneTests` succeeded with zero warnings and errors.
-- `KaraokeToolkit.Tests.exe -parallelMode none -noColor -longRunning 30`
-  passed all 1,062 tests locally, including two new field tests. The sandbox
-  denied fixture moves and recovery writes. One earlier local run stalled
-  during an AAC tempo test and required a restart.
-- Local Markdown link checks and `git diff --check` passed.
-- An isolated Avalonia.Headless 12.2.0 and Skia check under ignored
-  `artifacts/checks/forms` rendered Settings, a BIN-to-ZIP recipe step and
-  all eight preview forms. Also checked disc output layout without a drive,
-  the MCP read-only default, two-way edits, keyboard toggling, accessible names,
-  help and output folder reset. No live desktop or screen-reader verification.
+74 focused tests passed. The broader run passed all 276 tests, including the
+focused tests. Git diff and local documentation link checks passed.
+No live desktop or non-Windows verification.
 
-## Next checks
+## Next check
 
-Review keyboard navigation and screen-reader announcements in the Windows app.
-The [2026.12.1 release](changelogs/2026.12.1.md) still needs an installed upgrade
-check from the previous prerelease. See the [backlog](todo.md).
+Try a recursive Move in the desktop preview with one unchecked track and verify
+that its source folder remains. The [backlog](todo.md) tracks separate release
+and workflow work.

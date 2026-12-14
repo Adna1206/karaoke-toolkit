@@ -67,7 +67,10 @@ input selection. Desktop, CLI and MCP can resume these jobs. Plan revalidation
 happens before the first item is published. The default captures source
 fingerprints as each group begins. When the desktop groups files into several
 selected folders, one journal records the whole batch and copies stage under
-their respective destination roots. Standalone flattening and alphabetical
+their respective destination roots. Recursive Track ID moves save the selected
+source folders. After the moves finish, including on resume, cleanup checks the
+original paths of successful moves for empty subfolders below those selections.
+Standalone flattening and alphabetical
 organization also save their move plans for recovery. The desktop flatten plan
 saves the chosen final paths and planned empty-folder removals. Recovery checks
 emptiness again before any pending removal. Rename by Filename Pattern saves its approved
