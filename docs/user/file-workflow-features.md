@@ -30,8 +30,7 @@ explicit file of the wrong type for the action is rejected rather than causing a
 whole-folder conversion. Missing partners are reported as failures.
 
 Folder selections respect recursion. `Damaged` and `.karaoke-job-*` directories are
-excluded. Filename cleanup and standalone CUE/TXT creation still require folder input
-because they operate on a folder as a group. Automatic CUE/TXT remains a folder-level
+excluded. Standalone CUE/TXT creation requires folders. Automatic CUE/TXT remains a folder-level
 listing and follows the existing setting.
 
 Multi-folder selections create recovery checkpoints for every affected folder before
@@ -156,7 +155,7 @@ Cancellation, failed-item retry and crash recovery use the standard conversion w
 
 ## Selecting items in operation previews
 
-The previews for filename renaming, alphabetical grouping, Track ID and Disc ID grouping,
+The previews for filename cleanup, pattern renaming, alphabetical grouping, Track ID and Disc ID grouping,
 tagging, and audio adjustment start with ready items checked. Audio+G tempo tracks
 that need catch-up require individual approval. Clear a
 row to leave it out of the run. The checkbox in the table header clears all
@@ -237,6 +236,33 @@ ambiguous ZIPs are skipped when renaming entries inside ZIPs.
 The approved plan uses [file move recovery](crash-recovery.md). See the
 [CLI](cli.md#disc-id-grouping-and-filename-patterns) and
 [MCP](mcp.md#group-by-disc-id-and-rename-by-filename-pattern) options.
+
+## Clean Up Filenames
+
+Choose **Names & Tags → Clean Up Filenames** for files, folders or a mixture.
+The preview shows current and proposed names together. For example,
+`abc123-01_some__song.MP3` becomes `ABC123-01 Some Song.mp3` with the defaults.
+
+- Replace underscores with spaces (default) or apostrophes, remove them or keep them.
+- Choose title case (default), uppercase, lowercase or the original spelling.
+  **Preserve uppercase words** keeps words such as `ABBA` in title case.
+- Recognized leading Track IDs default to uppercase and extensions to lowercase.
+  Both can also keep their original case.
+- Duplicate spaces and surrounding whitespace are removed by default.
+  **Normalize separator spacing** turns dashes next to spaces into ` - `
+  and leaves embedded hyphens such as `ABC123-01` alone.
+- **Rename audio and CDG inside ZIPs** starts off. For a ZIP being renamed,
+  it matches the single audio and CDG filenames to the new ZIP stem.
+  Check the member paths below the ZIP row before applying.
+
+Edits update the preview after a short pause. Use **Refresh** to rescan.
+Conflicts and invalid names appear above unchanged items in the skipped table.
+Check or clear a pair together, then choose **Clean Up Files**. Applying saves
+the cleanup settings for the next desktop session. **Reset defaults** restores
+the original rules. **Include subfolders** starts from the general preference.
+
+[CLI](cli.md#clean-up-filenames), [MCP](mcp.md#clean-up-filenames) and
+[recipe steps](recipes.md) use their own settings.
 
 ## Change Track ID Separator
 

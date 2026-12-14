@@ -22,7 +22,7 @@ public static class OperationCapabilities
         OperationId.GroupByTrackId or OperationId.OrganizeFiles or OperationId.OrganizeFolders
         or OperationId.FlattenOneLayer or OperationId.FlattenAllLayers or OperationId.RenameByPattern or OperationId.GroupByDiscId;
     public static bool SupportsConversionCheckTiming(OperationId operation) =>
-        IsConversion(operation) && !OperationCatalog.Get(operation).RequiresFolders;
+        IsConversion(operation) && !RenamesFilenames(operation) && !OperationCatalog.Get(operation).RequiresFolders;
     public static bool SupportsFileCheckTiming(OperationId operation) =>
         SupportsFileMoveRecoveryOptions(operation) || SupportsConversionCheckTiming(operation);
     public static bool SupportsBatchContinuation(OperationId operation) =>

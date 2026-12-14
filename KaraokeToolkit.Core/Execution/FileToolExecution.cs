@@ -12,6 +12,10 @@ internal static class FileToolExecution
     internal static void ValidateOptions(OperationRequest request)
     {
         var id = request.OperationId;
+        if (request.Options.FilenameCleanup != null && id != OperationId.CleanUpFilenames)
+            throw new ArgumentException("Filename cleanup settings require clean-up-filenames.");
+        if (id == OperationId.CleanUpFilenames)
+            new ConversionRequest(id, ".", request.Options) { OutputFolder = request.OutputFolder }.Validate();
         if (request.DiscGrouping != null && id != OperationId.GroupByDiscId)
             throw new ArgumentException("Disc grouping options require group-by-disc-id.");
         if (request.FilenameRename != null && id != OperationId.RenameByPattern)
@@ -29,8 +33,16 @@ internal static class FileToolExecution
             throw new ArgumentException("Filename renaming and Disc ID grouping protect existing destinations. Use fail or skip.");
     }
 
+    // Keep existing unattended folder jobs on their original folder transaction.
+    internal static bool UsesRenamePlan(OperationRequest request) =>
+        request.OperationId == OperationId.RenameByPattern ||
+        request.OperationId == OperationId.CleanUpFilenames &&
+        (request.Options.FilenameCleanup != null || request.Inputs.Any(File.Exists));
+
     internal static FilenameRenameRequest RenameRequest(OperationRequest request) =>
-        (request.FilenameRename ?? new()).ForInputs(request.Inputs, request.Options.RecurseFolders);
+        request.OperationId == OperationId.CleanUpFilenames
+            ? (request.Options.FilenameCleanup ?? new()).ForInputs(request.Inputs, request.Options.RecurseFolders)
+            : (request.FilenameRename ?? new()).ForInputs(request.Inputs, request.Options.RecurseFolders);
 
     internal static DiscGroupingRequest DiscRequest(OperationRequest request) =>
         (request.DiscGrouping ?? new()).ForInputs(request.Inputs, request.Options.RecurseFolders);

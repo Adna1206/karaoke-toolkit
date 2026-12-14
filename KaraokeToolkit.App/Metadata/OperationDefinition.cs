@@ -28,7 +28,7 @@ public sealed record OperationDefinition(string Id, Action? Action, string Label
     public bool IsAudioGain => Operation == OperationId.NormalizeAudioGain;
     public bool IsAudioKey => Operation == OperationId.ChangeAudioKey;
     public bool IsAudioTempo => Operation == OperationId.ChangeAudioTempo;
-    public bool IsFilenameRename => Operation == OperationId.RenameByPattern;
+    public bool IsFilenameRename => Operation is OperationId.RenameByPattern or OperationId.CleanUpFilenames;
     public bool IsTrackIdSeparator => Operation == OperationId.ChangeTrackIdSeparator;
     // The Core allowlist is authoritative for both the builder and imported recipes.
     public bool CanUseInRecipes => KaraokeToolkit.Core.Recipes.RecipeOperations.Supports(Id);

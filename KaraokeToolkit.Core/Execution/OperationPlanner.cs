@@ -17,9 +17,17 @@ public sealed class OperationPlanner
 {
     /// <summary>Inspects operation scope, proposed destinations and conflicts without publishing changes.</summary>
     /// <remarks>Reads current inputs; it neither reserves paths nor guarantees that later execution will succeed.</remarks>
-    public async Task<ExecutionResult> PlanAsync(OperationRequest request, CancellationToken token = default)
+    public Task<ExecutionResult> PlanAsync(OperationRequest request, CancellationToken token = default)
+        => PlanCoreAsync(request, false, token);
+
+    /// <summary>Plan a recipe step using its folder transaction and conflict policy.</summary>
+    public Task<ExecutionResult> PlanRecipeStepAsync(OperationRequest request, CancellationToken token = default) =>
+        PlanCoreAsync(request, true, token);
+
+    private static async Task<ExecutionResult> PlanCoreAsync(OperationRequest request, bool recipeStep, CancellationToken token)
     {
         FileToolExecution.ValidateOptions(request);
+        bool renamePlan = !recipeStep && FileToolExecution.UsesRenamePlan(request);
         if (request.OperationId == OperationId.GroupByTrackId)
             return TrackGroupingExecution.PlanReport(request, token);
         if (request.OperationId is OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey)
@@ -60,7 +68,7 @@ public sealed class OperationPlanner
                 .Select(folder => new ReportEntry(folder, "Planned", "Remove if empty after the moves.", [])));
             entries.AddRange(plan.Issues.Select(issue => new ReportEntry(issue.Source, "Skipped", issue.Message, issue.Outputs)));
         }
-        else if (request.OperationId == OperationId.RenameByPattern)
+        else if (renamePlan)
         {
             var plan = await new FilenameRenameService().PlanAsync(FileToolExecution.RenameRequest(request), token);
             entries.AddRange(FileToolExecution.DescribeRenames(plan.Items));
@@ -110,7 +118,7 @@ public sealed class OperationPlanner
                 entries.Add(new(source, "Planned", message + " Encoding/content checks occur during execution.", outputs));
             }
         }
-        if (request.OperationId is OperationId.RenameByPattern or OperationId.GroupByDiscId or OperationId.FlattenOneLayer or OperationId.FlattenAllLayers)
+        if (renamePlan || request.OperationId is OperationId.GroupByDiscId or OperationId.FlattenOneLayer or OperationId.FlattenAllLayers)
             return new(new(operation.Identifier, DateTimeOffset.Now, false, entries) { ReportType = "Dry Run Report" }, entries.Count, false);
         var duplicates = entries.SelectMany(e => e.Outputs.Where(p => !InputSelection.Paths.Equals(p, e.Source)))
             .GroupBy(p => p, InputSelection.Paths).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(InputSelection.Paths);

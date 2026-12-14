@@ -86,6 +86,8 @@ internal sealed class WorkflowConversion
 internal sealed record WorkflowMove(string Source, string? Target, string Hash, bool Directory = false);
 internal sealed class WorkflowMoveGroup
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? UnchangedCompanions { get; set; }
     public WorkflowMove[] Items { get; set; } = [];
     public bool CopyPrepared { get; set; }
     public string? SkipReason { get; set; }
@@ -167,7 +169,7 @@ internal sealed class WorkflowSession : IDisposable
         RunSession.CheckPlainPath(journal);
         var data = JsonSerializer.Deserialize<WorkflowData>(File.ReadAllText(journal), DurableJson.Settings) ?? throw new IOException("Empty workflow journal.");
         bool standaloneGroups = UsesMoveLog(data);
-        bool sameFolderRename = data.OperationId is OperationIdValue.RenameByPattern or OperationIdValue.ChangeTrackIdSeparator;
+        bool sameFolderRename = data.OperationId is OperationIdValue.RenameByPattern or OperationIdValue.ChangeTrackIdSeparator or OperationIdValue.CleanUpFilenames;
         if (standaloneGroups && data.Version != MovePlanVersion(data))
             throw new IOException("This file grouping or move uses an unsupported journal format. Resume it with the version that created it.");
         if ((!standaloneGroups && data.Version != 2) || !Enum.IsDefined(data.VerificationMode) || !Enum.IsDefined(data.CheckTiming) ||
@@ -177,7 +179,7 @@ internal sealed class WorkflowSession : IDisposable
         data.Expected = new(data.Expected, InputSelection.Paths);
         committedLength = standaloneGroups && !data.Finished ? MoveCheckpointLog.Replay(journal, data) : 0;
         if (data.SkipUnavailableMoveGroups && !(data.Kind == RecoveryKind.TrackGrouping || data.Kind == RecoveryKind.FileMoves &&
-            data.OperationId is OperationIdValue.OrganizeFiles or OperationIdValue.OrganizeFolders or OperationIdValue.RenameByPattern or OperationIdValue.ChangeTrackIdSeparator
+            data.OperationId is OperationIdValue.OrganizeFiles or OperationIdValue.OrganizeFolders or OperationIdValue.RenameByPattern or OperationIdValue.ChangeTrackIdSeparator or OperationIdValue.CleanUpFilenames
                 or OperationIdValue.FlattenOneLayer or OperationIdValue.FlattenAllLayers or OperationIdValue.GroupByDiscId))
             throw new IOException("Only approved file plans can skip unavailable move groups.");
         foreach (string root in data.Roots)
@@ -215,6 +217,14 @@ internal sealed class WorkflowSession : IDisposable
             var group = moveGroups[index];
             bool requirePlainPath = !data.SkipUnavailableMoveGroups || data.ActiveMoveGroup == index ||
                 group.Results?.Any(result => result.Status == ConversionStatus.Succeeded) == true;
+            if (group.UnchangedCompanions is { } companions)
+            {
+                if (data.OperationId != OperationIdValue.CleanUpFilenames || group.Items.Length == 0 ||
+                    companions.Any(path => string.IsNullOrEmpty(path) || !FileOperations.KaraokeCompanions.IsMember(path) ||
+                        FileOperations.KaraokeCompanions.ApprovalGroup(path) != FileOperations.KaraokeCompanions.ApprovalGroup(group.Items[0].Source)))
+                    throw new IOException("Invalid cleanup companion checkpoint.");
+                foreach (string path in companions) Check(path, requirePlainPath);
+            }
             foreach (var move in group.Items)
             {
                 if (group.SkipReason != null && move.Target == null) continue;
@@ -268,7 +278,7 @@ internal sealed class WorkflowSession : IDisposable
             ? StringComparer.Ordinal : InputSelection.Paths;
         if (data.Kind == RecoveryKind.FileMoves && (data.OperationId is not (OperationIdValue.OrganizeFiles or
             OperationIdValue.OrganizeFolders or OperationIdValue.FlattenOneLayer or OperationIdValue.FlattenAllLayers or
-            OperationIdValue.RenameByPattern or OperationIdValue.ChangeTrackIdSeparator or OperationIdValue.GroupByDiscId) ||
+            OperationIdValue.RenameByPattern or OperationIdValue.ChangeTrackIdSeparator or OperationIdValue.CleanUpFilenames or OperationIdValue.GroupByDiscId) ||
             data.CopyGrouping || data.Moves is not { Count: > 0 } || data.Moves.Any(g => g.Items.Length == 0 || g.Items.Any(m =>
                 m.Target != null ? !ValidFingerprint(g, m) || movePaths.Equals(m.Source, m.Target) &&
                     !(data.OperationId == OperationIdValue.GroupByDiscId && g.ZipRewrite != null)
@@ -468,7 +478,7 @@ internal sealed class WorkflowSession : IDisposable
         // were never started and their source paths may have changed independently.
         bool partialMove = !interruptedMoveOnly && !Data.CopyGrouping && !Data.SkipUnavailableMoveGroups &&
             Data.Moves?.Any(group => group.Results == null && group.SkipReason == null &&
-            group.Items.Any(move => !WorkflowMoves.MovePathExists(move, move.Source, Data.OperationId == OperationIdValue.RenameByPattern))) == true;
+            group.Items.Any(move => !WorkflowMoves.MovePathExists(move, move.Source, Data.OperationId is OperationIdValue.RenameByPattern or OperationIdValue.CleanUpFilenames))) == true;
         if (HasPendingPublication || Data.ActiveMoveGroup != null || partialMove ||
             Data.Conversions?.Any(p => p.Journal != null && File.Exists(p.Journal) && !RunSession.Read(p.Journal).Finished) == true)
             throw new IOException("An interrupted publication remains. Use Recover to resume this workflow.");

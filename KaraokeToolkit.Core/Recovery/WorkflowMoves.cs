@@ -171,7 +171,7 @@ internal static class WorkflowMoves
         using var session = new WorkflowSession(recovery, job);
         if (session.Data.Kind != RecoveryKind.FileMoves) throw new IOException("This recovery job is not a standalone file move.");
         session.VerifyExpected();
-        if (session.Data.OperationId is OperationId.RenameByPattern or OperationId.ChangeTrackIdSeparator or OperationId.GroupByDiscId)
+        if (session.Data.OperationId is OperationId.RenameByPattern or OperationId.ChangeTrackIdSeparator or OperationId.CleanUpFilenames or OperationId.GroupByDiscId)
             ZipRenamePublication.CleanCompleted(session);
         return Complete(session, progress, token, interruptedOnly: !session.Data.SaveResumableRun);
     }
@@ -197,7 +197,7 @@ internal static class WorkflowMoves
         bool trackGrouping = session.Data.Kind == RecoveryKind.TrackGrouping;
         var groupingRoots = session.Data.TrackGroupingRoots?.ToHashSet(InputSelection.Paths);
         bool discGrouping = session.Data.OperationId == OperationId.GroupByDiscId;
-        bool filenameRename = discGrouping || session.Data.OperationId is OperationId.RenameByPattern or OperationId.ChangeTrackIdSeparator;
+        bool filenameRename = discGrouping || session.Data.OperationId is OperationId.RenameByPattern or OperationId.ChangeTrackIdSeparator or OperationId.CleanUpFilenames;
         bool approvedFlatten = session.Data.SkipUnavailableMoveGroups &&
             session.Data.OperationId is OperationId.FlattenOneLayer or OperationId.FlattenAllLayers;
         for (int index = 0; index < groups.Count; index++)
@@ -228,7 +228,7 @@ internal static class WorkflowMoves
                 try
                 {
                     CheckApprovedGroup(group, filenameRename, session.Data.VerificationMode, verifyFingerprints: true, captureFingerprints: true);
-                    if (approvedFlatten || discGrouping)
+                    if (approvedFlatten || discGrouping || session.Data.OperationId == OperationId.CleanUpFilenames)
                     {
                         if (HasUnexpectedSourceCompanion(group))
                             skipReason = "The source now has a different set of companion files. Refresh the preview.";
@@ -415,6 +415,7 @@ internal static class WorkflowMoves
         string stem = Path.GetFileNameWithoutExtension(target);
         var expected = group.Items.Select(move => MovePathExists(move, move.Source, true) ? move.Source : move.Target!)
             .ToHashSet(StringComparer.Ordinal);
+        if (group.UnchangedCompanions != null) expected.UnionWith(group.UnchangedCompanions);
         return HasUnplannedCompanion(target, stem, expected);
     }
 
@@ -424,6 +425,7 @@ internal static class WorkflowMoves
             .FirstOrDefault(KaraokeCompanions.IsMember);
         if (source == null) return false;
         var expected = group.Items.Select(move => move.Source).ToHashSet(InputSelection.Paths);
+        if (group.UnchangedCompanions != null) expected.UnionWith(group.UnchangedCompanions);
         return HasUnplannedCompanion(source, Path.GetFileNameWithoutExtension(source), expected);
     }
 

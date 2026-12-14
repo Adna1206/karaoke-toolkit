@@ -49,7 +49,6 @@ public class GuiWorkflowTests
     }
     [Theory]
     [InlineData(Action.CreateCueAndTextFiles)]
-    [InlineData(Action.CleanUpFilenames)]
     public void FolderMaintenanceRejectsFilesBeforeStarting(Action action)
     {
         string folder = TestMediaFixture.NewFolder();

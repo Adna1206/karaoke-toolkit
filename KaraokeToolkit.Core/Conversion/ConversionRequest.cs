@@ -43,6 +43,7 @@ public sealed record ConversionRequest(
             throw new ArgumentOutOfRangeException(nameof(Options.ZipAlgorithm));
         if (!Enum.IsDefined(Options.ZipCompression))
             throw new ArgumentOutOfRangeException(nameof(Options.ZipCompression));
+        if (Action == OperationId.CleanUpFilenames) Options.FilenameCleanup?.Validate();
         if (Action == OperationId.ChangeTrackIdSeparator && !Enum.IsDefined(Options.TrackIdSeparator))
             throw new ArgumentOutOfRangeException(nameof(Options.TrackIdSeparator));
         if (Action == OperationId.KaraokeToVideo)

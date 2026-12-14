@@ -13,7 +13,10 @@
               <ComboBoxItem Content="Remove hyphen (ABC-123 → ABC123)"/>
             </ComboBox>
         </ui:FormField>
-        <StackPanel Spacing="10" IsVisible="{Binding !IsTrackIdSeparator}">
+        <Border IsVisible="{Binding IsCleanup}">
+          <vm:CleanupSettingsView DataContext="{Binding Cleanup}"/>
+        </Border>
+        <StackPanel Spacing="10" IsVisible="{Binding IsPattern}">
           <ui:FormField Label="Source pattern" Help="{Binding SourcePattern}">
               <ComboBox Classes="filenamePattern" ItemsSource="{Binding SourcePatterns}" Text="{Binding SourcePattern, Mode=TwoWay}"
                         IsEditable="True" Padding="11,5"/>
@@ -28,7 +31,7 @@
           <ui:CheckField Label="Remove spaces from Disc ID" IsChecked="{Binding RemoveDiscWhitespace}"/>
         </StackPanel>
         <ui:CheckField Label="Include subfolders" IsChecked="{Binding IncludeSubfolders}"/>
-        <ui:CheckField Label="Rename audio and CDG inside ZIPs" Note="Rebuilds ZIPs that contain one audio file and one CDG file." IsChecked="{Binding RenameZipMembers}"/>
+        <ui:CheckField IsVisible="{Binding !IsCleanup}" Label="Rename audio and CDG inside ZIPs" Note="Rebuilds ZIPs that contain one audio file and one CDG file." IsChecked="{Binding RenameZipMembers}"/>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>
@@ -50,7 +53,9 @@
                   <Grid ColumnDefinitions="32,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
                     <CheckBox Classes="approval" IsChecked="{Binding Approval.Included, Mode=TwoWay}" AutomationProperties.Name="{Binding SourceName}"/>
                     <TextBlock Grid.Column="1" Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Source}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="2" Text="{Binding DestinationName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Destination}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Destination}" VerticalAlignment="Center">
+                      <Run Text="{Binding Highlight.Prefix}"/><Run Text="{Binding Highlight.Changed}" FontWeight="SemiBold"/><Run Text="{Binding Highlight.Suffix}"/>
+                    </TextBlock>
                     <TextBlock Grid.Row="1" Grid.Column="1" Margin="12,3,0,0" Text="{Binding CurrentZipNames}" IsVisible="{Binding HasZipChanges}"
                                FontSize="{DynamicResource SmallTextSize}" Opacity="0.8" TextWrapping="Wrap"/>
                     <TextBlock Grid.Row="1" Grid.Column="2" Margin="12,3,0,0" Text="{Binding NewZipNames}" IsVisible="{Binding HasZipChanges}"
@@ -90,7 +95,7 @@
     <previews:OperationPreviewLayout.FooterActions>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
         <Button Content="Back" Click="Back_Click"/>
-        <Button Content="Rename Files" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}"/>
+        <Button Content="{Binding ApplyLabel}" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}"/>
       </StackPanel>
     </previews:OperationPreviewLayout.FooterActions>
   </previews:OperationPreviewLayout>

@@ -74,8 +74,10 @@ Standalone flattening and alphabetical
 organization also save their move plans for recovery. The desktop flatten plan
 saves the chosen final paths and planned empty-folder removals. Recovery checks
 emptiness again before any pending removal. Rename by Filename Pattern saves its approved
-same-folder paths and can finish a partially renamed audio/CDG pair. The desktop
-Change Track ID Separator operation uses the same checkpoint. With
+same-folder paths and can finish a partially renamed audio/CDG pair. Desktop Change Track ID Separator and
+[Clean Up Filenames](file-workflow-features.md#clean-up-filenames) use the same
+checkpoint. Cleanup also records unchanged companions for case-only changes.
+Recipes and legacy folder cleanup use folder transactions. With
 **Rename audio and CDG inside ZIPs** enabled, the plan also saves member paths.
 The run stages and verifies each rebuilt ZIP, then uses a file transaction to
 publish the new ZIP and retire the original together. Recovery settles that

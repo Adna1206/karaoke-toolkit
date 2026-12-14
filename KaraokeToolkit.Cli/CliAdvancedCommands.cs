@@ -117,7 +117,7 @@ internal sealed class CliAdvancedCommands(OperationExecutionService service, IDi
         {
             var inputs = RecipeOperations.NormalizeInputs(definition, parsed.Inputs);
             var first = definition.Steps[0];
-            var plan = await new OperationPlanner().PlanAsync(new(OperationCatalog.Get(first.OperationId).Id, inputs)
+            var plan = await new OperationPlanner().PlanRecipeStepAsync(new(OperationCatalog.Get(first.OperationId).Id, inputs)
             { Options = first.Options, OverwritePolicy = first.OverwritePolicy, IgnoreLeadingThe = first.IgnoreLeadingThe, TaggingPattern = first.TaggingPattern, Tagging = first.Tagging }, token);
             result = new(plan.Report with { Operation = definition.Name, Entries = plan.Report.Entries.Concat(definition.Steps.Skip(1).Select((s, i) =>
                 new ReportEntry($"Step {i + 2}", "Deferred", $"{s.OperationId}: scope depends on preceding outputs; saved settings apply. No step was executed.", []))).ToArray() }, plan.Found, plan.HasIssues);

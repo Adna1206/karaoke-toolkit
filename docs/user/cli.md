@@ -220,6 +220,24 @@ reconciles the interrupted item and leaves the rest for a new run.
 check. CLI discovery remains explicit through `recovery-list`.
 See [recovery settings](crash-recovery.md#recovery-settings).
 
+## Clean Up Filenames
+
+`karaoke-toolkit run clean-up-filenames "D:\Karaoke" --underscores space --preserve-uppercase on --dry-run`
+previews [cleanup rules](file-workflow-features.md#clean-up-filenames).
+Remove `--dry-run` to apply. Files and folders can be combined.
+
+| Option | Values |
+| --- | --- |
+| `--underscores` | `space`, `keep`, `apostrophe`, `remove` |
+| `--letter-case` | `title`, `keep`, `uppercase`, `lowercase` |
+| `--track-id-case`, `--extension-case` | `keep`, `uppercase`, `lowercase` |
+| `--collapse-spaces`, `--trim-whitespace`, `--normalize-separators`, `--preserve-uppercase` | `on` or `off` |
+| `--rename-zip-members`, `--no-rename-zip-members` | Switches for matching internal names |
+
+A file input, a cleanup option above or `FilenameCleanup` in the options JSON
+selects the per-item plan. Conflicts are skipped. Folder-only jobs with no
+cleanup settings keep the original first-word capitalization and folder transaction.
+
 ## Track ID separator
 
 Run `karaoke-toolkit run change-track-id-separator <folder>` to change

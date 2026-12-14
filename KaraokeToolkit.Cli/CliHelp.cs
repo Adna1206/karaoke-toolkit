@@ -51,6 +51,7 @@ internal static class CliHelp
             {
                 OperationId.TagKaraoke or OperationId.PreviewTags => "Tagging: --pattern, --fill-empty-only, --preserve-comments, --preserve-other-tags. Use preview-tags before applying metadata.",
                 OperationId.KaraokeToVideo => "Video: --video-container, --video-resolution, --video-smoothing, --video-frame-rate, --video-bitrate, --video-audio-bitrate, --video-audio-fallback-only.",
+                OperationId.CleanUpFilenames => "Cleanup: --underscores keep|space|apostrophe|remove, --letter-case keep|title|uppercase|lowercase, --track-id-case and --extension-case keep|uppercase|lowercase. Use on|off with --collapse-spaces, --trim-whitespace, --normalize-separators and --preserve-uppercase. Optional --rename-zip-members, --recurse, --no-recurse. Folder runs without cleanup settings use legacy rules.",
                 OperationId.ChangeTrackIdSeparator => "Track IDs: --separator-mode add|remove (default add), --rename-zip-members, --zip-algorithm, --zip-level, --recurse, --no-recurse.",
                 OperationId.OrganizeFiles => "Alphabetical grouping: --ignore-leading-the, --alphabetical-track-id-separator TEXT|whitespace. Selected folders are scanned recursively.",
                 OperationId.OrganizeFolders => "Groups immediate child folders. This operation moves directories; --no-recurse does not change its scope.",

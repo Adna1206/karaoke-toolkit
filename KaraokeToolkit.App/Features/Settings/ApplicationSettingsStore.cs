@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
 using System.Xml.Linq;
+using System.Text.Json;
+using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Naming;
 using KaraokeToolkit.Core.Settings;
@@ -44,7 +46,7 @@ public sealed class ApplicationSettingsStore(string path, bool persistRenameBins
         ApplicationBackdrop? backdrop = null, IReadOnlyList<string>? taggingPatterns = null, string? lastTaggingPattern = null,
         bool? rememberInputFolder = null, string? lastInputFolder = null, RecoveryVerificationMode? recoveryVerification = null, bool? saveResumableRun = null,
         bool? checkForUpdatesOnStartup = null, bool? checkForInterruptedRunsOnStartup = null, FileCheckTiming? checkTiming = null,
-        RecoveryVerificationMode? moveRecoveryVerification = null)
+        RecoveryVerificationMode? moveRecoveryVerification = null, FilenameCleanupOptions? cleanup = null)
     {
         if (settingsWindowSize is { IsValid: false }) throw new ArgumentOutOfRangeException(nameof(settingsWindowSize));
         if (theme.HasValue && !Enum.IsDefined(theme.Value)) throw new ArgumentOutOfRangeException(nameof(theme));
@@ -55,6 +57,7 @@ public sealed class ApplicationSettingsStore(string path, bool persistRenameBins
 
         void Update(XElement desktop)
         {
+            if (cleanup != null) desktop.SetElementValue("FilenameCleanup", JsonSerializer.Serialize(cleanup));
             if (checkForUpdatesOnStartup.HasValue) desktop.SetElementValue("CheckForUpdatesOnStartup", checkForUpdatesOnStartup.Value);
             if (theme.HasValue) desktop.SetElementValue("Theme", theme.Value);
             if (backdrop.HasValue) desktop.SetElementValue("Backdrop", backdrop.Value);
@@ -78,6 +81,18 @@ public sealed class ApplicationSettingsStore(string path, bool persistRenameBins
                 desktop.SetElementValue("SettingsWindowHeight", settingsWindowSize.Height.ToString("R", CultureInfo.InvariantCulture));
             }
         }
+    }
+
+    internal FilenameCleanupOptions LoadCleanup()
+    {
+        if (processing.ReadDesktopPreferences()?.Element("FilenameCleanup")?.Value is not { } json) return new();
+        try
+        {
+            var settings = JsonSerializer.Deserialize<FilenameCleanupOptions>(json) ?? new();
+            settings.Validate();
+            return settings;
+        }
+        catch (Exception error) when (error is JsonException or ArgumentException) { return new(); }
     }
 
     public IReadOnlyList<string> LoadTaggingPatterns()

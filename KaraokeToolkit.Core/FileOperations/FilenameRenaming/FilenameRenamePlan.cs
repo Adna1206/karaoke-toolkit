@@ -14,7 +14,7 @@ public sealed record FilenameRenameOptions(string SourcePattern = KaraokeFilenam
 
 public sealed record FilenameRenameRequest(IReadOnlyList<string> Inputs, string SourcePattern, string DestinationPattern,
     bool RemoveDiscWhitespace = FilenameRenameRequest.DefaultRemoveDiscWhitespace, bool Recurse = false, bool UppercaseDisc = true,
-    bool RenameZipMembers = false, TrackIdSeparatorMode? TrackIdSeparator = null)
+    bool RenameZipMembers = false, TrackIdSeparatorMode? TrackIdSeparator = null, FilenameCleanupOptions? Cleanup = null)
 {
     public const bool DefaultRemoveDiscWhitespace = true;
 }
@@ -22,6 +22,7 @@ public sealed record FilenameRenameRequest(IReadOnlyList<string> Inputs, string 
 public sealed record FilenameRenameItem(string Source, string? Destination, string Group, string? Issue = null)
 {
     public IReadOnlyList<ZipMemberRename> ZipMembers { get; init; } = [];
+    public bool IsUnchanged { get; init; }
     internal string? ZipSourceMetadata { get; init; }
 }
 

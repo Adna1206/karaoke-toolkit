@@ -13,6 +13,48 @@ public class FilenameRenameServiceTests
     private const string Before = "Hazz 20-02 I Can't Help But Wonder Where I'm Bound - Tom Paxton";
     private const string After = "HAZZ20-02 - Tom Paxton - I Can't Help But Wonder Where I'm Bound";
 
+    [Theory]
+    [InlineData("  abc123-01_some__song ", "ABC123-01 Some Song")]
+    [InlineData("artist_name", "Artist Name")]
+    [InlineData("abc-123_ABBA_-_hello", "ABC-123 Abba - Hello")]
+    public void CleanupOnlyUppercasesRecognizedIds(string before, string after) =>
+        Assert.Equal(after, new FilenameCleanupOptions().CleanStem(before));
+
+    [Fact]
+    public async Task CleanupRejectsACompanionAddedAfterPreview()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string source = Write(folder, "one_two.mp3", "audio");
+        var service = new FilenameRenameService(new RecoveryStore(TestMediaFixture.NewFolder()));
+        var request = new FilenameCleanupOptions().ForInputs([source], false);
+        var plan = await service.PlanAsync(request);
+        Write(folder, "one_two.cdg", "graphics");
+        var result = await service.ApplyAsync(request, plan, RecoveryVerificationMode.MetadataOnly, true);
+        Assert.Equal(1, result.Skipped);
+        Assert.True(File.Exists(source));
+    }
+
+    [Fact]
+    public async Task CleanupChangesOneExtensionAndSkipsCollisions()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        Write(folder, "Song.MP3", "audio");
+        Write(folder, "Song.cdg", "graphics");
+        Write(folder, "one_two.bin", "1");
+        Write(folder, "one__two.bin", "2");
+        var service = new FilenameRenameService(new RecoveryStore(TestMediaFixture.NewFolder()));
+        var request = new FilenameCleanupOptions().ForInputs([folder], false);
+        var plan = await service.PlanAsync(request);
+        Assert.Single(plan.Items, row => row.Destination != null);
+        var result = await service.ApplyAsync(request, plan, RecoveryVerificationMode.MetadataOnly, true);
+        Assert.Equal(1, result.Succeeded);
+        Assert.Equal(3, result.Skipped);
+        Assert.Contains(Path.Combine(folder, "Song.mp3"), Directory.GetFiles(folder), StringComparer.Ordinal);
+        Assert.Equal("graphics", File.ReadAllText(Path.Combine(folder, "Song.cdg")));
+        Assert.Equal("1", File.ReadAllText(Path.Combine(folder, "one_two.bin")));
+        Assert.Equal("2", File.ReadAllText(Path.Combine(folder, "one__two.bin")));
+    }
+
     [Fact]
     public async Task SelectedAudioPreviewsAndRenamesBothFilesWithoutChangingTheirContents()
     {
@@ -188,9 +230,11 @@ public class FilenameRenameServiceTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RecoveryCompletesAPreviouslyApprovedPartialPair(bool casingOnly)
+    [InlineData(false, OperationId.RenameByPattern)]
+    [InlineData(true, OperationId.RenameByPattern)]
+    [InlineData(true, OperationId.CleanUpFilenames)]
+    [InlineData(false, OperationId.CleanUpFilenames)]
+    public async Task RecoveryCompletesAPreviouslyApprovedPartialPair(bool casingOnly, OperationId operation)
     {
         string folder = TestMediaFixture.NewFolder();
         string oldStem = casingOnly ? "Abc20-02 - Artist - Title" : Before;
@@ -205,7 +249,7 @@ public class FilenameRenameServiceTests
         {
             Roots = [folder],
             Kind = RecoveryKind.FileMoves,
-            OperationId = OperationId.RenameByPattern,
+            OperationId = operation,
             Moves = [new() { Items = [WorkflowMoves.Move(audio, newAudio), WorkflowMoves.Move(graphics, newGraphics)] }]
         }))
         {
@@ -214,7 +258,7 @@ public class FilenameRenameServiceTests
             GroupingRename.Move(audio, newAudio);
         }
 
-        Assert.Equal(nameof(OperationId.RenameByPattern), Assert.Single(store.Find()).Action);
+        Assert.Equal(operation.ToString(), Assert.Single(store.Find()).Action);
         var result = await new OperationExecutionService(store).ResumeAsync(journal);
         Assert.False(result.HasIssues);
         Assert.Equal("audio", File.ReadAllText(newAudio));

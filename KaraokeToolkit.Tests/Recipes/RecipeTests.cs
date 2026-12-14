@@ -20,6 +20,21 @@ public class RecipeTests
     private static RecipeDefinition Recipe(params RecipeStep[] steps) => new() { Name = "My workflow", Steps = steps };
 
     [Fact]
+    public async Task CleanupRulesRoundTripAndRunInFolderScope()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        File.WriteAllText(Path.Combine(folder, "AbC12_some_song.bin"), "payload");
+        var step = Step("CleanUpFilenames");
+        var rules = new FilenameCleanupOptions { TrackIdCase = FilenameCase.Keep, LetterCase = TitleCaseMode.Uppercase };
+        var recipe = Recipe(step with { Options = step.Options with { FilenameCleanup = rules } });
+        recipe = RecipeJson.Deserialize(RecipeJson.Serialize(recipe));
+        Assert.Equal(rules, recipe.Steps[0].Options.FilenameCleanup);
+        var result = await new RecipeRunner(recovery: new RecoveryStore(TestMediaFixture.NewFolder())).RunAsync(recipe, [folder]);
+        Assert.Equal("", result.StopReason);
+        Assert.Equal("AbC12 SOME SONG.bin", Path.GetFileName(Assert.Single(Directory.GetFiles(folder))));
+    }
+
+    [Fact]
     public async Task TrackIdSeparatorStepsRunInSequenceOnTheSameFolder()
     {
         string folder = TestMediaFixture.NewFolder();

@@ -145,6 +145,17 @@ conversion, file move or grouping request. For those operations and tagging,
 Set `recovery.check-on-startup` to control Desktop startup discovery. MCP
 discovery remains explicit through `list_recovery`. See [recovery settings](crash-recovery.md#recovery-settings).
 
+### Clean Up Filenames
+
+Use `clean-up-filenames` with files and/or folders. For example, pass
+`"options": {"filenameCleanup": {"underscores": "Space", "preserveUppercase": true}}`
+to `plan_operation`. The same options work for confirmed runs.
+The [cleanup rules](file-workflow-features.md#clean-up-filenames) also support
+`letterCase`, `trackIdCase`, `extensionCase`, `collapseSpaces`, `trimWhitespace`,
+`normalizeSeparators` and `renameZipMembers`. Use the [CLI choices](cli.md#clean-up-filenames)
+with JSON booleans for toggles. An empty `filenameCleanup` object selects the
+new defaults. Omitting it on folder-only runs preserves original folder behavior.
+
 ### Track ID separator
 
 Pass `change-track-id-separator` as the request's `operationId`, with source

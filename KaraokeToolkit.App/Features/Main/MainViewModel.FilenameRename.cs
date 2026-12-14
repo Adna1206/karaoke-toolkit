@@ -15,6 +15,7 @@ public partial class MainViewModel
     private async Task RunFilenameRenameAsync()
     {
         bool trackIdSeparator = SelectedOperation?.IsTrackIdSeparator == true;
+        bool cleanup = SelectedOperation?.Action == Core.Execution.OperationId.CleanUpFilenames;
         string title = SelectedOperation?.Label ?? "Rename by Filename Pattern";
         ProcessingRun? run = null;
         try
@@ -26,10 +27,11 @@ public partial class MainViewModel
             if (ConfigureFilenameRenameAsync == null) throw new InvalidOperationException("The rename preview is unavailable.");
             IsBusy = true;
             var model = new FilenameRenameViewModel(CurrentInputs, Options.RecurseFolders,
-                trackIdSeparator ? [] : store.LoadTaggingPatterns(), trackIdSeparator);
+                trackIdSeparator || cleanup ? [] : store.LoadTaggingPatterns(), trackIdSeparator, cleanup ? store.LoadCleanup() : null);
             var submission = await ConfigureFilenameRenameAsync(model);
             if (submission == null) return;
 
+            if (submission.Request.Cleanup is { } settings) store.Save(cleanup: settings);
             run = BeginRun(title, "Preparing recovery for renames…", isIndeterminate: true);
             var result = await new FilenameRenameService(recovery).ApplyAsync(submission.Request, submission.Plan,
                 MoveRecoveryVerification, SaveResumableRun, run.Progress, run.Token, CheckTiming, RecoveryVerification, Options);

@@ -113,6 +113,7 @@ public partial class RecipeBuilderViewModel : ViewModelBase
     {
         if (SelectedOperation == null) return;
         var step = defaults with { OperationId = SelectedOperation.Id };
+        if (step.OperationId == "CleanUpFilenames") step = step with { Options = step.Options with { FilenameCleanup = new() } };
         if (step.OperationId == "LosslessGToMp3G") step = step with
             { Options = step.Options with { AudioEncoder = KaraokeToolkit.Core.Audio.AudioEncoder.MP3, AudioBitrate = mp3Bitrate } };
         try

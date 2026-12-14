@@ -129,7 +129,12 @@ public sealed partial class FilenameRenameService
     private static FilenameRenamePlan Plan(FilenameRenameRequest request, CancellationToken token, IReadOnlyList<FolderScan>? snapshot = null)
     {
         Func<string, string> rename;
-        if (request.TrackIdSeparator is { } separator)
+        if (request.Cleanup is { } cleanup)
+        {
+            cleanup.Validate();
+            rename = cleanup.CleanStem;
+        }
+        else if (request.TrackIdSeparator is { } separator)
         {
             if (!Enum.IsDefined(separator)) throw new ArgumentOutOfRangeException(nameof(request.TrackIdSeparator));
             rename = stem => FilenameCleanup.FormatTrackId(stem, separator == TrackIdSeparatorMode.Add);
@@ -159,7 +164,7 @@ public sealed partial class FilenameRenameService
         {
             token.ThrowIfCancellationRequested();
             items.AddRange(PlanGroup(folder, group, rename, useEachStem: request.TrackIdSeparator.HasValue,
-                checkLiveDestination: snapshot == null));
+                checkLiveDestination: snapshot == null, request.Cleanup));
         }
         var occupiedGroups = items.Where(item => item.Destination != null && item.Issue != null)
             .Select(item => item.Group).ToHashSet(InputSelection.Paths);
@@ -197,7 +202,7 @@ public sealed partial class FilenameRenameService
     }
 
     private static FilenameRenameItem[] PlanGroup(FolderScan folder, RenameGroup group,
-        Func<string, string> rename, bool useEachStem, bool checkLiveDestination)
+        Func<string, string> rename, bool useEachStem, bool checkLiveDestination, FilenameCleanupOptions? cleanup)
     {
         var sources = group.Sources;
         string first = sources[0];
@@ -209,9 +214,12 @@ public sealed partial class FilenameRenameService
             return sources.Select(path =>
             {
                 string proposed = useEachStem && path != first ? rename(Path.GetFileNameWithoutExtension(path)) : stem;
-                string target = Path.Combine(folder.Path, MetadataFileNames.ValidateAndAppendExtension(proposed, Path.GetExtension(path)));
+                string extension = Path.GetExtension(path);
+                string target = Path.Combine(folder.Path, MetadataFileNames.ValidateAndAppendExtension(proposed,
+                    cleanup?.CleanExtension(extension) ?? extension));
                 if (StringComparer.Ordinal.Equals(path, target))
-                    return new FilenameRenameItem(path, null, first, "Name already matches pattern.");
+                    return new FilenameRenameItem(path, null, first, cleanup == null ? "Name already matches pattern." : "Name already clean.")
+                        { IsUnchanged = true };
                 bool occupied = Names.Equals(path, target)
                     ? folder.Existing.GetValueOrDefault(target) > 1
                     : folder.Existing.ContainsKey(target) || (checkLiveDestination && WorkflowMoves.Exists(target));

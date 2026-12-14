@@ -24,6 +24,7 @@ public sealed record ConversionOptions
     public string NamingFormat { get; init; } = "DISC-TRACK ARTIST - TITLE";
     public bool RecurseFolders { get; init; } = true;
     public bool RenameBins { get; init; } = true;
+    public FilenameCleanupOptions? FilenameCleanup { get; init; }
     public TrackIdSeparatorMode TrackIdSeparator { get; init; }
     public bool RenameTrackIdZipMembers { get; init; }
     public ZipAlgorithm ZipAlgorithm { get; init; } = ZipAlgorithm.Deflate;

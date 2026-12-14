@@ -35,7 +35,7 @@ internal static partial class FilenameCleanup
 
     internal static async Task<ConversionFileResult> PlanAsync(string folder, OperationId operation, ConversionOptions options, CancellationToken token)
     {
-        var changed = PlanChanges(folder, operation, options);
+        var changed = PlanChanges(folder, operation, options, token);
         foreach (var pair in changed)
             if (ShouldRenameZipMembers(pair.Source, operation, options))
                 _ = await ZipFilenameRename.PlanAsync(pair.Source, pair.Destination, token);
@@ -45,8 +45,19 @@ internal static partial class FilenameCleanup
                 $"Planned rename of {changed.Length} files.");
     }
 
-    private static (string Source, string Destination)[] PlanChanges(string folder, OperationId operation, ConversionOptions options)
+    private static (string Source, string Destination)[] PlanChanges(string folder, OperationId operation, ConversionOptions options, CancellationToken token)
     {
+        // Recipes retain their frozen folder scope and all-or-nothing folder transaction.
+        if (operation == OperationId.CleanUpFilenames && options.FilenameCleanup is { } cleanup)
+        {
+            var request = cleanup.ForInputs([folder], false);
+            var snapshot = FilenameRenameService.ReadInputs([folder], false, token);
+            var plan = FilenameRenameService.Plan(request, snapshot, token);
+            if (plan.Items.FirstOrDefault(item => item.Destination == null && !item.IsUnchanged) is { } blocked)
+                throw new IOException($"{blocked.Source}: {blocked.Issue}");
+            return plan.Items.Where(item => item.Destination != null).Select(item => (item.Source, item.Destination!)).ToArray();
+        }
+
         var files = Directory.GetFiles(folder).Where(p => KaraokeArchive.AudioExtensions.Concat([".cdg", ".bin", ".zip"]).Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)).ToArray();
         var destinations = files.Select(p => Path.Combine(folder, Rename(Path.GetFileName(p)))).ToArray();
         if (destinations.Distinct(StringComparer.OrdinalIgnoreCase).Count() != destinations.Length)
@@ -65,7 +76,8 @@ internal static partial class FilenameCleanup
     }
 
     private static bool ShouldRenameZipMembers(string source, OperationId operation, ConversionOptions options) =>
-        operation == OperationId.ChangeTrackIdSeparator && options.RenameTrackIdZipMembers && FilenameRenameService.IsZip(source);
+        FilenameRenameService.IsZip(source) && (operation == OperationId.ChangeTrackIdSeparator && options.RenameTrackIdZipMembers ||
+            operation == OperationId.CleanUpFilenames && options.FilenameCleanup?.RenameZipMembers == true);
 
     private static ConversionFileResult NoChanges(string folder, OperationId operation) =>
         new(folder, ConversionStatus.Skipped, [], operation == OperationId.CleanUpFilenames

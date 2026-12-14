@@ -17,6 +17,23 @@ public class CliWorkflowTests
         .ToDictionary(p => Path.GetRelativePath(root, p), FileTransaction.Hash);
 
     [Fact]
+    public async Task CleanupPlansAndAppliesTheSameExplicitRules()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string source = Path.Combine(folder, "don_t stop- NOW.BIN");
+        File.WriteAllText(source, "media");
+        string[] args = ["run", "clean-up-filenames", source, "--underscores", "apostrophe",
+            "--letter-case", "keep", "--normalize-separators", "on"];
+        var output = new StringWriter();
+        Assert.Equal(0, await App().RunAsync([.. args, "--dry-run", "--json"], output, new StringWriter()));
+        Assert.Contains("stop - NOW.bin", output.ToString());
+        Assert.True(File.Exists(source));
+        Assert.Equal(0, await App().RunAsync(args, new StringWriter(), new StringWriter()));
+        Assert.Equal("media", File.ReadAllText(Path.Combine(folder, "don't stop - NOW.bin")));
+        Assert.Throws<CliUsageException>(() => CliArguments.Parse(["run", "zip-to-bin", folder, "--letter-case", "keep"]));
+    }
+
+    [Fact]
     public void CombinedSeparatorCommandAcceptsRemovalAndZipMembers()
     {
         var request = CliArguments.Parse(["run", "change-track-id-separator", ".", "--separator-mode", "remove", "--rename-zip-members"]).Request;

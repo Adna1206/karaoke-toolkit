@@ -72,6 +72,11 @@ conversions that pass individual file outputs to the next step. Disc ripping, re
 online operations are not recipe steps. Detailed file/runtime checks remain with
 the engines: an advanced recipe is not a dry run or a guarantee of useful output.
 
+New **Clean Up Filenames** steps save their [cleanup rules](file-workflow-features.md#clean-up-filenames)
+in `Options.FilenameCleanup`. Older steps retain their original behavior until
+you save new step settings. Cleanup keeps folder scope for the next step.
+A conflict blocks the affected folder's transaction.
+
 A failure stops subsequent steps, including validation findings needing attention.
 Skipped conversions are not presented as new outputs. If a step has no inputs or
 finds no matching items, the recipe stops with a warning. Cancellation stops further

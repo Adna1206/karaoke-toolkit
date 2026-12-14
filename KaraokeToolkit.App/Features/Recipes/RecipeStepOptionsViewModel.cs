@@ -26,6 +26,8 @@ public sealed class RecipeStepOptionsViewModel : SettingsViewModel
     public bool CanValidateInputs { get; }
     public bool CanAutoCreateMetadata { get; }
     public bool HasTaggingSettings { get; }
+    public bool HasCleanupSettings { get; }
+    public FilenameRename.CleanupSettingsViewModel Cleanup { get; }
     public bool HasTrackIdSeparatorSettings { get; }
     public int TrackIdSeparator { get; set; }
     public bool RenameTrackIdZipMembers { get; set; }
@@ -43,7 +45,9 @@ public sealed class RecipeStepOptionsViewModel : SettingsViewModel
         HasTrackIdSeparatorSettings = action == Action.ChangeTrackIdSeparator;
         TrackIdSeparator = (int)step.Options.TrackIdSeparator;
         RenameTrackIdZipMembers = step.Options.RenameTrackIdZipMembers;
-        HasZipSettings = HasTaggingSettings || HasTrackIdSeparatorSettings ||
+        HasCleanupSettings = action == Action.CleanUpFilenames;
+        Cleanup = new(step.Options.FilenameCleanup ?? new());
+        HasZipSettings = HasCleanupSettings || HasTaggingSettings || HasTrackIdSeparatorSettings ||
             action is Action.AudioGToZip or Action.BinToZip or Action.ArchiveToZip or Action.RepackZip;
         HasAudioSettings = action is Action.BinToAudioG or Action.BinToZip or Action.LosslessGToMp3G;
         HasVideoSettings = action == Action.KaraokeToVideo;
@@ -66,7 +70,12 @@ public sealed class RecipeStepOptionsViewModel : SettingsViewModel
 
     public RecipeStep ToStep(RecipeStep step) => step with
     {
-        Options = ToOptions() with { TrackIdSeparator = (TrackIdSeparatorMode)TrackIdSeparator, RenameTrackIdZipMembers = RenameTrackIdZipMembers },
+        Options = ToOptions() with
+        {
+            FilenameCleanup = HasCleanupSettings ? Cleanup.Options : null,
+            TrackIdSeparator = (TrackIdSeparatorMode)TrackIdSeparator,
+            RenameTrackIdZipMembers = RenameTrackIdZipMembers
+        },
         OverwritePolicy = (KaraokeToolkit.Core.Conversion.OverwritePolicy)Overwrite,
         ValidateBeforeConversion = ValidateBeforeConversion, IgnoreLeadingThe = IgnoreLeadingTheForFileOrganization,
         TaggingPattern = TaggingPattern,

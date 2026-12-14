@@ -31,7 +31,9 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
     private static readonly HashSet<string> Flags = ["json", "quiet", "recurse", "no-recurse", "delete-originals", "keep-originals", "cue-text", "no-cue-text",
         "validate-inputs", "no-validate-inputs", "ignore-leading-the", "no-ignore-leading-the", "fill-empty-only", "preserve-comments", "preserve-other-tags", "video-audio-fallback-only", "dry-run", "batch-resume", "no-batch-resume", "rename-zip-members",
         "no-rename-zip-members", "no-normalize-folders", "normalize-filenames", "uppercase-disc", "keep-disc-case", "keep-disc-spaces"];
-    private static readonly HashSet<string> Values = ["input", "options", "overwrite", "encoder", "bitrate", "zip-level", "zip-algorithm", "pattern", "report",
+    private static readonly string[] CleanupValues = ["underscores", "letter-case", "track-id-case", "extension-case",
+        "collapse-spaces", "trim-whitespace", "normalize-separators", "preserve-uppercase"];
+    private static readonly HashSet<string> Values = [.. CleanupValues, "input", "options", "overwrite", "encoder", "bitrate", "zip-level", "zip-algorithm", "pattern", "report",
         "video-container", "video-resolution", "video-smoothing", "video-frame-rate", "video-bitrate", "video-audio-bitrate", "output", "recovery-verification", "check-timing", "separator-mode",
         "filename-pattern", "source-pattern", "destination-pattern", "alphabetical-track-id-separator", "levels", "write-recovery-verification"];
     public static CliArguments Parse(string[] args, Func<SharedSettingsSnapshot>? loadProfile = null)
@@ -158,6 +160,9 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
         if (options.TryGetValue("zip-algorithm", out string? algorithm)) processing = processing with { ZipAlgorithm = EnumValue<ZipAlgorithm>(algorithm!) };
         if (options.TryGetValue("separator-mode", out string? separator))
             processing = processing with { TrackIdSeparator = EnumValue<TrackIdSeparatorMode>(separator!) };
+        if (operation == OperationId.CleanUpFilenames &&
+            options.Keys.Any(key => CleanupValues.Contains(key) || key is "rename-zip-members" or "no-rename-zip-members"))
+            processing = processing with { FilenameCleanup = CleanupSettings(processing.FilenameCleanup ?? new(), options) };
         if (operation == OperationId.ChangeTrackIdSeparator &&
             (options.ContainsKey("rename-zip-members") || options.ContainsKey("no-rename-zip-members")))
             processing = processing with { RenameTrackIdZipMembers = options.ContainsKey("rename-zip-members") };
@@ -198,15 +203,40 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
         { DryRun = options.ContainsKey("dry-run") };
     }
 
+    private static FilenameCleanupOptions CleanupSettings(FilenameCleanupOptions defaults, IReadOnlyDictionary<string, string?> options)
+    {
+        T Choice<T>(string name, T fallback) where T : struct, Enum =>
+            options.TryGetValue(name, out var value) ? EnumValue<T>(value!) : fallback;
+        bool Toggle(string name, bool fallback) => options.GetValueOrDefault(name) switch
+        {
+            null => fallback, "on" => true, "off" => false,
+            _ => throw new CliUsageException($"--{name} requires on or off.")
+        };
+        return defaults with
+        {
+            Underscores = Choice("underscores", defaults.Underscores),
+            LetterCase = Choice("letter-case", defaults.LetterCase),
+            TrackIdCase = Choice("track-id-case", defaults.TrackIdCase),
+            ExtensionCase = Choice("extension-case", defaults.ExtensionCase),
+            CollapseSpaces = Toggle("collapse-spaces", defaults.CollapseSpaces),
+            TrimWhitespace = Toggle("trim-whitespace", defaults.TrimWhitespace),
+            NormalizeSeparators = Toggle("normalize-separators", defaults.NormalizeSeparators),
+            PreserveUppercase = Toggle("preserve-uppercase", defaults.PreserveUppercase),
+            RenameZipMembers = options.ContainsKey("rename-zip-members") ||
+                defaults.RenameZipMembers && !options.ContainsKey("no-rename-zip-members")
+        };
+    }
+
     private static void ValidateFileToolFlags(OperationId operation, IReadOnlyDictionary<string, string?> options)
     {
         foreach (string name in options.Keys)
         {
             bool applies = name switch
             {
+                _ when CleanupValues.Contains(name) => operation == OperationId.CleanUpFilenames,
                 "separator-mode" => operation == OperationId.ChangeTrackIdSeparator,
                 "rename-zip-members" or "no-rename-zip-members" => operation is
-                    OperationId.ChangeTrackIdSeparator or OperationId.GroupByDiscId or OperationId.RenameByPattern,
+                    OperationId.ChangeTrackIdSeparator or OperationId.CleanUpFilenames or OperationId.GroupByDiscId or OperationId.RenameByPattern,
                 "filename-pattern" or "no-normalize-folders" or "normalize-filenames" or "uppercase-disc" => operation == OperationId.GroupByDiscId,
                 "source-pattern" or "destination-pattern" or "keep-disc-case" or "keep-disc-spaces" => operation == OperationId.RenameByPattern,
                 "write-recovery-verification" => operation is OperationId.GroupByDiscId or OperationId.RenameByPattern,

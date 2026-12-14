@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:vm="using:KaraokeToolkit.App.Features.Recipes"
+<Window xmlns:rename="using:KaraokeToolkit.App.Features.FilenameRename" xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:vm="using:KaraokeToolkit.App.Features.Recipes"
  x:Class="KaraokeToolkit.App.Features.Recipes.RecipeStepSettingsWindow" x:DataType="vm:RecipeStepOptionsViewModel"
  Width="650" Height="620" MinWidth="550" MinHeight="450" WindowStartupLocation="CenterOwner">
  <Grid Margin="{x:Static shared:WindowSpacing.ContentInset}" RowDefinitions="Auto,*,Auto" RowSpacing="14">
@@ -8,6 +8,9 @@
   </StackPanel>
   <TabControl Grid.Row="1">
    <TabItem Header="Processing"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
+    <Border IsVisible="{Binding HasCleanupSettings}">
+      <rename:CleanupSettingsView DataContext="{Binding Cleanup}"/>
+    </Border>
     <StackPanel Spacing="6" IsVisible="{Binding HasTrackIdSeparatorSettings}">
       <ui:FormField Label="Track ID separator">
           <ComboBox SelectedIndex="{Binding TrackIdSeparator}">

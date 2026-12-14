@@ -114,7 +114,8 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
                 throw new IOException("Recover interrupted work before changing files in: " + folder);
 
         ConversionResult result;
-        if (operation.IsConversion)
+        bool renamePlan = FileToolExecution.UsesRenamePlan(request);
+        if (operation.IsConversion && !renamePlan)
             result = await new SelectionConversionService(recovery).RunAsync(new(operation.Id, inputs, request.Options, request.OverwritePolicy)
                 { ValidateBeforeConversion = request.ValidateBeforeConversion, OutputFolder = request.OutputFolder,
                     ContinueBatchAfterRecovery = request.SaveResumableRun, CheckTiming = request.CheckTiming,
@@ -153,7 +154,7 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
                 : await service.ApplyPlanAsync(plan, groups, progress, token, request.RecoveryVerification,
                     request.SaveResumableRun, request.CheckTiming);
         }
-        else if (operation.Id == Action.RenameByPattern)
+        else if (renamePlan)
         {
             var service = new FilenameRenameService(recovery);
             var rename = FileToolExecution.RenameRequest(request with { Inputs = inputs });

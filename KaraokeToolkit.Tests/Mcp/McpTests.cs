@@ -15,6 +15,24 @@ namespace KaraokeToolkit.Tests.Mcp;
 public class McpTests
 {
     [Fact]
+    public async Task CleanupSettingsPlanWithoutWriting()
+    {
+        string source = Path.Combine(TestMediaFixture.NewFolder(), "Some_Name.BIN");
+        File.WriteAllText(source, "media");
+        var request = JsonSerializer.Deserialize<McpOperationRequest>(JsonSerializer.Serialize(new
+        {
+            operationId = "clean-up-filenames", inputs = new[] { source },
+            options = new { filenameCleanup = new { underscores = "Remove", letterCase = "Lowercase" } }
+        }), Program.JsonOptions)!;
+        var policy = new McpAccessPolicy(false);
+        using var service = new McpOperationsService(policy, new FakeExecutor(), new());
+        var tools = new McpTools(service, policy, new SharedSettingsStore(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml")));
+        var result = await tools.PlanOperation(request, default);
+        Assert.Equal("somename.bin", Path.GetFileName(Assert.Single(Assert.Single(result.Report.Entries).Outputs)));
+        Assert.True(File.Exists(source));
+    }
+
+    [Fact]
     public async Task FlattenDepthIsUsedByPlanningAndConfirmedWrites()
     {
         string folder = TestMediaFixture.NewFolder();

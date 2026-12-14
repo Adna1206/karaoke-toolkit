@@ -20,6 +20,7 @@ public sealed record McpOperationRequest
     [Description("Use the name returned by get_operations, such as group-by-alphabet-files.")]
     public required OperationId OperationId { get; init; }
     public required IReadOnlyList<string> Inputs { get; init; }
+    [Description("Processing options. For clean-up-filenames, filenameCleanup accepts underscores, letterCase, trackIdCase, extensionCase, collapseSpaces, trimWhitespace, normalizeSeparators, preserveUppercase and renameZipMembers.")]
     public JsonElement? Options { get; init; }
     public OverwritePolicy? OverwritePolicy { get; init; }
     public bool? ValidateBeforeConversion { get; init; }

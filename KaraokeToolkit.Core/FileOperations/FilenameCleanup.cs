@@ -10,7 +10,7 @@ internal static partial class FilenameCleanup
 {
     internal static async Task<ConversionFileResult> RunAsync(string folder, OperationId operation, ConversionOptions options, CancellationToken token)
     {
-        var changed = PlanChanges(folder, operation, options);
+        var changed = PlanChanges(folder, operation, options, token);
         if (changed.Length == 0)
             return NoChanges(folder, operation);
         using var transaction = new FileTransaction(folder);

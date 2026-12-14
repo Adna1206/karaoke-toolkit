@@ -21,6 +21,7 @@ public sealed record FilenameRenamePreviewRow(FilenameRenameItem Item)
     public PreviewChoice? Approval { get; init; }
     public string SourceName => Path.GetFileName(Item.Source);
     public string? DestinationName => Path.GetFileName(Item.Destination);
+    public NameChange Highlight { get; } = NameChange.Compare(Path.GetFileName(Item.Source), Path.GetFileName(Item.Destination) ?? "");
     public bool HasZipChanges => Item.ZipMembers.Any(member => member.Source != member.Destination);
     public string CurrentZipNames => string.Join('\n', Item.ZipMembers.Where(member => member.Source != member.Destination).Select(member => member.Source));
     public string NewZipNames => string.Join('\n', Item.ZipMembers.Where(member => member.Source != member.Destination).Select(member => member.Destination));
@@ -29,8 +30,22 @@ public sealed record FilenameRenamePreviewRow(FilenameRenameItem Item)
         : $"{SourceName} to {DestinationName}";
 }
 
+public sealed record NameChange(string Prefix, string Changed, string Suffix)
+{
+    internal static NameChange Compare(string before, string after)
+    {
+        int limit = Math.Min(before.Length, after.Length);
+        int start = 0, end = 0;
+        while (start < limit && before[start] == after[start]) start++;
+        while (end < limit - start && before[^(end + 1)] == after[^(end + 1)]) end++;
+        if (start > 0 && char.IsHighSurrogate(after[start - 1])) start--;
+        if (end > 0 && char.IsLowSurrogate(after[^end])) end--;
+        return new(after[..start], after[start..^end], after[^end..]);
+    }
+}
+
 public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs, bool recurse,
-    IReadOnlyList<string> patterns, bool trackIdSeparator = false) : SelectablePreviewViewModel
+    IReadOnlyList<string> patterns, bool trackIdSeparator = false, FilenameCleanupOptions? cleanup = null) : SelectablePreviewViewModel
 {
     private const string DefaultPattern = KaraokeFilenamePattern.DiscIdTrackArtistTitle;
     private const string DiscTrackTitleArtist = "%DISC%-%TRACK% %TITLE% - %ARTIST%";
@@ -42,7 +57,21 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
     public IReadOnlyList<string> DestinationPatterns { get; } = patterns;
     public PreviewProgress PreviewProgress { get; } = new();
     public bool IsTrackIdSeparator => trackIdSeparator;
-    public string Title => IsTrackIdSeparator ? "Change Track ID Separator" : "Rename by Filename Pattern";
+    private CleanupSettingsViewModel? settings;
+    public CleanupSettingsViewModel Cleanup
+    {
+        get
+        {
+            if (settings != null) return settings;
+            settings = new(cleanup ?? new());
+            settings.PropertyChanged += (_, _) => UpdatePreview();
+            return settings;
+        }
+    }
+    public bool IsCleanup => cleanup != null;
+    public bool IsPattern => !IsCleanup && !IsTrackIdSeparator;
+    public string ApplyLabel => IsCleanup ? "Clean Up Files" : "Rename Files";
+    public string Title => IsCleanup ? "Clean Up Filenames" : IsTrackIdSeparator ? "Change Track ID Separator" : "Rename by Filename Pattern";
 
     [ObservableProperty]
     public partial int SeparatorModeIndex { get; set; }
@@ -73,12 +102,12 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
     public bool CanPreview => !IsBusy;
     public bool HasIssues => Issues.Count > 0;
     public override bool CanApply => !IsBusy && preview?.Request == Request && Selection.SelectedCount > 0;
-    internal bool HasEdits => SourcePattern != DefaultPattern || DestinationPattern != DefaultPattern ||
+    internal bool HasEdits => IsCleanup && Cleanup.Options != cleanup || SourcePattern != DefaultPattern || DestinationPattern != DefaultPattern ||
         RemoveDiscWhitespace != FilenameRenameRequest.DefaultRemoveDiscWhitespace || !UppercaseDisc || IncludeSubfolders != initialRecurse ||
         RenameZipMembers || SeparatorModeIndex != 0 || Selection.HasExclusions;
-    private FilenameRenameRequest Request => new(inputs, SourcePattern, DestinationPattern,
-        RemoveDiscWhitespace, IncludeSubfolders, UppercaseDisc, RenameZipMembers,
-        IsTrackIdSeparator ? (TrackIdSeparatorMode)SeparatorModeIndex : null);
+    private FilenameRenameRequest Request => IsCleanup ? Cleanup.Options.ForInputs(inputs, IncludeSubfolders) :
+        new(inputs, SourcePattern, DestinationPattern, RemoveDiscWhitespace, IncludeSubfolders, UppercaseDisc,
+            RenameZipMembers, IsTrackIdSeparator ? (TrackIdSeparatorMode)SeparatorModeIndex : null);
     internal Task PendingPreview { get; private set; } = Task.CompletedTask;
 
     partial void OnSourcePatternChanged(string value) => UpdatePreview();
@@ -139,9 +168,11 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
             preview = new(request, result.plan);
             Selection.SetChoices(result.changes.Select(row => KaraokeCompanions.ApprovalGroup(row.Item.Source)));
             Changes = result.changes.Select(row => row with { Approval = Selection.Choice(KaraokeCompanions.ApprovalGroup(row.Item.Source)) }).ToArray();
-            Issues = result.skipped;
-            Status = $"{Changes.Count} ready · {Issues.Count} skipped";
-            StatusSeverity = Changes.Count == 0 || HasIssues ? StatusKind.Warning : StatusKind.Success;
+            Issues = IsCleanup ? result.skipped.OrderBy(row => row.Item.IsUnchanged).ToArray() : result.skipped;
+            int unchanged = IsCleanup ? Issues.Count(row => row.Item.IsUnchanged) : 0;
+            int skipped = Issues.Count - unchanged;
+            Status = $"{Changes.Count} ready · {skipped} skipped" + (unchanged > 0 ? $" · {unchanged} unchanged" : "");
+            StatusSeverity = Changes.Count == 0 || skipped > 0 ? StatusKind.Warning : StatusKind.Success;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException or FormatException)

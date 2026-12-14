@@ -49,10 +49,6 @@
   installed model offline. Evaluate model redistribution terms, CPU runtime,
   separation quality and output timing before choosing a model.
 
-- [ ] **Improve Clean Up Filenames** — let users choose which cleanup rules
-  to apply and how characters are replaced. For example, allow underscores
-  (`_`) to become spaces or apostrophes (`'`).
-
 - [ ] **Tag to Name** — rename karaoke files using their existing metadata
   tags, such as artist and title.
 

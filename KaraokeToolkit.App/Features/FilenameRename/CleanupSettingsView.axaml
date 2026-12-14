@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:vm="using:KaraokeToolkit.App.Features.FilenameRename"
+             x:Class="KaraokeToolkit.App.Features.FilenameRename.CleanupSettingsView" x:DataType="vm:CleanupSettingsViewModel">
+  <StackPanel Spacing="10">
+    <ui:FormField Label="Replace underscores">
+      <ComboBox ItemsSource="{Binding Replacements}" SelectedIndex="{Binding Underscores}"/>
+    </ui:FormField>
+    <ui:FormField Label="Letter casing">
+      <ComboBox ItemsSource="{Binding LetterCases}" SelectedIndex="{Binding LetterCase}"/>
+    </ui:FormField>
+    <ui:FormField Label="Track ID casing">
+      <ComboBox ItemsSource="{Binding Cases}" SelectedIndex="{Binding TrackIdCase}"/>
+    </ui:FormField>
+    <ui:FormField Label="File extension">
+      <ComboBox ItemsSource="{Binding Cases}" SelectedIndex="{Binding ExtensionCase}"/>
+    </ui:FormField>
+    <ui:CheckField Label="Preserve uppercase words" Note="In title case, keep words such as ABBA." IsChecked="{Binding PreserveUppercase}"/>
+    <ui:CheckField Label="Remove duplicate spaces" IsChecked="{Binding CollapseSpaces}"/>
+    <ui:CheckField Label="Trim leading and trailing spaces" IsChecked="{Binding TrimWhitespace}"/>
+    <ui:CheckField Label="Normalize separator spacing" Note="Use a spaced hyphen for dashes next to spaces." IsChecked="{Binding NormalizeSeparators}"/>
+    <ui:CheckField Label="Rename audio and CDG inside ZIPs" Note="Applies to ZIPs being renamed with one audio and one CDG file." IsChecked="{Binding RenameZipMembers}"/>
+    <Button Content="Reset defaults" Command="{Binding ResetCommand}"/>
+  </StackPanel>
+</UserControl>

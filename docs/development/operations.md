@@ -112,6 +112,15 @@ different destination, the workflow records the verified outputs before a
 transaction in the source folder removes the originals. Recovery rechecks
 the output fingerprints before resuming source removal.
 
+## Clean Up Filenames
+
+Desktop, explicit file inputs and configured standalone requests share the
+approved filename plan and move recovery. `ConversionOptions.FilenameCleanup`
+holds the [cleanup rules](../user/file-workflow-features.md#clean-up-filenames).
+Its absence preserves legacy unattended folder cleanup. Recipes keep the
+folder conversion contract, including conflict checks and transactional staging.
+Use `OperationPlanner.PlanRecipeStepAsync` for the first recipe step.
+
 ## Change Track ID Separator
 
 `ChangeTrackIdSeparator` shares the desktop filename preview and approved

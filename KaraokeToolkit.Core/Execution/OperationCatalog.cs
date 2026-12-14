@@ -32,7 +32,7 @@ public static class OperationCatalog
         OperationId.AudioGToBin => Conversion(id, "Combine matching audio and graphics into BIN"),
         OperationId.AudioGToZip => Conversion(id, "Package matching audio and graphics into ZIP"),
         OperationId.ChangeTrackIdSeparator => Conversion(id, "Add or remove the leading Track ID hyphen", folders: true),
-        OperationId.CleanUpFilenames => Conversion(id, "Clean up filenames in selected folders", folders: true),
+        OperationId.CleanUpFilenames => Conversion(id, "Clean up karaoke filenames in selected files or folders"),
         OperationId.CreateCueAndTextFiles => Conversion(id, "Create CUE sheets and text listings", folders: true),
         OperationId.ArchiveToZip => Conversion(id, "Convert supported non-ZIP archives to ZIP"),
         OperationId.LosslessGToMp3G => Conversion(id, "Encode lossless audio with graphics to MP3+G"),
