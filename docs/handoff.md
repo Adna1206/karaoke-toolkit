@@ -1,13 +1,14 @@
 # Current handoff
 
-2026-12-14 · `feature/branch-workflow` · base `c1fd298` · version 2026.12.1.
+2026-12-14 · `feature/pr-checks-todo` · base `ee6f8ea` · version 2026.12.1.
 
 ## Branch workflow
 
-This documentation change records the approved
-[branch workflow](CONTRIBUTING.md#branch-workflow) and
-[release timing](distribution/versioning.md). Start the next change on a
-fresh branch from the updated `master`.
+The [branch workflow](CONTRIBUTING.md#branch-workflow) is on `master`.
+This branch adds a [backlog item](todo.md) for connector access, Windows
+tests on pull requests and automatic remote branch cleanup. The connector
+returned 403 on the previous PR attempt. The cause remains unverified.
+Workflow files and GitHub settings are unchanged.
 `git diff --check` and local Markdown link and heading checks passed.
 
 ## Shared desktop fields

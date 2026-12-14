@@ -1,5 +1,13 @@
 # Planned features
 
+- [ ] **Automate pull request checks and cleanup** — verify that the GitHub
+  connector can open a pull request for this repository. Run the full
+  [Windows test suite](../.github/workflows/windows-tests.yml) on pull requests
+  targeting `master`, keeping manual runs and pushes to `master` covered.
+  Review the changes and test results before merging. Enable automatic
+  deletion of merged remote branches and follow the
+  [branch workflow](CONTRIBUTING.md#branch-workflow) for local cleanup.
+
 - [ ] **Undo Last Move or Rename** — keep one durable undo record across
   restarts for flattening, alphabetical organization, track grouping moves,
   and filename renames. Preview the reversal, verify affected paths and file
