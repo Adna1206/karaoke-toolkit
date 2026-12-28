@@ -1,8 +1,9 @@
 # Current handoff
 
-2026-12-28 · `feature/shared-folder-recovery` · base `master` at `52067ff` · version 2026.12.1.
-Changes are uncommitted, including earlier desktop edits carried from
-`feature/dialog-actions`. No release prepared.
+2026-12-28 · `feature/release-2026-12-2` · local `master` base `55eee4d` · version 2026.12.2.
+The feature commit includes the earlier desktop edits. This release preparation
+updates the shared version and [changelog](changelogs/2026.12.2.md) since
+`v2026.12.1`. No unrelated edits pending.
 
 - [Shared libraries](user/crash-recovery.md#shared-libraries) use UNC paths,
   Windows byte-range reservations and a share-local recovery index. Manual
@@ -20,13 +21,15 @@ Changes are uncommitted, including earlier desktop edits carried from
 
 ## Windows verification
 
-Ran `.\scripts\Test.ps1 -NoRestore` with local recovery-index access,
-`DOTNET_CLI_TELEMETRY_OPTOUT=1` and `DOTNET_CLI_USE_MSBUILD_SERVER=0`.
-All 1,150 tests passed, including a terminated worker using separate temp
+The feature passed `.\scripts\Test.ps1 -NoRestore`. After the version bump
+one worker stalled and was stopped. An isolated rerun passed all 1,150 tests
+with `dotnet test KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj -c Release -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=ReleaseCheck122 --no-restore --blame-hang-timeout 90s --blame-hang-dump-type none`.
+Coverage includes a terminated worker using separate temp
 storage, recovery with independent indexes and migration retries. Checked
 `git diff --check` and changed documentation links.
 
-Next, [verify on two Windows computers](development/test-structure.md)
+Check the [Windows release assets](distribution/publishing.md#sharing-a-windows-test-build)
+and [verify on two Windows computers](development/test-structure.md)
 using a real SMB share. The tests use a local filesystem. Network disconnects,
 physical drives, native scaling, the installed updater and Unix mounts remain
 unverified.
