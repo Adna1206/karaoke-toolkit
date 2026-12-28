@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -104,15 +105,26 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
         StatusSeverity = StatusKind.Info;
         scan = null;
         Plan = null;
-        Rows = [];
+        var loading = new ObservableCollection<GainPreviewRow>();
+        Rows = loading;
         Issues = [];
         Selection.SetChoices([]);
         var report = PreviewProgress.Begin(message => Status = message);
         var progress = new Progress<ConversionProgress>(item => report("Measuring audio", item.Completed, item.Found));
+        var preview = new Progress<AudioScanUpdate>(item =>
+        {
+            if (Rows != loading || token.IsCancellationRequested) return;
+            var row = new AudioGainRow(item.Source, null, null, item.Lufs, item.PeakDbtp, null, null, null,
+                AudioGainStatus.Skipped, item.Error ?? (item.Completed ? "Measured" : "Measuring…"))
+                { SourceDuration = item.Duration };
+            if (item.Index == loading.Count) loading.Add(new(row, !IsLoudness));
+            else if (item.Completed && item.Index < loading.Count) loading[item.Index] = new(row, !IsLoudness);
+        });
         try
         {
-            scan = await Task.Run(() => IsKeyChange ? service.ScanKeyAsync(inputs, recurse, progress, token) :
-                service.ScanAsync(inputs, recurse, progress, token), token);
+            scan = await Task.Run(() => IsKeyChange ? service.ScanKeyAsync(inputs, recurse, progress, token, preview) :
+                service.ScanAsync(inputs, recurse, progress, token, preview), token);
+            token.ThrowIfCancellationRequested();
             UpdatePlan();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -123,6 +135,11 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
         }
         finally
         {
+            if (Rows == loading)
+            {
+                scan = null;
+                Rows = [];
+            }
             PreviewProgress.Finish();
             IsScanning = false;
         }
@@ -154,12 +171,15 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
             var rows = Plan.Rows.Select(row => new GainPreviewRow(row, !IsLoudness)).ToArray();
             var readyRows = rows.Where(row => row.IsReady).ToArray();
             Selection.SetChoices(readyRows.Select(row => row.Row.Source));
-            Rows = readyRows.Select(row => row with { Approval = Selection.Choice(row.Row.Source) }).ToArray();
-            Issues = rows.Where(row => !row.IsReady).ToArray();
-            int ready = Rows.Count;
+            bool waitingForShift = IsKeyChange && Semitones == 0;
+            Rows = waitingForShift ? rows.Where(row => row.Row.Semitones == 0).ToArray()
+                : readyRows.Select(row => row with { Approval = Selection.Choice(row.Row.Source) }).ToArray();
+            Issues = rows.Where(row => !row.IsReady && !(waitingForShift && row.Row.Semitones == 0)).ToArray();
+            int ready = readyRows.Length;
             int limited = Rows.Count(r => r.Row.Status == AudioGainStatus.Limited);
             int unavailable = Issues.Count;
-            Status = rows.Length == 0 ? "No supported audio files found." : IsKeyChange
+            Status = rows.Length == 0 ? "No supported audio files found." :
+                waitingForShift && Rows.Count > 0 ? "Choose a non-zero key change." : IsKeyChange
                 ? $"{ready:N0} ready · {unavailable:N0} skipped or blocked"
                 : $"{ready:N0} ready · {limited:N0} peak-limited · {unavailable:N0} skipped or blocked";
             StatusSeverity = unavailable != 0 || limited != 0 || Rows.Count == 0 ? StatusKind.Warning : StatusKind.Info;

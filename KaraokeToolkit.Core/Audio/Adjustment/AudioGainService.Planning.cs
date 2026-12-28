@@ -29,31 +29,37 @@ public sealed class AudioGainScan
     internal IReadOnlySet<string>? SelectedFiles { get; init; }
 }
 
+public sealed record AudioScanUpdate(int Index, string Source, bool Completed = false,
+    TimeSpan? Duration = null, double? Lufs = null, double? PeakDbtp = null, string? Error = null);
+
 public sealed partial class AudioGainService
 {
     public Task<AudioGainScan> ScanAsync(IReadOnlyList<string> inputs, bool recurse,
-        IProgress<ConversionProgress>? progress = null, CancellationToken token = default) =>
-        ScanGainOrKeyAsync(inputs, recurse, false, progress, token);
+        IProgress<ConversionProgress>? progress = null, CancellationToken token = default,
+        IProgress<AudioScanUpdate>? preview = null) =>
+        ScanGainOrKeyAsync(inputs, recurse, false, progress, token, preview);
 
     public Task<AudioGainScan> ScanKeyAsync(IReadOnlyList<string> inputs, bool recurse,
-        IProgress<ConversionProgress>? progress = null, CancellationToken token = default) =>
-        ScanGainOrKeyAsync(inputs, recurse, true, progress, token);
+        IProgress<ConversionProgress>? progress = null, CancellationToken token = default,
+        IProgress<AudioScanUpdate>? preview = null) =>
+        ScanGainOrKeyAsync(inputs, recurse, true, progress, token, preview);
 
-    private static async Task<AudioGainScan> ScanGainOrKeyAsync(IReadOnlyList<string> inputs, bool recurse, bool includeVideo,
-        IProgress<ConversionProgress>? progress, CancellationToken token)
+    private static async Task<AudioGainScan> ScanGainOrKeyAsync(IReadOnlyList<string> inputs, bool recurse, bool key,
+        IProgress<ConversionProgress>? progress, CancellationToken token, IProgress<AudioScanUpdate>? preview)
     {
         var (selection, sources) = CollectInputs(inputs, recurse,
-            path => IsSupportedInput(path) || includeVideo && VideoTempoMedia.IsSupportedPath(path), token);
+            path => IsSupportedInput(path) || key && VideoTempoMedia.IsSupportedPath(path), token);
         var results = new List<AudioGainItem>();
         var clock = Stopwatch.StartNew();
         Report(progress, clock, sources.Count, 0, "Measuring audio…");
         foreach (string source in sources.Order(InputSelection.Paths))
         {
             token.ThrowIfCancellationRequested();
+            preview?.Report(new(results.Count, source));
             try
             {
-                var item = includeVideo && VideoTempoMedia.IsSupportedPath(source)
-                    ? await MeasureVideoKeyAsync(source, token) : await MeasureAudioAsync(source, token);
+                var item = key && VideoTempoMedia.IsSupportedPath(source)
+                    ? await MeasureVideoKeyAsync(source, token) : await MeasureAudioAsync(source, key, token);
                 if (item.SourceHash != await HashAsync(source, token)) throw new IOException("Source changed while measuring.");
                 results.Add(item);
             }
@@ -61,18 +67,22 @@ public sealed partial class AudioGainService
             {
                 results.Add(new(source, Error: error.Message));
             }
+            var result = results[^1];
+            preview?.Report(new(results.Count - 1, source, true,
+                result.VideoDuration ?? (key && result.Measurement is { } m ? TimeSpan.FromMicroseconds(m.DurationUs) : null),
+                result.Measurement?.Lufs, result.Measurement?.PeakDbtp, result.Error));
             Report(progress, clock, sources.Count, results.Count, $"Measured {results.Count} of {sources.Count} files.");
         }
         return new(selection, results.ToArray());
     }
 
-    private static async Task<AudioGainItem> MeasureAudioAsync(string source, CancellationToken token)
+    private static async Task<AudioGainItem> MeasureAudioAsync(string source, bool key, CancellationToken token)
     {
         if (!IsSupportedInput(source)) throw new NotSupportedException("Unsupported audio file extension.");
         string hash = await HashAsync(source, token);
         string? graphics = IsZip(source) ? null : FindGraphics(source);
         string? graphicsHash = graphics == null ? null : await HashAsync(graphics, token);
-        return new(source, hash, graphics, graphicsHash, await MeasureSourceAsync(source, token));
+        return new(source, hash, graphics, graphicsHash, await MeasureSourceAsync(source, key, token));
     }
 
     private static async Task<AudioGainItem> MeasureVideoKeyAsync(string source, CancellationToken token)
@@ -116,14 +126,15 @@ public sealed partial class AudioGainService
         return companions.SingleOrDefault();
     }
 
-    private static async Task<AudioGainMeasurement> MeasureSourceAsync(string source, CancellationToken token)
+    private static async Task<AudioGainMeasurement> MeasureSourceAsync(string source, bool key, CancellationToken token)
     {
         var scratch = IsZip(source) ? Directory.CreateTempSubdirectory("KaraokeToolkitAudioGain-") : null;
         try
         {
             string audio = scratch == null ? source : (await AudioGainArchive.ExtractAudioAsync(source, scratch.FullName, token)).Path;
-            await AudioGainMedia.GetEncodingAsync(audio, token);
-            return await AudioGainMedia.MeasureAsync(audio, token);
+            var (stream, _) = await AudioGainMedia.GetEncodingAsync(audio, token);
+            return key ? await AudioGainMedia.MeasureLengthAsync(audio, stream.SampleRateHz, token)
+                : await AudioGainMedia.MeasureAsync(audio, token);
         }
         finally { scratch?.Delete(recursive: true); }
     }

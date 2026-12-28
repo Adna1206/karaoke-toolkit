@@ -103,6 +103,10 @@ public class AudioGainViewModelTests
             Assert.False(preview.IsLoudness);
             await preview.ScanAsync(default);
             Assert.False(preview.CanApply);
+            var unshifted = Assert.Single(preview.Rows);
+            Assert.Equal("00:00:02", unshifted.Current);
+            Assert.Null(unshifted.Approval);
+            Assert.Empty(preview.Issues);
             preview.Semitones = -2;
             Assert.True(preview.CanApply);
             Assert.Equal("-2 st", Assert.Single(preview.Rows).Change);

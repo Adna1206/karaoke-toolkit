@@ -1,14 +1,16 @@
 # Current handoff
 
-2026-12-29 · `fix/home-actions` · master base `c357faf` · version 2026.12.2.
-The desktop and documentation changes give Clear an X, use the shared
-checked OK in operation help and limit the [report shortcut](user/file-workflow-features.md)
-to the run screen. File still offers the report on Home.
+2026-12-29 · `master` directly by request · base `8a975c3` · version 2026.12.2.
+[Key and gain previews](user/audio-gain.md) show measurements incrementally.
+Key scans now use decoded sample count and signal detection for loose audio
+and ZIPs. Zero shift keeps measured tracks visible without enabling Apply.
+No unrelated edits pending.
 
-Windows checks passed with `.\scripts\Test.ps1 -NoRestore -Filter 'FullyQualifiedName~KaraokeToolkit.Tests.App.Main'`
-(93) and `dotnet test KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj -c Release -p:ArtifactBuildName=StandaloneTests --no-build --filter FullyQualifiedName~ButtonActionTests`
-(4). Next, visually check the buttons and return Home after a run. Native UI
-appearance remains unverified.
+Windows passed `.\scripts\Test.ps1 -NoRestore -Filter 'FullyQualifiedName~AudioGain|FullyQualifiedName~AudioKey|FullyQualifiedName~VideoKey'`
+(36), `git diff --check` and local link checks. Median FFmpeg filter time on
+180 seconds of synthetic stereo noise fell from 3.36 to 0.31 seconds across
+three runs each. Next, verify live row rendering and end-to-end scan time
+on a large mixed library, including a network share.
 
 ## Previous release context
 

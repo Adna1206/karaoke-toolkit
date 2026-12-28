@@ -7,6 +7,11 @@ choose an existing output folder outside the selected source folders. The previe
 shows each file's measured level, estimated output level and gain change. Changing
 the settings reuses the measurements. **Refresh** reads the files again.
 
+Both this preview and **Change Audio Key** show each filename as measurement
+starts. The current level or duration appears when that file finishes.
+You can edit settings during the scan. Selection and Apply wait until the
+tool has checked all inputs and output conflicts.
+
 | Mode | What it does |
 | --- | --- |
 | Match loudness | Targets integrated loudness in LUFS. The default is −16 LUFS with a −1 dBTP true-peak ceiling. Tracks that would exceed the ceiling receive less gain and are marked in the preview. |
@@ -47,8 +52,10 @@ for interrupted runs.
 
 Open **Audio Tools → Change Audio Key** and enter a whole-number shift
 from −12 to +12 semitones. A negative value lowers the key.
-At zero, Apply is disabled. The preview shows the planned shift and a tempo of
-100%.
+At zero, measured tracks stay visible with Apply disabled. The preview shows
+the planned shift and a tempo of 100%. It decodes audio to count samples and
+check for silence, skipping loudness analysis. Changing the shift reuses
+these measurements.
 
 The tool accepts the same audio formats and single-track karaoke ZIPs as
 Normalize Audio Gain, plus MP4 and AVI videos with one audio stream. A

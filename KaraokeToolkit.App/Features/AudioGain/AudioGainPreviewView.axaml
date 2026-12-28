@@ -48,7 +48,7 @@
               <DataTemplate x:DataType="vm:GainPreviewRow">
                 <Border Classes="tableRow">
                   <Grid ColumnDefinitions="32,2*,93,93,73,2*" ColumnSpacing="12" ToolTip.Tip="{Binding Details}">
-                    <CheckBox Classes="approval" IsChecked="{Binding Approval.Included, Mode=TwoWay}" AutomationProperties.Name="{Binding FileName}"/>
+                    <CheckBox Classes="approval" IsVisible="{Binding IsReady}" IsChecked="{Binding Approval.Included, Mode=TwoWay, FallbackValue=False}" AutomationProperties.Name="{Binding FileName}"/>
                     <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="2" Text="{Binding Current}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="3" Text="{Binding Estimated}" VerticalAlignment="Center"/>

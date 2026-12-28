@@ -7,6 +7,7 @@ using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Audio.Adjustment;
+using KaraokeToolkit.Tests.Support;
 
 namespace KaraokeToolkit.Tests.Audio;
 
@@ -14,6 +15,25 @@ public class AudioKeyTests
 {
     private const int SampleRate = 44100;
     private static readonly double[] CueTimes = [0.5, 3.2, 6.0];
+
+    [Fact]
+    public async Task KeyScanReportsDecodedLengthAndSilenceWithoutLoudnessAnalysis()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string track = Path.Combine(folder, "ABC-001.wav"), silent = Path.Combine(folder, "ABC-002.wav");
+        WriteCueTrack(track);
+        WriteCueTrack(silent, amplitude: 0);
+        var updates = new List<AudioScanUpdate>();
+        var service = new AudioGainService();
+        var scan = await service.ScanKeyAsync([silent, track], false,
+            preview: new SynchronousProgress<AudioScanUpdate>(updates.Add));
+        Assert.Equal([new(0, track), new(0, track, true, TimeSpan.FromSeconds(8)),
+            new(1, silent), new(1, silent, true, TimeSpan.FromSeconds(8))], updates);
+        var plan = service.PlanKey(scan, new() { Semitones = 1 }, null, OverwritePolicy.Fail);
+        Assert.Equal(AudioGainStatus.Ready, plan.Rows[0].Status);
+        Assert.Equal(AudioGainStatus.Skipped, plan.Rows[1].Status);
+        Assert.Contains("no measurable signal", plan.Rows[1].Message);
+    }
 
     [Theory]
     [InlineData(-2, false)]
