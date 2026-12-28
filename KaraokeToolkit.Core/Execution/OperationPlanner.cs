@@ -26,6 +26,8 @@ public sealed class OperationPlanner
 
     private static async Task<ExecutionResult> PlanCoreAsync(OperationRequest request, bool recipeStep, CancellationToken token)
     {
+        if (!string.IsNullOrEmpty(request.OutputFolder) && Path.IsPathFullyQualified(request.OutputFolder))
+            request = request with { OutputFolder = SharedStorage.FullPath(request.OutputFolder) };
         FileToolExecution.ValidateOptions(request);
         token.ThrowIfCancellationRequested();
         // Validation and tag previews already own their folders for the whole read.
@@ -36,7 +38,7 @@ public sealed class OperationPlanner
             }, null, token);
         if (request.OperationId is OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey)
             OperationExecutionService.ValidateAudioRequest(request);
-        using var folders = OperationFolderLease.Acquire(OperationFolderAccess.Folders(request));
+        using var folders = OperationFolderLease.Acquire(OperationFolderAccess.Folders(request), readOnly: true);
         return await PlanReservedAsync(request, recipeStep, token);
     }
 
@@ -63,7 +65,7 @@ public sealed class OperationPlanner
         if (!string.IsNullOrEmpty(request.OutputFolder) && !operation.IsConversion)
             throw new ArgumentException("This operation has no output-folder option.");
         token.ThrowIfCancellationRequested();
-        if (!string.IsNullOrEmpty(request.OutputFolder) && request.Inputs.Select(Path.GetFullPath).Any(p => Directory.Exists(p) && RunSession.Within(p, request.OutputFolder)))
+        if (!string.IsNullOrEmpty(request.OutputFolder) && request.Inputs.Select(SharedStorage.FullPath).Any(p => Directory.Exists(p) && RunSession.Within(p, request.OutputFolder)))
             throw new ArgumentException("The output folder must be outside selected input folders.");
         if (request.OperationId == OperationId.QuarantineInvalid)
             return await OperationExecutionService.QuarantineReservedAsync(request.Inputs, request.Options.RecurseFolders, null, token, dryRun: true);

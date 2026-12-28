@@ -31,7 +31,7 @@ public sealed class ExplorerIntegration
         if (!OperatingSystem.IsWindows()) return;
         try
         {
-            new ExplorerIntegration().ApplySetupDefault(UserDataPaths.DesktopSettingsPath());
+            new ExplorerIntegration().ApplySetupDefault(UserDataPaths.SharedSettingsPath());
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

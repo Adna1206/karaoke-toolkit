@@ -13,6 +13,13 @@ steps copy current app preferences; their snapshots are saved with the recipe.
 Displayed step numbers update after reordering or removal. Reordering immediately
 rechecks format compatibility; invalid sequences cannot be saved, exported or run.
 Saving and launching also validate the complete recipe again.
+
+Closing the builder, choosing **New**, opening a saved recipe or importing
+another recipe prompts you if you have unsaved changes. Choose **Save recipe**
+to keep them, **Discard** to continue without saving, or **Cancel** to return
+to the editor. An incomplete or invalid recipe must be corrected before saving.
+If saving fails, the editor stays open with your changes.
+
 Editing a recipe never changes general app settings. The dedicated lossless-to-MP3
 step uses the saved MP3 bitrate when first added.
 For [Repack ZIP](file-workflow-features.md#repack-zip), the

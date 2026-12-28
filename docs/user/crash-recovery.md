@@ -284,10 +284,45 @@ a tool error. Choose separate folders or retry after the other run finishes.
   operation finish or stop it before trying again.
 - Recipes hold their reservations across steps. Recovery checks the saved
   inputs and destinations, even if the current selection is different.
-- These reservations coordinate clients sharing the same local temporary
-  lock directory. Other computers, separate temporary directories, unrelated
-  applications and alternate drive mappings can bypass them. Keep those
-  operations on separate files. Publication and recovery checks still apply.
+
+### Shared libraries
+
+On Windows, use the same SMB share on every computer. A mapped drive such
+as `K:\ABC` and its UNC equivalent `\\server\music\ABC` use the same server
+path, even if another computer uses a different drive letter. Saved jobs
+use UNC paths. Use the same server and share names when recovering. Separate
+exports of the same files, server aliases and sync services can give different
+views of the library. Other programs do not participate in Toolkit reservations.
+
+The first write-enabled reservation creates `.karaoke-job-shared` at the
+share root. This reserved directory contains a `leases` file and temporary
+recovery index entries. Give participating users access to this directory
+and the folders they process. If the share root is restricted, the share owner
+can create the directory and an empty `leases` file in advance. Validation
+and dry runs require the file to exist and do not create it. Unavailable
+shared locks stop the operation. The server must enforce byte-range locks.
+Keep the coordination directory intact, including when the library is idle.
+
+For an interrupted job on another computer, select a participating source
+or destination folder and choose **File → Recover interrupted runs…**. In
+the CLI use `recovery-list` with a folder, or pass the folder to MCP
+`list_recovery`. Startup and unscoped discovery check the local profile.
+The shared index points to the original journal. No media or checkpoint
+is copied between computers. Recovery rechecks and reserves the saved folders
+before acting. Recover jobs spanning separate storage roots on the original
+computer to avoid mistaking another computer's local files for the originals.
+
+On exit, including a crash, the open handles release the locks. After a
+network disconnect, the server may keep a handle while waiting for reconnection.
+Retry after connectivity returns. Never remove the lock file to force access.
+Use recovery for unfinished work. Check that the original client has stopped
+before resuming after a network interruption.
+
+Ordinary local folders use the local temporary lock directory. A mounted
+library can opt in by creating `.karaoke-job-shared` at its common root before
+starting any clients. Use identical mount paths and one platform on all
+clients. Unix mounts use filesystem share locks on separate files and require
+compatible filesystem locking. Mixed Windows/Unix access is unsupported.
 
 ### Several interrupted runs
 

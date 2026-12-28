@@ -21,7 +21,8 @@ The manual check opens a dialog with an animated progress bar and shows the
 result in the same dialog. Closing it dismisses the status while the check
 finishes in the background. When a new version is available, **Update**
 appears beside **Close** and downloads the package with percentage progress.
-Closing the dialog during download requests cancellation. After the download,
+During the download, **Close** changes to **Cancel download**. Selecting it or
+closing the dialog requests cancellation. After the download,
 **Restart to update** applies the package and relaunches the app. You can close
 the dialog and run **Check for updates** again to install a prepared download.
 To verify availability end to end,
@@ -34,9 +35,10 @@ On Windows, settings, favourites, saved recipes and the recovery index live
 in `%LOCALAPPDATA%\KaraokeToolkitData`. The toolkit starts from defaults in
 `settings.xml` and removes the former `options.xmls` once the new profile is
 ready. To retain the old preferences for a downgrade, copy `options.xmls`
-before starting the new version. Startup copies surviving recipes and recovery
-entries from the old `%LOCALAPPDATA%\KaraokeToolkit` directory into missing
-destinations. The installed app and the CLI/MCP use the same recovery index
+before starting the new version. A one-time [settings migration](../development/settings-format.md#one-migration-runner-in-core)
+copies missing recipes and recovery entries from the former
+`%LOCALAPPDATA%\KaraokeToolkit` directory on desktop startup or a shared
+settings write. The installed app and the CLI/MCP use the same recovery index
 location.
 
 Before upgrading from a version that stores data in the install directory,

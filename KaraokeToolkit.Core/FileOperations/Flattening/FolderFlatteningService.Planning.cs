@@ -160,7 +160,7 @@ public sealed partial class FolderFlatteningService
 
     private static string[] SelectedRoots(IEnumerable<string> folders)
     {
-        string[] selected = folders.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).Distinct(Paths).ToArray();
+        string[] selected = folders.Select(path => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path))).Distinct(Paths).ToArray();
         if (selected.Length == 0) throw new ArgumentException("Select at least one folder.");
         foreach (string folder in selected)
         {

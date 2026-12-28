@@ -11,6 +11,58 @@ namespace KaraokeToolkit.Tests.App.Recipes;
 public class RecipeBuilderTests
 {
     [Fact]
+    public async Task UnchangedAndRevertedRecipesLeaveWithoutPrompting()
+    {
+        var model = new RecipeBuilderViewModel(TestMediaFixture.NewFolder(), new());
+        Assert.True(await model.CanLeaveAsync(_ => throw new InvalidOperationException()));
+        model.Load(new() { Name = "Imported", Steps = [new() { OperationId = "ValidateKaraoke" }] });
+        Assert.True(model.HasUnsavedChanges);
+        Assert.True(await model.CanLeaveAsync(valid =>
+        {
+            Assert.True(valid);
+            return Task.FromResult(RecipeEditChoice.Save);
+        }));
+        Assert.Single(model.SavedRecipes);
+        Assert.False(model.HasUnsavedChanges);
+        var step = model.Steps[0].Step;
+        model.UpdateStep(model.Steps[0], step with { IgnoreLeadingThe = !step.IgnoreLeadingThe });
+        Assert.True(model.HasUnsavedChanges);
+        model.UpdateStep(model.Steps[0], step);
+        model.Name = "Edited";
+        Assert.True(model.HasUnsavedChanges);
+        model.Name = "Imported";
+        Assert.True(await model.CanLeaveAsync(_ => throw new InvalidOperationException()));
+    }
+
+    [Fact]
+    public async Task IncompleteDraftCanBeDiscardedOrKeptButCannotBeSaved()
+    {
+        var model = new RecipeBuilderViewModel(TestMediaFixture.NewFolder(), new()) { Name = "Draft" };
+        Assert.False(await model.CanLeaveAsync(valid =>
+        {
+            Assert.False(valid);
+            return Task.FromResult(RecipeEditChoice.Cancel);
+        }));
+        Assert.Equal("Draft", model.Name);
+        Assert.False(await model.CanLeaveAsync(_ => Task.FromResult(RecipeEditChoice.Save)));
+        Assert.True(await model.CanLeaveAsync(_ => Task.FromResult(RecipeEditChoice.Discard)));
+        Assert.Empty(model.SavedRecipes);
+    }
+
+    [Fact]
+    public async Task FailedSaveKeepsTheEditorOpenWithItsChanges()
+    {
+        string path = Path.Combine(TestMediaFixture.NewFolder(), "blocked");
+        File.WriteAllText(path, "file");
+        var model = new RecipeBuilderViewModel(path, new());
+        model.Load(new() { Name = "Draft", Steps = [new() { OperationId = "ValidateKaraoke" }] });
+        Assert.False(await model.CanLeaveAsync(_ => Task.FromResult(RecipeEditChoice.Save)));
+        Assert.StartsWith("Could not save recipe", model.Error);
+        Assert.True(model.HasUnsavedChanges);
+        Assert.Single(model.Steps);
+    }
+
+    [Fact]
     public void EditingSavingAndReloadingStepsKeepsSnapshotsIndependent()
     {
         string directory = TestMediaFixture.NewFolder();

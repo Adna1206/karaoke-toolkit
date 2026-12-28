@@ -1,3 +1,4 @@
+using KaraokeToolkit.Core.Recovery;
 using CommunityToolkit.Mvvm.ComponentModel;
 using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.App.Shared.Previews;
@@ -78,7 +79,7 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
     {
         var folders = paths.Select(path =>
         {
-            string fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            string fullPath = Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path));
             return !wholeFolders && Directory.Exists(fullPath) ? fullPath : Path.GetDirectoryName(fullPath);
         }).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
             .Take(2).ToArray();

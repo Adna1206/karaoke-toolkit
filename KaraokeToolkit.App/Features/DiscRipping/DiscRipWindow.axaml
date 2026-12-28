@@ -37,7 +37,6 @@
                      Value="{Binding Progress}" Maximum="100" IsIndeterminate="{Binding IsDetectingDrives}"/>
       </Grid>
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-        <Button Content="{x:Static shared:ButtonAction.Close}" Click="Close_Click"/>
         <Button Content="{x:Static shared:ButtonAction.RipTracks}" Classes="processing" Command="{Binding StartCommand}" IsVisible="{Binding CanEdit}"/>
         <Button Content="{Binding InterruptAction}" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"
                 ToolTip.Tip="{Binding InterruptHint}"/>

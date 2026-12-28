@@ -23,7 +23,7 @@ public sealed class RecoveryReservation : IDisposable
     public static Task<RecoveryReservation> AcquireAsync(string journal, CancellationToken token = default) =>
         Task.Run(() =>
         {
-            string path = Path.GetFullPath(journal);
+            string path = SharedStorage.FullPath(journal);
             string? directory = Path.GetDirectoryName(path);
             string? prefix = Path.GetFileName(path) switch
             {

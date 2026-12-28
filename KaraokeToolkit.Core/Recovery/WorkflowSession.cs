@@ -25,6 +25,7 @@ internal sealed record WorkflowData
     // Journals without this field used a batch-wide fingerprint pass.
     public FileCheckTiming CheckTiming { get; set; } = FileCheckTiming.BeforeBatch;
     public RecoveryKind Kind { get; set; }
+    public string? RequiredMachine { get; set; }
     public string[] Roots { get; set; } = [];
     public string[] Inputs { get; set; } = [];
     public string[] CurrentInputs { get; set; } = [];
@@ -114,6 +115,7 @@ internal sealed class WorkflowSession : IDisposable
     {
         Store = store;
         Data = data;
+        data.RequiredMachine = SharedRecoveryIndex.RequiredMachine(data.Roots);
         string directory = Path.Combine(data.Roots[0], ".karaoke-job-workflow-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         Journal = Path.Combine(directory, "workflow.json");
@@ -127,7 +129,7 @@ internal sealed class WorkflowSession : IDisposable
                 moveLog = MoveCheckpointLog.Create(Journal);
             }
             DurableJson.Write(Journal, Data);
-            store.Register(Journal);
+            store.Register(Journal, Data.Roots);
         }
         catch { moveLog?.Dispose(); lease.Dispose(); throw; }
     }
@@ -176,6 +178,7 @@ internal sealed class WorkflowSession : IDisposable
             data.Kind is not (RecoveryKind.Recipe or RecoveryKind.Tagging or RecoveryKind.TrackGrouping or RecoveryKind.FileMoves or RecoveryKind.AudioGain) || data.Roots is not { Length: > 0 } ||
             data.Inputs == null || data.CurrentInputs == null || data.Steps == null || data.Expected == null || data.TagFiles == null || data.TagResults == null ||
             !InputSelection.Paths.Equals(Path.GetDirectoryName(directory), data.Roots[0])) throw new IOException("Invalid workflow checkpoint.");
+        SharedRecoveryIndex.ValidateScope(journal, data.Roots, data.RequiredMachine);
         data.Expected = new(data.Expected, InputSelection.Paths);
         committedLength = standaloneGroups && !data.Finished ? MoveCheckpointLog.Replay(journal, data) : 0;
         if (data.SkipUnavailableMoveGroups && !(data.Kind == RecoveryKind.TrackGrouping || data.Kind == RecoveryKind.FileMoves &&
@@ -491,6 +494,7 @@ internal sealed class WorkflowSession : IDisposable
         // Seal the final state before deleting the log and index during workspace cleanup.
         try { DurableJson.Write(Journal, Data); }
         catch { Data.Finished = false; throw; }
+        SharedRecoveryIndex.Remove(Journal, Data.Roots);
         DurableJson.Delete(Store.IndexPath(Journal));
     }
     public void Dispose()

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KaraokeToolkit.App.Features.Main;
@@ -35,6 +36,8 @@ public sealed partial class RecipeStepItem(RecipeStep step) : ObservableObject
     };
 }
 
+internal enum RecipeEditChoice { Cancel, Discard, Save }
+
 public partial class RecipeBuilderViewModel : ViewModelBase
 {
     private readonly RecipeStore store;
@@ -56,6 +59,31 @@ public partial class RecipeBuilderViewModel : ViewModelBase
     public string StepDescription => SelectedStep?.Definition.Description ?? "Select a step to inspect or configure it.";
     public bool HasSelectedStep => SelectedStep != null;
     public bool CanDeleteRecipe => SelectedSavedRecipe != null;
+    internal bool HasUnsavedChanges => SelectedSavedRecipe is { } saved
+        ? Name.Trim() != saved.Name.Trim() || !Steps.Select(item => item.Step).SequenceEqual(saved.Steps)
+        : !string.IsNullOrWhiteSpace(Name) || Steps.Count > 0;
+
+    internal async Task<bool> CanLeaveAsync(Func<bool, Task<RecipeEditChoice>> prompt)
+    {
+        if (!HasUnsavedChanges) return true;
+        return await prompt(CanSave) switch
+        {
+            RecipeEditChoice.Discard => true,
+            RecipeEditChoice.Save => CanSave && TrySave(),
+            _ => false
+        };
+    }
+
+    internal bool TrySave()
+    {
+        try { Save(); return true; }
+        catch (Exception error)
+        {
+            SetStatus("Could not save recipe: " + error.Message, StatusKind.Failure);
+            return false;
+        }
+    }
+
     public bool CanSave
     {
         get { try { RecipeOperations.Validate(Definition()); return true; } catch { return false; } }

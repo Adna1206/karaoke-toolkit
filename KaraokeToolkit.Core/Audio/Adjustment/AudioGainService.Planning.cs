@@ -87,7 +87,7 @@ public sealed partial class AudioGainService
         bool recurse, Func<string, bool> include, CancellationToken token)
     {
         if (inputs.Count == 0) throw new ArgumentException("Select at least one file or folder.");
-        string[] selection = inputs.Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(InputSelection.Paths).ToArray();
+        string[] selection = inputs.Select(p => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(p))).Distinct(InputSelection.Paths).ToArray();
         var sources = new HashSet<string>(InputSelection.Paths);
         foreach (string path in selection)
         {
@@ -167,7 +167,7 @@ public sealed partial class AudioGainService
             outputFolder = Directory.Exists(scan.Inputs[0]) ? scan.Inputs[0] : Path.GetDirectoryName(scan.Inputs[0]);
         if (string.IsNullOrWhiteSpace(outputFolder) || !Path.IsPathFullyQualified(outputFolder) || !Directory.Exists(outputFolder))
             throw new ArgumentException("Choose an existing absolute output folder.");
-        string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputFolder));
+        string folder = Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(outputFolder));
         CheckScope(folder);
         RunSession.CheckPlainPath(folder);
         if (!adjusted && (scan.Inputs.Any(p => Directory.Exists(p) && RunSession.Within(p, folder)) ||

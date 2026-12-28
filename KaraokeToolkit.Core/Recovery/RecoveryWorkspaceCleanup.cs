@@ -127,6 +127,7 @@ internal static class RecoveryWorkspaceCleanup
     {
         for (string? current = Path.GetFullPath(path); current != null; current = Path.GetDirectoryName(current))
         {
+            if (SharedStorage.IsShareRoot(current)) break;
             if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) == 0) continue;
             // Cloud placeholders do not redirect names. Junctions, symlinks and
             // unrecognized reparse providers remain forbidden during cleanup.

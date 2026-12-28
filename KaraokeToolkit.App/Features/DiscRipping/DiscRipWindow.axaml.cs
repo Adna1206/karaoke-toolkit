@@ -23,5 +23,4 @@ public partial class DiscRipWindow : Window
         }
         catch (Exception error) { model.StatusSeverity = StatusKind.Failure; model.Status = error.Message; }
     }
-    private void Close_Click(object? sender, RoutedEventArgs e) => Close();
 }

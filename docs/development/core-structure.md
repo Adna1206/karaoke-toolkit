@@ -51,7 +51,9 @@ receipts together. Cancellation releases any wait. No pause state is persisted.
 `OperationFolderAccess` coordinates desktop, CLI and MCP launches through
 `OperationFolderLease`. A reservation holds exclusive handles
 for selected directories and shared handles for their ancestors. Handles
-use a separate namespace in the local temporary lock directory. Siblings
+use a separate namespace from transaction locks. [Shared libraries](../user/crash-recovery.md#shared-libraries)
+use `SharedStorage` for reservations and `SharedRecoveryIndex` for scoped
+discovery. Ordinary local operations use the temporary directory. Siblings
 can run together, and a failed acquisition releases the whole selection.
 Process exit releases the handles even if the lock files remain.
 

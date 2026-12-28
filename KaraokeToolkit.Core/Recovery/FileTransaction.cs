@@ -43,8 +43,11 @@ internal sealed class FileTransaction : IDisposable
     }
     internal static FileStream AcquireLease(string folder) => AcquireLease(folder, "", FileShare.None);
 
-    internal static FileStream AcquireLease(string folder, string prefix, FileShare share)
+    internal static FileStream AcquireLease(string folder, string prefix, FileShare share, bool readOnly = false)
     {
+        folder = SharedStorage.FullPath(folder);
+        if (SharedStorage.Root(folder) is { } root)
+            return SharedStorage.Acquire(root, folder, prefix, share != FileShare.None, readOnly);
         string lockDirectory = Path.Combine(Path.GetTempPath(), "KaraokeToolkitLocks");
         Directory.CreateDirectory(lockDirectory);
         string key = OperatingSystem.IsWindows() ? Path.GetFullPath(folder).ToUpperInvariant() : Path.GetFullPath(folder);

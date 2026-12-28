@@ -12,7 +12,7 @@ public sealed class OperationFolderAccess(RecoveryStore recovery)
         bool checkRecovery = true, OperationFolderLease? existing = null, CancellationToken token = default) => Task.Run(() =>
     {
         var folders = OperationFolderLease.InputFolders(inputs).Concat(destinations ?? []).ToArray();
-        var lease = existing ?? OperationFolderLease.Acquire(folders);
+        var lease = existing ?? OperationFolderLease.Acquire(folders, readOnly: !checkRecovery);
         try
         {
             existing?.Include(folders);

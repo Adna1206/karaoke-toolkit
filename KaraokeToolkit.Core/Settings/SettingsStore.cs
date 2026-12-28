@@ -13,8 +13,8 @@ public sealed class SettingsStore(string path, bool persistRenameBins = false, b
 {
     private readonly string filename = Path.GetFullPath(path);
 
-    internal IReadOnlyList<string> RetiredOptionsFiles { private get; init; } =
-        UserDataPaths.RetiredOptionsFilesFor(path);
+    internal MigrationPaths? Maintenance { private get; init; } =
+        UserDataPaths.MaintenanceFor(path);
 
     public ConversionOptions Load() => ReadSnapshot().Options;
     public OverwritePolicy LoadOverwritePolicy() => ReadSnapshot().Overwrite;
@@ -139,12 +139,11 @@ public sealed class SettingsStore(string path, bool persistRenameBins = false, b
             {
                 try
                 {
-                    if (SettingsMigrations.CleanupFiles(root, RetiredOptionsFiles))
-                        Publish(document);
+                    SettingsMigrations.ApplyMaintenance(root, Maintenance, () => Publish(document));
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
-                    Trace.TraceWarning("Settings cleanup is pending: {0}", error.Message);
+                    Trace.TraceWarning("Settings maintenance is pending: {0}", error.Message);
                 }
             }
         }

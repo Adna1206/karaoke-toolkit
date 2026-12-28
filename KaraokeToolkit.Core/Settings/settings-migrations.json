@@ -1,6 +1,10 @@
 {
   "migrations": [
     {
+      "id": "2026-12-import-windows-recipes-recovery",
+      "importWindowsData": true
+    },
+    {
       "id": "2026-11-remove-options-xmls",
       "deleteAppDataFile": "options.xmls"
     }

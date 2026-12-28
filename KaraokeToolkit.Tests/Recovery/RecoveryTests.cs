@@ -173,6 +173,7 @@ public class RecoveryTests
     public async Task KilledConversionProcessIsDiscoveredAndResumed(bool queueAnotherFolder)
     {
         string folder = TestMediaFixture.NewFolder(), index = TestMediaFixture.NewFolder();
+        if (queueAnotherFolder) Directory.CreateDirectory(Path.Combine(folder, SharedStorage.DirectoryName));
         TestMediaFixture.Seed(folder, Action.ZipToBin, "keep");
         File.WriteAllText(Path.Combine(folder, "bad.zip"), "invalid archive");
         var start = new System.Diagnostics.ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true };
@@ -183,6 +184,9 @@ public class RecoveryTests
         string queued = Path.Combine(folder, "next");
         if (queueAnotherFolder)
         {
+            // A temp-only reservation would be invisible to the parent process.
+            string temp = Directory.CreateDirectory(Path.Combine(index, "worker-temp")).FullName;
+            start.Environment["TMP"] = start.Environment["TEMP"] = start.Environment["TMPDIR"] = temp;
             TestMediaFixture.Seed(queued, Action.ZipToBin, "keep");
             start.ArgumentList.Add(queued);
         }
@@ -212,6 +216,12 @@ public class RecoveryTests
                 jobs = store.Find();
             }
             Assert.Equal(expected, jobs.Count);
+            if (queueAnotherFolder)
+            {
+                store = new RecoveryStore(TestMediaFixture.NewFolder());
+                Assert.Empty(store.Find());
+                Assert.Equal(expected, store.Find(folder).Count);
+            }
             using var reservation = OperationFolderLease.Acquire([folder]);
             var job = Assert.Single(jobs, candidate => candidate.Folder == folder);
             Assert.Equal(1, job.Completed); // The failed first source was durably recorded.
@@ -222,7 +232,7 @@ public class RecoveryTests
             Assert.True(File.Exists(Path.Combine(folder, "song.wav")));
             if (queueAnotherFolder)
             {
-                var next = Assert.Single(store.Find());
+                var next = Assert.Single(store.Find(folder));
                 Assert.Equal(queued, next.Folder);
                 Assert.Equal(0, next.Completed);
                 var remaining = await new ConversionService(store).ResumeAsync(next);

@@ -35,7 +35,7 @@ public sealed partial class QuarantineService
                 string? manifestPath = null;
                 try
                 {
-                    string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(finding.Root));
+                    string root = Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(finding.Root));
                     RunSession.CheckPlainPath(root);
                     var manifest = new QuarantineManifest { Entries = finding.Files.Select(f => new QuarantineEntry(Path.GetRelativePath(root, f.Path), f.Sha256)).ToArray() };
                     string directory = Path.Combine(root, "Damaged", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));

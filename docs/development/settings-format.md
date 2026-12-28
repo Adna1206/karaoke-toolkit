@@ -92,8 +92,12 @@ area, with separate rules for each:
 | Change the file layout or convert saved values to a new representation | A tested C# step from one schema version to the next | The profile's `schemaVersion` |
 | Apply a one-time release change to a saved preference | A bundled `settings-migrations.json` entry keyed by stable setting IDs, validated by the typed catalogue | An immutable migration ID in `AppliedSettingsMigrations` |
 | Retire the old `options.xmls` file | A bundled `deleteAppDataFile` entry resolved by Core to the known old settings paths | An immutable migration ID recorded after cleanup succeeds |
+| Import saved Windows recipes and recovery index files | `importWindowsData` copies missing JSON files from known data directories | `2026-12-import-windows-recipes-recovery` |
 
-The JSON manifest supports typed `set` operations and `deleteAppDataFile`.
+Path lookup is read-only. The Windows import respects earlier completion
+markers and never creates new ones. The settings profile records the import
+after success. A failed copy is retried on a later maintenance pass.
+The JSON manifest supports typed `set`, `importWindowsData` and `deleteAppDataFile`.
 Core accepts only registered cleanup targets. Currently the allowed target is
 `options.xmls`, resolved to exact former profile paths. Layout changes belong
 in C# because they may need to resolve duplicate fields, preserve older data
@@ -124,7 +128,9 @@ Desktop, CLI and MCP together so all three use the same active profile.
 2. On Desktop startup or an authorized settings write, validate and atomically
    save the new profile under the existing cross-process lock. Keep pending
    value migrations and their records in the same transaction.
-3. Run the pending cleanup step under the same lock. Target only the exact
+3. Run the Windows import under the same lock and record its ID independently
+   so later cleanup failures cannot repeat an already completed import.
+4. Run the pending cleanup step under the same lock. Target only the exact
    `options.xmls` paths previously resolved by `UserDataPaths`. An already
    absent file counts as success. Record the cleanup ID after successful
    deletion. File access failures leave the step pending and log a trace

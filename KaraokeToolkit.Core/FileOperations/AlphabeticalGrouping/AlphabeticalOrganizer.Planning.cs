@@ -80,7 +80,7 @@ public sealed partial class AlphabeticalOrganizer
         CancellationToken token, bool checkAllRecoveryRoots, Func<string, FileSystemInfo[]> readDirectory, out string[] moveRoots,
         HashSet<string>? checkedRecoveryRoots = null)
     {
-        var selected = inputs.Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(Paths).ToArray();
+        var selected = inputs.Select(p => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(p))).Distinct(Paths).ToArray();
         if (selected.Length == 0) throw new ArgumentException("Select at least one file or folder.");
         foreach (string path in selected)
         {

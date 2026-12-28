@@ -66,10 +66,13 @@ the remaining feature and reference guides.
   as an error; do not add catch-all fallbacks or automatic CLI exposure. General
   requests belong in Execution; conversion requests belong in Conversion. See
   [operation contracts](docs/development/operations.md).
-- Preserve persisted operation names and setting keys when reorganizing code.
-  The current pre-production identity cleanup deliberately breaks old journals;
-  do not add numeric aliases or migration for them. Update references and
-  `InternalsVisibleTo` when renaming projects.
+- Breaking changes are allowed throughout pre-release development. Update
+  callers, tests and docs together. Do not retain legacy commands, aliases,
+  parallel infrastructure or fallback readers solely for compatibility.
+  Keep persisted names stable during unrelated refactors. Use one-time data
+  migrations only for a specific preservation or cleanup need. Never treat
+  an unsupported recovery journal as permission to discard unfinished work.
+  Update references and `InternalsVisibleTo` when renaming projects.
 - Use [Conventional Commits](docs/development/commit-conventions.md). The shared release version
   lives in `Directory.Build.props`, with YEAR.MONTH.BUILD and BUILD starting at 1
   for a new month. Bump only when the maintainer requests preparation of the

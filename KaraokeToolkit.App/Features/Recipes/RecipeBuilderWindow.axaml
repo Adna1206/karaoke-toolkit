@@ -20,7 +20,7 @@
      </Button>
     </TextBox.InnerRightContent>
    </TextBox>
-   <Button Grid.Column="1" Content="New" Command="{Binding NewRecipeCommand}"/>
+   <Button Grid.Column="1" Content="New" Click="New_Click"/>
    <Button Grid.Column="2" Content="Delete Recipe…" Click="Delete_Click" IsEnabled="{Binding CanDeleteRecipe}"/>
    <Button Grid.Column="3" Content="Import…" Click="Import_Click"/>
    <Button Grid.Column="4" Content="Export…" Click="Export_Click" IsEnabled="{Binding CanSave}"/>
@@ -48,10 +48,7 @@
   <Border Grid.Row="4" Classes="windowFooter dialog">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
      <shared:StatusBar Message="{Binding Error}" Kind="{Binding StatusSeverity}" VerticalAlignment="Center"/>
-     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-      <Button Content="{x:Static shared:ButtonAction.Close}" Click="Close_Click"/>
-      <Button Content="{x:Static shared:ButtonAction.SaveRecipe}" Classes="accent" Click="Save_Click" IsEnabled="{Binding CanSave}"/>
-     </StackPanel>
+     <Button Grid.Column="1" Content="{x:Static shared:ButtonAction.SaveRecipe}" Classes="accent" Click="Save_Click" IsEnabled="{Binding CanSave}"/>
     </Grid>
   </Border>
  </Grid>

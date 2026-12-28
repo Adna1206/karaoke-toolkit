@@ -9,6 +9,7 @@ internal sealed class RunData
     public bool ContinueBatchAfterRecovery { get; set; } = true;
     // Previous conversion journals used SHA-256.
     public RecoveryVerificationMode VerificationMode { get; set; } = RecoveryVerificationMode.Sha256;
+    public string? RequiredMachine { get; set; }
     public string? OwnerWorkflow { get; set; }
     public int Version { get; set; } = 2;
     public required ConversionRequest Request
@@ -71,9 +72,20 @@ internal sealed class RunSession : IDisposable
     private readonly CheckpointLog<Checkpoint>? progressLog;
     // Discovery in different windows may read the same idle journal concurrently.
     // Resume, abandon and live runs still need an exclusive handle.
-    internal static FileStream Lease(string directory, bool inspect = false) =>
-        new(Path.Combine(directory, "run.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite,
-            inspect ? FileShare.ReadWrite : FileShare.None);
+    internal static FileStream Lease(string directory, bool inspect = false)
+    {
+        string file = Path.Combine(directory, "run.lock");
+        if (CheckPlainEntry(file) == null && inspect)
+        {
+            // Damaged records may lack a lock file. Discovery must not create one.
+            string name = Path.GetFileName(directory).StartsWith(".karaoke-job-run-", StringComparison.Ordinal)
+                ? "run.json" : "workflow.json";
+            file = Path.Combine(directory, name);
+            CheckPlainEntry(file);
+        }
+        return new(file, inspect ? FileMode.Open : FileMode.OpenOrCreate,
+            inspect ? FileAccess.Read : FileAccess.ReadWrite, inspect ? FileShare.ReadWrite : FileShare.None);
+    }
 
     private static FileStream LeaseFolder(string folder)
     {
@@ -90,6 +102,11 @@ internal sealed class RunSession : IDisposable
     {
         this.store = store;
         this.batch = batch;
+        request = request with
+        {
+            Folder = Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(request.Folder)),
+            OutputFolder = string.IsNullOrEmpty(request.OutputFolder) ? "" : SharedStorage.FullPath(request.OutputFolder)
+        };
         rootLease = LeaseFolder(request.Folder);
         try
         {
@@ -98,7 +115,7 @@ internal sealed class RunSession : IDisposable
                     throw new IOException("Recovery required. Resume the interrupted run before starting another in this folder.");
         }
         catch { rootLease.Dispose(); throw; }
-        string directory = Path.Combine(Path.GetFullPath(request.Folder), ".karaoke-job-run-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(request.Folder, ".karaoke-job-run-" + Guid.NewGuid().ToString("N"));
         Journal = Path.Combine(directory, "run.json");
         try
         {
@@ -111,10 +128,7 @@ internal sealed class RunSession : IDisposable
             OwnerWorkflow = WorkflowSession.Current.Value?.Journal,
             ContinueBatchAfterRecovery = WorkflowSession.Current.Value != null || continueBatchAfterRecovery,
             VerificationMode = verificationMode,
-            Request = request with
-            {
-                Folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.Folder))
-            },
+            Request = request,
             Policy = policy,
             Sources = sources,
             BatchInputs = batchInputs,
@@ -122,6 +136,7 @@ internal sealed class RunSession : IDisposable
         };
         try
         {
+            Data.RequiredMachine = SharedRecoveryIndex.RequiredMachine(SharedRecoveryIndex.Folders(Data.Request));
             if (Data.OwnerWorkflow == null)
             {
                 Data.Version = LogVersion;
@@ -129,7 +144,7 @@ internal sealed class RunSession : IDisposable
                 DurableJson.Write(Journal, Data);
             }
             else Save();
-            store.Register(Journal);
+            store.Register(Journal, SharedRecoveryIndex.Folders(Data.Request));
         }
         catch { progressLog?.Dispose(); lease.Dispose(); rootLease.Dispose(); throw; }
     }
@@ -138,7 +153,7 @@ internal sealed class RunSession : IDisposable
     {
         this.store = store;
         this.batch = batch;
-        Journal = Path.GetFullPath(journal);
+        Journal = SharedStorage.FullPath(journal);
         (lease, rootLease) = batch?.Take(Journal) ?? LeaseExisting(Journal);
         try
         {
@@ -193,6 +208,7 @@ internal sealed class RunSession : IDisposable
             !Enum.IsDefined(data.Policy) || !Enum.IsDefined(data.VerificationMode) ||
             !string.Equals(root, Path.GetFullPath(data.Request.Folder), StringComparison.OrdinalIgnoreCase))
             throw new IOException("Unsupported or misplaced recovery journal.");
+        SharedRecoveryIndex.ValidateScope(journal, SharedRecoveryIndex.Folders(data.Request), data.RequiredMachine);
         var sourceSet = data.Sources.ToHashSet(StringComparer.Ordinal);
         committedLength = data.Version == LogVersion && !data.Finished
             ? CheckpointLog<Checkpoint>.Replay(LogPath(journal), checkpoint =>
@@ -256,6 +272,7 @@ internal sealed class RunSession : IDisposable
         bool isLeaf = true;
         for (string? current = Path.GetFullPath(path); current != null; current = Path.GetDirectoryName(current))
         {
+            if (!isLeaf && SharedStorage.IsShareRoot(current)) break;
             var attributes = CheckPlainEntry(current);
             if (isLeaf) leaf = attributes;
             isLeaf = false;
@@ -354,6 +371,7 @@ internal sealed class RunSession : IDisposable
             else Save();
         }
         catch { Data.Finished = false; throw; }
+        SharedRecoveryIndex.Remove(Journal, SharedRecoveryIndex.Folders(Data.Request));
         DurableJson.Delete(store.IndexPath(Journal));
     }
     public void Dispose()
