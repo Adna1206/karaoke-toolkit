@@ -13,6 +13,7 @@ public sealed record ButtonAction(string Label, string Path, double IconSize = 1
 
     public static ButtonAction Back { get; } = new("Back", "M 8,0 L 9.4,1.4 3.8,7 H 16 V 9 H 3.8 L 9.4,14.6 8,16 0,8 Z");
     public static ButtonAction Cancel { get; } = new("Cancel", "M 1.4,0 L 6,4.6 10.6,0 12,1.4 7.4,6 12,10.6 10.6,12 6,7.4 1.4,12 0,10.6 4.6,6 0,1.4 Z", 12);
+    public static ButtonAction CancelDownload { get; } = Cancel with { Label = "Cancel download" };
     public static ButtonAction CancelScan { get; } = Cancel with { Label = "Cancel scan" };
     public static ButtonAction Close { get; } = new("Close",
         "M 0,0 H 18 V 16 H 0 Z M 2,4 V 14 H 16 V 4 Z M 6.7,5.3 L 9,7.6 11.3,5.3 12.7,6.7 10.4,9 12.7,11.3 11.3,12.7 9,10.4 6.7,12.7 5.3,11.3 7.6,9 5.3,6.7 Z", 16);
@@ -24,7 +25,7 @@ public sealed record ButtonAction(string Label, string Path, double IconSize = 1
     public const string StopHint = "End this run. Completed changes are kept and unpublished work is discarded.";
     public static ButtonAction StopOperation { get; } = Stop with { Label = "Stop operation" };
     public static ButtonAction Recover { get; } = new("Recover…", DialogArtwork.Recovery);
-    public static ButtonAction Report { get; } = new("View Last Run Report…", DialogArtwork.Report);
+    public static ButtonAction Report { get; } = new("View Last Run Report…", DialogArtwork.Report, 16);
 
     public static ButtonAction Refresh { get; } = new("Refresh",
         "M 0.57,7 A 7.5,7.5 0 0 1 13.3,2.7 L 16,0 V 6.4 H 9.6 L 11.89,4.11 A 5.5,5.5 0 0 0 2.59,7 Z " +
@@ -73,5 +74,8 @@ public sealed record ButtonAction(string Label, string Path, double IconSize = 1
     public static ButtonAction MoveUp { get; } = new("Move Up", "M 0,8 L 8,0 16,8 14.6,9.4 9,3.8 V 16 H 7 V 3.8 L 1.4,9.4 Z");
     public static ButtonAction MoveDown { get; } = new("Move Down", "M 0,8 L 8,16 16,8 14.6,6.6 9,12.2 V 0 H 7 V 12.2 L 1.4,6.6 Z");
     public static ButtonAction RemoveStep { get; } = new("Remove", "M 0,0 H 12 V 2 H 0 Z", 12);
+    public static ButtonAction Update { get; } = new("Update", DialogArtwork.Update, 16);
+    public static ButtonAction RestartToUpdate { get; } = new("Restart to update",
+        "M 16,0 V 7 H 9 L 11.9,4.1 A 5.5,5.5 0 1 0 13.5,9 H 15.5 A 7.5,7.5 0 1 1 13.3,2.7 Z", 16);
     public static ButtonAction RipTracks { get; } = new("Rip tracks", DialogArtwork.DiscRip, 16);
 }

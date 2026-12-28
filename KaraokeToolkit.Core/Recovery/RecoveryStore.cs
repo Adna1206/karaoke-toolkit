@@ -59,7 +59,7 @@ public sealed class RecoveryStore
         bool includeDestinations = false, IReadOnlyList<RecoveryJob>? known = null, CancellationToken token = default)
     {
         var scope = folders?.Where(folder => !string.IsNullOrWhiteSpace(folder))
-            .Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).Distinct(InputSelection.Paths).ToArray();
+            .Select(path => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path))).Distinct(InputSelection.Paths).ToArray();
         var paths = new HashSet<string>(InputSelection.Paths);
         if (known != null) paths.UnionWith(known.Select(job => job.JournalPath));
         foreach (string folder in scope ?? [])
@@ -85,11 +85,13 @@ public sealed class RecoveryStore
                         paths.Add(path);
                 }
                 catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
-        return ReadJobs(paths, scope, includeDestinations, token);
+        var shared = new HashSet<string>(InputSelection.Paths);
+        if (scope != null) SharedRecoveryIndex.Collect(scope, paths, shared, token);
+        return ReadJobs(paths, scope, includeDestinations, token, shared);
     }
 
     private static IReadOnlyList<RecoveryJob> ReadJobs(IEnumerable<string> paths, string[]? scope, bool includeDestinations,
-        CancellationToken token = default)
+        CancellationToken token = default, HashSet<string>? shared = null)
     {
         bool Overlaps(string root) => scope == null || scope.Any(folder =>
             WorkflowSession.IsWithin(root, folder) || WorkflowSession.IsWithin(folder, root));
@@ -97,6 +99,7 @@ public sealed class RecoveryStore
         foreach (string path in paths)
         {
             token.ThrowIfCancellationRequested();
+            bool advertised = shared?.Contains(path) == true;
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
                 continue;
             string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
@@ -105,7 +108,7 @@ public sealed class RecoveryStore
                 if (!Path.GetFileName(directory).StartsWith(".karaoke-job-workflow-", StringComparison.Ordinal)) continue;
                 FileStream workflowLease;
                 try { RunSession.CheckPlainPath(directory); workflowLease = RunSession.Lease(directory, inspect: true); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+                catch (Exception e) when (SkipUnavailable(e, advertised)) { continue; }
                 using (workflowLease)
                 {
                     if (IsAbandoned(path)) continue;
@@ -135,7 +138,7 @@ public sealed class RecoveryStore
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException or NullReferenceException)
                     {
                         string root = Path.GetDirectoryName(directory)!;
-                        if (Overlaps(root))
+                        if (advertised || Overlaps(root))
                             jobs.Add(new(path, root, "Workflow recovery needs attention", 0, 0, "The workflow journal could not be read safely. Keep the recovery files for inspection. " + e.Message) { Kind = RecoveryKind.Recipe });
                     }
                 }
@@ -149,7 +152,7 @@ public sealed class RecoveryStore
                 RunSession.CheckPlainPath(directory);
                 lease = RunSession.Lease(directory, inspect: true);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+            catch (Exception e) when (SkipUnavailable(e, advertised)) { continue; }
             using (lease)
             {
                 if (IsAbandoned(path)) continue;
@@ -185,7 +188,7 @@ public sealed class RecoveryStore
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException or NullReferenceException)
                 {
                     string root = Path.GetDirectoryName(directory)!;
-                    if (Overlaps(root))
+                    if (advertised || Overlaps(root))
                         jobs.Add(new(path, root, "Recovery needs attention", 0, 0,
                             "The journal could not be read safely. Keep the recovery files for inspection. " + e.Message));
                 }
@@ -194,9 +197,15 @@ public sealed class RecoveryStore
         return jobs.DistinctBy(j => j.JournalPath, InputSelection.Paths).ToArray();
     }
 
+    // A permission error reading an overlapping shared record must block a new writer.
+    private static bool SkipUnavailable(Exception error, bool advertised) => advertised
+        ? error is FileNotFoundException or DirectoryNotFoundException ||
+          error is IOException io && OperationFolderLease.IsContention(io)
+        : error is IOException or UnauthorizedAccessException;
+
     public void Abandon(RecoveryJob job)
     {
-        string journal = Path.GetFullPath(job.JournalPath);
+        string journal = SharedStorage.FullPath(job.JournalPath);
         string directory = Path.GetDirectoryName(journal)!;
         string prefix = Path.GetFileName(journal) switch
         {
@@ -208,9 +217,11 @@ public sealed class RecoveryStore
             RunSession.CheckPlainPath(journal) is not { } attributes || (attributes & FileAttributes.Directory) != 0)
             throw new IOException("The recovery journal is missing or invalid.");
 
+        var folders = GetFolders(job);
         using var lease = RunSession.Lease(directory);
         if (!IsAbandoned(journal))
             DurableJson.Write(journal + ".abandoned", DateTimeOffset.UtcNow);
+        SharedRecoveryIndex.Remove(journal, folders);
     }
 
     internal static bool IsAbandoned(string journal) => File.Exists(journal + ".abandoned");
@@ -234,9 +245,10 @@ public sealed class RecoveryStore
         return null;
     }
 
-    internal void Register(string journal)
+    internal void Register(string journal, IReadOnlyList<string> folders)
     {
         Directory.CreateDirectory(IndexDirectory);
         DurableJson.Write(IndexPath(journal), journal);
+        SharedRecoveryIndex.Register(journal, folders);
     }
 }

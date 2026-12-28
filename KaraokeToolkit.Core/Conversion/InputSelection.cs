@@ -25,7 +25,7 @@ public static class InputSelection
     private static string[] Normalize(IEnumerable<string> paths, bool allowKma, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        var selected = ScanEntries(paths, token).Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(Paths).ToArray();
+        var selected = ScanEntries(paths, token).Select(p => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(p))).Distinct(Paths).ToArray();
         if (selected.Length == 0)
             throw new ArgumentException("Select at least one file or folder.");
         foreach (string path in selected)

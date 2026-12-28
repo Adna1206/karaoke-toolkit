@@ -23,6 +23,7 @@ public class ValidationWorkflowTests
         File.WriteAllText(Path.Combine(folder, "bad.bin"), "bad");
         var model = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "options.xmls"));
         model.SetInputs([folder]);
+        Assert.False(model.CanViewReport);
         var footerProgress = new List<bool>();
         model.PropertyChanged += (_, change) =>
         {
@@ -32,6 +33,7 @@ public class ValidationWorkflowTests
         await model.ValidateCommand.ExecuteAsync(null);
         Assert.Equal(new[] { true, false }, footerProgress);
         Assert.True(model.HasReport);
+        Assert.True(model.CanViewReport);
         Assert.False(model.IsBusy);
         Assert.False(model.CanRetry);
         Assert.Equal("Damaged", Assert.Single(model.LastReport!.Entries).Status);

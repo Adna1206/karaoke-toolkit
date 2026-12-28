@@ -52,23 +52,24 @@ public class SharedSettingsTests
         Assert.False(store.Load().SaveResumableRun);
         var root = XDocument.Load(path).Root!;
         Assert.Equal("Dark", root.Element("Desktop")!.Element("Theme")!.Value);
-        Assert.Equal("2026-11-remove-options-xmls",
-            Assert.Single(root.Element("AppliedSettingsMigrations")!.Elements("Id")).Value);
+        Assert.Equal(["2026-12-import-windows-recipes-recovery", "2026-11-remove-options-xmls"],
+            root.Element("AppliedSettingsMigrations")!.Elements("Id").Select(id => id.Value));
     }
 
     [Fact]
     public void CutoverUsesDefaultsAndDeletesOnlyKnownFilesOnce()
     {
         string localData = TestMediaFixture.NewFolder();
-        string path = UserDataPaths.DesktopSettingsPath(localData, windows: true);
-        var oldFiles = UserDataPaths.RetiredOptionsFiles(localData, windows: true);
+        string path = UserDataPaths.SettingsPath(localData, windows: true);
+        var paths = UserDataPaths.Maintenance(localData, windows: true);
+        var oldFiles = paths.RetiredOptionsFiles().ToArray();
         foreach (string oldFile in oldFiles)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(oldFile)!);
             File.WriteAllText(oldFile, "<malformed");
             File.WriteAllText(oldFile + ".bak", "keep");
         }
-        var store = WithCleanup(path, oldFiles);
+        var store = WithCleanup(path, paths);
 
         Assert.Equal(RecoveryVerificationMode.XxHash128, store.Load().RecoveryVerification);
         Assert.False(File.Exists(path));
@@ -95,8 +96,9 @@ public class SharedSettingsTests
         string path = Path.Combine(folder, "settings.xml");
         string oldFile = Path.Combine(folder, "options.xmls");
         Directory.CreateDirectory(oldFile);
-        var store = WithCleanup(path, [oldFile]);
+        var store = WithCleanup(path, new(folder, null));
         store.Set("files.recurse", "false", SettingsClient.Mcp);
+        Assert.Contains("2026-12-import-windows-recipes-recovery", File.ReadAllText(path));
         Assert.DoesNotContain("2026-11-remove-options-xmls", File.ReadAllText(path));
         Assert.True(Directory.Exists(oldFile));
 
@@ -120,7 +122,7 @@ public class SharedSettingsTests
         string oldFile = Path.Combine(folder, "options.xmls");
         File.WriteAllText(path, contents);
         File.WriteAllText(oldFile, "keep");
-        var store = WithCleanup(path, [oldFile]);
+        var store = WithCleanup(path, new(folder, null));
 
         Assert.NotNull(Record.Exception(store.ApplyMigrations));
         Assert.Equal(contents, File.ReadAllText(path));
@@ -136,7 +138,7 @@ public class SharedSettingsTests
         const string profile = "<KaraokeToolkit schemaVersion='1' />";
         File.WriteAllText(path, profile);
         File.WriteAllText(oldFile, "keep");
-        var store = WithCleanup(path, [oldFile]);
+        var store = WithCleanup(path, new(folder, null));
 
         using (var held = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             Assert.Throws<IOException>(() => store.Set("files.recurse", "false", SettingsClient.Cli));
@@ -177,6 +179,6 @@ public class SharedSettingsTests
         Assert.Contains("Sha256", verification.Choices);
     }
 
-    private static SharedSettingsStore WithCleanup(string path, IReadOnlyList<string> oldFiles) =>
-        new(new SettingsStore(path, persistRenameBins: true, applyReleaseMigrations: true) { RetiredOptionsFiles = oldFiles });
+    private static SharedSettingsStore WithCleanup(string path, MigrationPaths paths) =>
+        new(new SettingsStore(path, persistRenameBins: true, applyReleaseMigrations: true) { Maintenance = paths });
 }

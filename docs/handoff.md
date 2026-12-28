@@ -1,39 +1,32 @@
 # Current handoff
 
-2026-12-28 · `feature/shared-button-icons` · base `master` at `51ce0c1` · version 2026.12.1.
-This change includes the desktop updates below, their tests and documentation.
+2026-12-28 · `feature/shared-folder-recovery` · base `master` at `52067ff` · version 2026.12.1.
+Changes are uncommitted, including earlier desktop edits carried from
+`feature/dialog-actions`. No release prepared.
 
-- [Button actions](development/ui-definitions.md#button-icons-and-processing-colours)
-  pair visible labels and vector icons in XAML and code-built dialogs.
-  All nine [previews](development/app-structure.md) share Back and confirmation
-  controls. The previews and disc drive picker use one Refresh button with a
-  two-arrow icon. Each feature still owns its commands and navigation checks.
-- [Processing](user/file-workflow-features.md#pause-and-resume) uses themed green
-  controls, progress and status. The footer distinguishes running, paused and
-  successful work with play, pause and check symbols. The main bars turn amber
-  on acknowledged pause and grey on stop, warnings or failure.
-- **Stop operation** in overwrite review keeps completed work.
-  [Disc capture](user/disc-ripping.md) uses **Cancel scan** during detection
-  and **Stop** during ripping. Core processing and saved data are unchanged.
+- [Shared libraries](user/crash-recovery.md#shared-libraries) use UNC paths,
+  Windows byte-range reservations and a share-local recovery index. Manual
+  desktop recovery checks the selection. CLI and MCP accept folder scopes.
+  Mixed storage jobs require the originating machine. Local-only libraries
+  retain temporary locks unless explicitly provisioned.
+- [Settings maintenance](development/settings-format.md#one-migration-runner-in-core)
+  now imports missing Windows recipes and recovery entries once. Lookup no
+  longer copies files. The existing options cleanup retains its own ID.
+  [Agent guidance](../AGENTS.md) allows pre-release breaking changes.
+- [Dialog actions](development/ui-definitions.md) include centred icons, update
+  actions and revised footers. [Recipe Builder](user/recipes.md) protects
+  unsaved changes. The report shortcut appears only when usable. Headless
+  light/dark captures remain in `artifacts/dialog-screens/` and its ZIP.
 
 ## Windows verification
 
-```powershell
-$env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
-$env:DOTNET_CLI_USE_MSBUILD_SERVER='0'
-.\scripts\Test.ps1 -NoRestore
-git diff --check
-```
+Ran `.\scripts\Test.ps1 -NoRestore` with local recovery-index access,
+`DOTNET_CLI_TELEMETRY_OPTOUT=1` and `DOTNET_CLI_USE_MSBUILD_SERVER=0`.
+All 1,150 tests passed, including a terminated worker using separate temp
+storage, recovery with independent indexes and migration retries. Checked
+`git diff --check` and changed documentation links.
 
-All 1,136 tests passed with local recovery-index access (SDK 11 targeting
-.NET 10). Checked the diff and local documentation links. Headless Avalonia
-rendered light and dark themes, nine previews, settings, reports, recipes,
-overwrite and recovery prompts, and simulated drive states. Checked accessible
-names, ZIP Back and submission, Move/Copy and tree expansion changes, and
-96-DIP footer bars. Exercised Refresh on all ten screens. Space picked up
-a new ZIP and rescanned a simulated drive. Removed temporary probes and
-kept the screenshots in `artifacts/buttons/`, including `preview.png` and
-`preview-dark.png`.
-
-Next, check native display scaling on Windows. Physical drives and other
-platforms remain unverified.
+Next, [verify on two Windows computers](development/test-structure.md)
+using a real SMB share. The tests use a local filesystem. Network disconnects,
+physical drives, native scaling, the installed updater and Unix mounts remain
+unverified.

@@ -80,7 +80,9 @@ scale. This process serializes processing calls to avoid overlapping mutations.
 Core also shares [folder reservations](crash-recovery.md#multiple-windows)
 across MCP processes, the desktop and CLI. Overlapping input or output trees
 produce a tool error. Plans and validation hold their folders only while
-inspecting them. A recipe holds its folders across steps. `list_recovery`
+inspecting them. For [shared libraries](crash-recovery.md#shared-libraries),
+pass a participating folder to `list_recovery` to see jobs from other computers.
+A recipe holds its folders across steps. `list_recovery`
 remains available, and `recover` checks the folders saved in the journal.
 Write permissions, confirmation and operation exclusions still apply.
 

@@ -16,7 +16,7 @@ public partial class MainViewModel
     [RelayCommand]
     private async Task CheckRecoveryAsync()
     {
-        if (await CheckForRecoveryAsync()) return;
+        if (await CheckForRecoveryAsync(includeSelection: true)) return;
         StatusOutcome = RunStatus.Neutral;
         Status = "No interrupted runs found.";
     }
@@ -24,7 +24,7 @@ public partial class MainViewModel
     internal Task CheckForRecoveryOnStartupAsync() =>
         CheckForInterruptedRunsOnStartup ? CheckForRecoveryAsync() : Task.CompletedTask;
 
-    public async Task<bool> CheckForRecoveryAsync(string? folder = null, bool? recurse = null)
+    public async Task<bool> CheckForRecoveryAsync(string? folder = null, bool? recurse = null, bool includeSelection = false)
     {
         if (IsBusy) return true;
         IsBusy = true;
@@ -32,8 +32,13 @@ public partial class MainViewModel
         IReadOnlyList<RecoveryJob> jobs;
         try
         {
-            jobs = await Task.Run(() => folder == null ? recovery.FindIncluding(knownJobs)
-                : recovery.FindOverlapping([folder], recurse ?? Options.RecurseFolders));
+            var selection = includeSelection && !string.IsNullOrWhiteSpace(FolderPath) ? CurrentInputs : [];
+            jobs = await Task.Run(() =>
+            {
+                if (folder != null) return recovery.FindOverlapping([folder], recurse ?? Options.RecurseFolders);
+                var discovered = recovery.FindOverlapping(OperationFolderLease.InputFolders(selection), recurse: true);
+                return recovery.FindIncluding([.. knownJobs, .. discovered]);
+            });
             if (folder == null) knownJobs = jobs;
         }
         catch (Exception error)

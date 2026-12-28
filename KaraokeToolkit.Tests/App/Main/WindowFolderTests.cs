@@ -21,6 +21,25 @@ public class WindowFolderTests
     }
 
     [Fact]
+    public async Task ManualRecoveryIncludesSelectedSharedDestinationFromAnotherProfile()
+    {
+        string root = TestMediaFixture.NewFolder();
+        Directory.CreateDirectory(Path.Combine(root, SharedStorage.DirectoryName));
+        string output = Directory.CreateDirectory(Path.Combine(root, "Output")).FullName;
+        string journal = Interrupt(Path.Combine(root, "Input"), output);
+        var other = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml"));
+        other.SetInputs([output]);
+        string? offered = null;
+        other.ConfirmRecoveryAsync = job =>
+        {
+            offered = job.JournalPath;
+            return Task.FromResult(MainViewModel.RecoveryChoice.Later);
+        };
+        await other.CheckRecoveryCommand.ExecuteAsync(null);
+        Assert.Equal(journal, offered);
+    }
+
+    [Fact]
     public async Task SelectingASingleFileInAnOccupiedTreeIsBlockedBeforePreview()
     {
         string parent = TestMediaFixture.NewFolder(), nested = Path.Combine(parent, "ABC");
@@ -120,7 +139,7 @@ public class WindowFolderTests
         string record = Path.Combine(Directory.CreateDirectory(Path.Combine(broken,
             ".karaoke-job-workflow-" + Guid.NewGuid().ToString("N"))).FullName, "workflow.json");
         File.WriteAllText(record, "incomplete");
-        Store.Register(record);
+        Store.Register(record, [broken]);
         Assert.Empty(Store.FindOverlapping([independent], recurse: false));
         var window = Window();
         window.ConfirmRecoveryAsync = _ => Task.FromResult(MainViewModel.RecoveryChoice.Resume);

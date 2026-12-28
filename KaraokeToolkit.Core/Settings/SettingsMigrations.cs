@@ -10,7 +10,7 @@ internal static class SettingsMigrations
     private static readonly Lazy<Migration[]> Bundled = new(ReadManifest);
 
     private sealed record Manifest(Migration[] Migrations);
-    private sealed record Migration(string Id, Dictionary<string, JsonElement>? Set = null, string? DeleteAppDataFile = null);
+    private sealed record Migration(string Id, Dictionary<string, JsonElement>? Set = null, string? DeleteAppDataFile = null, bool ImportWindowsData = false);
 
     internal static bool ApplyValues(XElement root, bool existingProfile)
     {
@@ -29,25 +29,61 @@ internal static class SettingsMigrations
         return pending.Length > 0;
     }
 
-    internal static bool CleanupFiles(XElement root, IReadOnlyList<string> retiredOptionsFiles)
+    internal static void ApplyMaintenance(XElement root, MigrationPaths? paths, Action publish)
     {
-        var pending = Pending(root).Where(migration => migration.DeleteAppDataFile != null).ToArray();
+        var pending = Pending(root).Where(migration => migration.Set == null).ToArray();
         foreach (var migration in pending)
         {
-            // The manifest names the retired file. Core supplies the exact app-data paths.
-            var targets = migration.DeleteAppDataFile switch
+            if (migration.ImportWindowsData && paths?.Former is { } former)
             {
-                UserDataPaths.RetiredOptionsFileName => retiredOptionsFiles,
-                _ => throw new InvalidDataException($"Unknown cleanup target in settings migration {migration.Id}.")
-            };
-            foreach (string path in targets)
+                // Respect completed imports so deleted recipes and resolved jobs stay gone.
+                if (!File.Exists(Path.Combine(paths.Current, ".desktop-migrated")))
+                    CopyDirectory(Path.Combine(former, "Recipes"), Path.Combine(paths.Current, "Recipes"));
+                if (!File.Exists(Path.Combine(paths.Current, "Recovery", ".migrated")))
+                    CopyDirectory(Path.Combine(former, "Recovery"), Path.Combine(paths.Current, "Recovery"));
+            }
+            if (migration.DeleteAppDataFile == UserDataPaths.RetiredOptionsFileName && paths != null)
             {
-                try { File.Delete(path); }
-                catch (DirectoryNotFoundException) { /* A missing former data directory is already clean. */ }
+                foreach (string path in paths.RetiredOptionsFiles())
+                {
+                    try { File.Delete(path); }
+                    catch (DirectoryNotFoundException) { /* A missing former data directory is already clean. */ }
+                }
             }
             Record(root, migration.Id);
+            // A later cleanup failure must not replay an already completed import.
+            publish();
         }
-        return pending.Length > 0;
+    }
+
+    private static void CopyDirectory(string source, string destination)
+    {
+        if (Recovery.RunSession.CheckPlainPath(source) == null) return;
+        Recovery.RunSession.CheckPlainPath(destination);
+        foreach (string file in Directory.EnumerateFiles(source, "*.json"))
+        {
+            Recovery.RunSession.CheckPlainEntry(file);
+            CopyIfMissing(file, Path.Combine(destination, Path.GetFileName(file)));
+        }
+    }
+
+    private static void CopyIfMissing(string source, string destination)
+    {
+        if (!File.Exists(source) || File.Exists(destination)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var input = File.OpenRead(source))
+            using (var output = new FileStream(temporary, FileMode.CreateNew))
+            {
+                input.CopyTo(output);
+                output.Flush(flushToDisk: true);
+            }
+            try { File.Move(temporary, destination); }
+            catch (IOException) when (File.Exists(destination)) { /* Another process migrated or saved it. */ }
+        }
+        finally { File.Delete(temporary); }
     }
 
     private static IEnumerable<Migration> Pending(XElement root)
@@ -76,9 +112,10 @@ internal static class SettingsMigrations
         {
             if (migration == null || string.IsNullOrWhiteSpace(migration.Id) || !ids.Add(migration.Id))
                 throw new InvalidDataException("Each settings migration needs a unique ID.");
-            bool setsValues = migration.Set is { Count: > 0 } && migration.DeleteAppDataFile == null;
-            bool deletesKnownFile = migration.DeleteAppDataFile == UserDataPaths.RetiredOptionsFileName && migration.Set == null;
-            if (!setsValues && !deletesKnownFile)
+            if (migration is not (
+                { Set.Count: > 0, DeleteAppDataFile: null, ImportWindowsData: false } or
+                { Set: null, DeleteAppDataFile: UserDataPaths.RetiredOptionsFileName, ImportWindowsData: false } or
+                { Set: null, DeleteAppDataFile: null, ImportWindowsData: true }))
                 throw new InvalidDataException($"Invalid command in settings migration {migration.Id}.");
         }
         return migrations;

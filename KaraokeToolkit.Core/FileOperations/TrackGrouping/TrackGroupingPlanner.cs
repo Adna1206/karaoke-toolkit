@@ -635,5 +635,5 @@ public static partial class TrackGroupingPlanner
         FindSelectedRoot(source, roots) is { } root && Paths.Equals(root, FindSelectedRoot(target, roots)) &&
         !roots.Contains(target);
 
-    private static string FullPath(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+    private static string FullPath(string path) => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path));
 }

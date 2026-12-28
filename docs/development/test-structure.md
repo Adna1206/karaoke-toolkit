@@ -12,6 +12,12 @@ format and workflow expectations using self-contained fixtures.
   `SharedFolderAccessTests` checks concurrent desktop, CLI and MCP operations,
   saved destinations, reports and recovery. CLI and MCP process tests also
   exercise operating-system folder locks across real process boundaries.
+  `SharedStorageTests` uses a provisioned coordination directory with independent
+  recovery indexes. The queued conversion crash worker uses its own temporary
+  directory. These fixtures test local OS locks and discovery. To verify SMB,
+  map a subdirectory on one Windows computer and use its UNC path on another.
+  Pause a run, check that overlapping launches fail and siblings work, then
+  interrupt the first client and recover from the second using disposable media.
 - Archives: compression, extraction, batch ZIP contracts and compatibility repacking.
 - Audio: FFmpeg encoding/decoding, sample fidelity, timing and lossless transcoding.
 - Video: karaoke video encoding and synchronization.

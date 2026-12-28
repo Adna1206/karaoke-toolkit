@@ -28,7 +28,7 @@ public sealed partial class DiscGroupingService(RecoveryStore? recovery = null)
         if (request.RewriteZipMembers && (!Enum.IsDefined(options.ZipAlgorithm) || !Enum.IsDefined(options.ZipCompression)))
             throw new ArgumentException("Unknown ZIP compression setting.");
         timing = WorkflowMoves.TimingForStandalone(timing);
-        var inputs = request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).ToArray();
+        var inputs = request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path))).ToArray();
         var ready = plan.Items.Where(item => item.Destination != null).ToArray();
         if (ready.Length == 0) throw new InvalidOperationException("There are no approved Disc ID moves.");
         var sources = new HashSet<string>(InputSelection.Paths);

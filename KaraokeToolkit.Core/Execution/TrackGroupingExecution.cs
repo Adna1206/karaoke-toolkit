@@ -52,11 +52,11 @@ internal static class TrackGroupingExecution
         IProgress<ConversionProgress>? progress, CancellationToken token)
     {
         var groupingRoots = request.Grouping.UseSelectedFolderRoots
-            ? request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).ToHashSet(InputSelection.Paths)
+            ? request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path))).ToHashSet(InputSelection.Paths)
             : null;
         if (groupingRoots is { Count: 0 } || groupingRoots != null && request.Grouping.WholeFolders)
             throw new ArgumentException("Select folders to group files into their own roots.");
-        string output = groupingRoots == null ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.OutputFolder)) : "";
+        string output = groupingRoots == null ? Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(request.OutputFolder)) : "";
         using var leases = DestinationLeases.Acquire(groupingRoots ?? [output]);
         if (approved == null)
             progress?.Report(new(0, 0, 0, 0, "Checking grouping plan…", "00:00:00") { IsIndeterminate = true });
@@ -92,7 +92,7 @@ internal static class TrackGroupingExecution
         else if (!Directory.Exists(output)) throw new DirectoryNotFoundException("A selected folder is missing: " + output);
         // Preserve the selection boundary for cleanup on resume, even with a separate output folder.
         string[] sourceRoots = request.Grouping is { Move: true, Recurse: true, WholeFolders: false }
-            ? request.Inputs.Where(Directory.Exists).Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)))
+            ? request.Inputs.Where(Directory.Exists).Select(path => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path)))
                 .Distinct(InputSelection.Paths).ToArray()
             : [];
         using var session = new WorkflowSession(recovery, new WorkflowData
@@ -112,7 +112,7 @@ internal static class TrackGroupingExecution
 
     private static void ValidateApprovedPlan(TrackGroupingPlan plan, OperationRequest request, string output, HashSet<string>? groupingRoots)
     {
-        var inputs = request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).ToArray();
+        var inputs = request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path))).ToArray();
         var sources = new HashSet<string>(InputSelection.Paths);
         var targets = new HashSet<string>(InputSelection.Paths);
         if (!WorkflowMoves.IsNormalizedPath(output) || plan.Items.Any(item =>

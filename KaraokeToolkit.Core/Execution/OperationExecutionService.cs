@@ -42,6 +42,8 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
     /// per-item failures; invalid requests and blocked recovery can throw before execution begins.</remarks>
     public async Task<ExecutionResult> ExecuteAsync(OperationRequest request, IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
     {
+        if (!string.IsNullOrEmpty(request.OutputFolder) && Path.IsPathFullyQualified(request.OutputFolder))
+            request = request with { OutputFolder = SharedStorage.FullPath(request.OutputFolder) };
         FileToolExecution.ValidateOptions(request);
         token.ThrowIfCancellationRequested();
         var operation = OperationCatalog.Get(request.OperationId);
@@ -83,7 +85,7 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
             throw new ArgumentException("This operation has no output-folder option.");
         new ConversionRequest(operation.IsConversion ? operation.Id : Action.AudioGToZip, ".", request.Options) { OutputFolder = request.OutputFolder }.Validate();
         if (request.Inputs.Count == 0) throw new ArgumentException("At least one input is required.");
-        var inputs = request.Inputs.Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(InputSelection.Paths).ToArray();
+        var inputs = request.Inputs.Select(p => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(p))).Distinct(InputSelection.Paths).ToArray();
         foreach (string path in inputs)
         {
             token.ThrowIfCancellationRequested();

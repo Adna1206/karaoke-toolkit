@@ -37,7 +37,7 @@ public sealed partial class AlphabeticalOrganizer(RecoveryStore? recovery = null
         bool files = scope == AlphabeticalOrganizeScope.Files;
         if (!files) trackIdSeparator = null;
         ValidateTrackIdSeparator(trackIdSeparator);
-        var selected = inputs.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).ToArray();
+        var selected = inputs.Select(path => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path))).ToArray();
         var sources = new HashSet<string>(Paths);
         foreach (var row in approved.Items)
         {

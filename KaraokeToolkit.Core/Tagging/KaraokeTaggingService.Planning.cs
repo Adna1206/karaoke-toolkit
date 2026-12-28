@@ -9,7 +9,7 @@ public sealed partial class KaraokeTaggingService
 {
     public static string[] NormalizeInputs(IEnumerable<string> inputs)
     {
-        var paths = inputs.Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(InputSelection.Paths).ToArray();
+        var paths = inputs.Select(p => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(p))).Distinct(InputSelection.Paths).ToArray();
         if (paths.Length == 0) throw new ArgumentException("Select files or folders to tag.");
         foreach (string path in paths)
         {

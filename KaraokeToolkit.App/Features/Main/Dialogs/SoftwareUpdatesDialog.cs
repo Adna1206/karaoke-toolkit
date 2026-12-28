@@ -15,7 +15,7 @@ internal static class SoftwareUpdatesDialog
     {
         var status = PromptDialog.Message("Looking for a newer version…");
         var progress = new ProgressBar { IsIndeterminate = true };
-        var updateButton = new Button { Content = "Update", Classes = { "accent" }, MinWidth = 85, IsVisible = false };
+        var updateButton = new Button { Content = ButtonAction.Update, Classes = { "accent" }, MinWidth = 85, IsVisible = false };
         var close = new Button { Content = ButtonAction.Close, MinWidth = 85 };
         var dialog = PromptDialog.Create("Software updates", CreateUpdateStatus(status, progress), 480,
             DialogArtwork.Update, false, close, updateButton);
@@ -44,7 +44,7 @@ internal static class SoftwareUpdatesDialog
                 void ShowReady()
                 {
                     status.Text = "Update downloaded. Restart Karaoke Toolkit to install it.";
-                    updateButton.Content = "Restart to update";
+                    updateButton.Content = ButtonAction.RestartToUpdate;
                 }
 
                 if (ready) ShowReady();
@@ -75,6 +75,7 @@ internal static class SoftwareUpdatesDialog
 
                 async Task DownloadAsync()
                 {
+                    close.Content = ButtonAction.CancelDownload;
                     updateButton.IsEnabled = false;
                     status.Text = $"Downloading version {update.TargetFullRelease.Version}…";
                     progress.IsIndeterminate = false;
@@ -101,6 +102,7 @@ internal static class SoftwareUpdatesDialog
                     finally
                     {
                         progress.IsVisible = false;
+                        close.Content = ButtonAction.Close;
                         updateButton.IsEnabled = true;
                     }
                 }

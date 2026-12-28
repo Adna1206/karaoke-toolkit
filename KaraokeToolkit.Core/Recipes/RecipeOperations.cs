@@ -68,7 +68,7 @@ public static class RecipeOperations
     {
         Validate(recipe);
         var extensions = FileExtensions(recipe.Steps[0].OperationId);
-        var selected = paths.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).Distinct(InputSelection.Paths).ToArray();
+        var selected = paths.Select(path => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path))).Distinct(InputSelection.Paths).ToArray();
         if (selected.Length == 0) throw new ArgumentException("Select input files or folders for the recipe.");
         foreach (string path in selected)
         {

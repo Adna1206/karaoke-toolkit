@@ -92,7 +92,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             : SelectedOperation?.Recipe is { } recipe
             ? KaraokeToolkit.Core.Recipes.RecipeOperations.NormalizeInputs(recipe, paths)
             : SelectedOperation is { IsOrganizer: true } or { IsFlatten: true } or { IsTrackGrouping: true } or { IsDiscGrouping: true } or { IsAudioAdjustment: true }
-            ? paths.Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).ToArray()
+            ? paths.Select(p => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(p))).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).ToArray()
             : InputSelection.Normalize(paths, allowKma: suggestOperation || SelectedOperation?.Action == Action.KmaToMp3G);
         if (normalized.Length == 0 || normalized.Any(p => !File.Exists(p) && !Directory.Exists(p)))
             throw new ArgumentException("Select existing files or folders.");
@@ -340,7 +340,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             SelectedOperation.IsRestore || !string.IsNullOrWhiteSpace(FolderPath) &&
             GetSourceError(CurrentInputs) == null &&
             (SelectedOperation.Recipe == null || KaraokeToolkit.Core.Recipes.RecipeOperations.CanAcceptInputs(SelectedOperation.Recipe, CurrentInputs)));
-    public MainViewModel() : this(UserDataPaths.DesktopSettingsPath(), new RecoveryStore()) { }
+    public MainViewModel() : this(UserDataPaths.SharedSettingsPath(), new RecoveryStore()) { }
     public MainViewModel(string settingsPath) : this(settingsPath, null) { }
 
     private MainViewModel(string settingsPath, RecoveryStore? recoveryStore)

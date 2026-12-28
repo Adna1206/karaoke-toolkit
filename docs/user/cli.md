@@ -180,8 +180,9 @@ read-only and does not automatically quarantine files.
 .\karaoke-toolkit.exe recover "D:\Incoming\.karaoke-job-run-ID\run.json" --quiet
 ```
 
-Without folders, `recovery-list` uses the app's startup recovery index. With folders,
-it also discovers journals there. `recover` takes an available journal from that
+Without folders, `recovery-list` uses the app's startup recovery index. Supply
+a source or destination folder for [shared library recovery](crash-recovery.md#shared-libraries)
+from another computer. `recover` takes an available journal from that
 list, retaining the saved processing, deletion, overwrite and batch continuation settings. Saved `Ask`
 conflicts cannot prompt and will fail. Recipe recovery uses its saved definition/settings even if the recipe file was deleted. Damaged journals and changed files remain
 protected. See [crash recovery](crash-recovery.md).

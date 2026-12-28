@@ -53,8 +53,9 @@ saves edits and applied IDs together in the profile's atomic write. Desktop
 commits pending entries at startup. CLI and MCP reads apply them in memory,
 and an explicit settings write commits them for the shared profile. A new
 profile starts with built-in defaults and records value migration IDs on its
-first write. The one-time old profile cleanup runs after the new profile exists
-and records its own ID after deletion succeeds.
+first write. Importing missing Windows recipes and recovery entries and
+removing the obsolete options file run after the new profile exists.
+Each maintenance action records its own ID when it succeeds.
 
 ## Adding an operation
 

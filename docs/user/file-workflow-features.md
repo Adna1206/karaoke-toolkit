@@ -406,8 +406,10 @@ overwrite policy. Automatic metadata failures retry metadata without needing a s
 ZIP/BIN that was already deleted successfully. A retry's report describes that attempt.
 
 Reports are in memory until saved. Starting another operation replaces the prior report;
-automatic report history is not included. **View Last Run Report…** is disabled until a
-report exists. Restoration is available separately under **Validation & Reports**, including after
+automatic report history is not included. The **View Last Run Report…** footer button
+appears when a report is available and the window is idle. The same command stays
+visible in **File** and is disabled until it can be used.
+Restoration is available separately under **Validation & Reports**, including after
 reopening the app.
 
 After completion or cancellation, use **Back** to return to the operation

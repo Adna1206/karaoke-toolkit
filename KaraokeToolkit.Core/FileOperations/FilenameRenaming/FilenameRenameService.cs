@@ -31,7 +31,7 @@ public sealed partial class FilenameRenameService(RecoveryStore? recovery = null
         timing = WorkflowMoves.TimingForStandalone(timing);
         if (!approved.CanApply) throw new InvalidOperationException("There are no applicable renames.");
 
-        var selected = request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).ToArray();
+        var selected = request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(path))).ToArray();
         var ready = approved.Items.Where(item => item.Destination != null).ToArray();
         var sources = new HashSet<string>(InputSelection.Paths);
         var targets = new HashSet<string>(Names);

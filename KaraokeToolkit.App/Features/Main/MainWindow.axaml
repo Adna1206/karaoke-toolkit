@@ -126,8 +126,8 @@
      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
       <Button Content="{x:Static shared:ButtonAction.Recover}" Command="{Binding CheckRecoveryCommand}" IsVisible="{Binding ShowRecoverButton}"
               IsEnabled="{Binding CanEdit}" ToolTip.Tip="{Binding RecoveryMessage}"/>
-      <Button Content="{x:Static shared:ButtonAction.Report}" Click="Results_Click" IsEnabled="{Binding CanViewReport}"
-              IsVisible="{Binding !RunProgress.IsActive}"/>
+      <Button Content="{x:Static shared:ButtonAction.Report}" Click="Results_Click"
+              IsVisible="{Binding CanViewReport, FallbackValue=False}"/>
       <Button Content="{x:Static shared:ButtonAction.Back}" Click="Back_Click" MinWidth="90"
               IsVisible="{Binding ShowProgress, FallbackValue=False}"/>
       <processing:OperationButtons Progress="{Binding RunProgress}" IsVisible="{Binding ShowOperationButtons}"

@@ -84,7 +84,8 @@ public sealed partial class ConversionService
             throw new DirectoryNotFoundException("Choose an existing source folder.");
         request = request with
         {
-            Folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.Folder))
+            Folder = Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(request.Folder)),
+            OutputFolder = string.IsNullOrEmpty(request.OutputFolder) ? "" : SharedStorage.FullPath(request.OutputFolder)
         };
         if (OperationCapabilities.Describe(request.Action) != OperationSupport.Supported)
             throw new NotSupportedException("This action is not supported by the local conversion workflow.");

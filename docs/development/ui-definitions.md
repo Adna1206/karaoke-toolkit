@@ -13,7 +13,9 @@ Show routine feedback in the status bar or beside the relevant control.
   Use labelled sections, tabs, or field help for larger forms.
 - Use a shared footer. Place dismissal to the left of the primary action
   and give each action a label that describes the result. Use a single Close
-  or acknowledgement button when there is no decision.
+  or acknowledgement button for simple prompts. About uses the shared OK
+  action. Tool windows such as Last Run Report, Disc Ripping and Recipe
+  Builder rely on the title bar and Escape for closing.
 - Enable confirmation when the required choice or input is ready. Focus the
   safe action when a confirmation opens and use the shared red
   `destructive` style for actions that discard, delete, or overwrite.
@@ -58,7 +60,8 @@ platform's layout and a task-specific title.
 Set the content of a native button to a [shared action](../../KaraokeToolkit.App/Shared/ButtonAction.cs),
 for example `Content="{x:Static shared:ButtonAction.Back}"` in XAML
 or `Content = ButtonAction.Cancel` in C#. The application template renders
-the icon and label together. The label supplies the accessible name unless
+the icon and label together. The shared `PathIcon` style centres icons vertically
+and keeps fractional offsets so wide glyphs stay centred at small sizes. The label supplies the accessible name unless
 the view gives a more specific one. Bind the whole action when it changes,
 as with Pause and Resume. Keep commands, click handlers and keyboard
 behaviour on the button. Text alone works for choices such as **Later**
@@ -75,7 +78,7 @@ handler and controls when the button is enabled.
 | Back | Left arrow | Return to the operation list through the usual navigation checks |
 | Refresh | Two circular arrows | Reload the preview or scan for drives |
 | Retry Failed | Single circular arrow | Run failed items again |
-| Cancel | Cross | Dismiss pending edits or cancel a scan |
+| Cancel | Cross | Dismiss pending edits or cancel a scan or download |
 | Close | Window with a cross | Close this window |
 | Start and Resume | Play | Start the selected workflow or continue it |
 | Pause | Two bars | Request a pause at the next safe point |

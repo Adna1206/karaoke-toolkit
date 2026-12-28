@@ -28,7 +28,6 @@ public partial class ResultsWindow : Window
         _ = new BusyNavigation(this);
     }
     public ResultsWindow(MainViewModel model) : this() => DataContext = new ResultsViewModel(model);
-    private void Close_Click(object? sender, RoutedEventArgs e) => Close();
     private void Retry_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is ResultsViewModel { CanRetry: true })
