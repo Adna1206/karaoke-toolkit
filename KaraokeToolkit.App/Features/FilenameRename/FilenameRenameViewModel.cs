@@ -70,7 +70,7 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
     }
     public bool IsCleanup => cleanup != null;
     public bool IsPattern => !IsCleanup && !IsTrackIdSeparator;
-    public string ApplyLabel => IsCleanup ? "Clean Up Files" : "Rename Files";
+    public ButtonAction ApplyAction => IsCleanup ? ButtonAction.Cleanup : ButtonAction.Rename;
     public string Title => IsCleanup ? "Clean Up Filenames" : IsTrackIdSeparator ? "Change Track ID Separator" : "Rename by Filename Pattern";
 
     [ObservableProperty]

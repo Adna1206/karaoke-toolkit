@@ -7,20 +7,22 @@ internal static class BusyOperationDialog
 {
     internal static async Task<bool> ShowAsync(Window owner, string action, bool canCancel, bool isPreview = false)
     {
-        var progress = (owner.DataContext as IBusyViewModel)?.RunProgress;
-        bool processing = !isPreview && progress?.IsActive == true;
-        bool paused = processing && canCancel && progress?.IsPaused == true;
-        string verb = processing ? "Stop" : "Cancel";
+        var model = owner.DataContext as IBusyViewModel;
+        bool paused = !isPreview && canCancel && model?.RunProgress?.IsPaused == true;
+        var interrupt = isPreview ? ButtonAction.Cancel : model?.InterruptAction ?? ButtonAction.Cancel;
         var stay = new Button { Content = paused ? "Keep paused" : "Keep working" };
         var leave = new Button
         {
-            Content = canCancel ? $"{verb} and {action.ToLowerInvariant()}" : $"{action} when finished",
+            Content = canCancel
+                ? interrupt with { Label = $"{interrupt.Label} and {action.ToLowerInvariant()}" }
+                : $"{action} when finished",
             Classes = { canCancel ? "destructive" : "accent" }
         };
         string message;
         if (isPreview) message = "The preview will stop and any preview edits will be discarded.";
         else if (paused) message = "Stopping ends this run. Completed changes are kept.";
-        else if (canCancel) message = "The current operation will stop at a safe point. Completed changes are kept.";
+        else if (canCancel && interrupt == ButtonAction.Stop) message = "The current operation will stop at a safe point. Completed changes are kept.";
+        else if (canCancel) message = "The current operation will be cancelled.";
         else message = action == "Go back"
             ? "The current operation will finish before you return to the operation list."
             : "The current operation will finish before this window closes.";

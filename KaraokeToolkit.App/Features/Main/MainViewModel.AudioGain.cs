@@ -70,7 +70,7 @@ public partial class MainViewModel
             run.StopProgress();
             LastReport = CompletionReport.FromConversion(title, result) with { ReportType = reportType };
             ActivityLog.Complete(result);
-            Status = $"{action} {(result.Cancelled ? "cancelled" : "finished")} · {result.Succeeded} copied · {result.Skipped} skipped · {result.Failed} failed";
+            Status = $"{action} {(result.Cancelled ? "stopped" : "finished")} · {result.Succeeded} copied · {result.Skipped} skipped · {result.Failed} failed";
             StatusOutcome = RunStatusSummary.From(result);
             if (!result.Cancelled) RunProgress.MarkComplete();
             ActivityLog.AppendIssues(result.Files);
@@ -78,7 +78,7 @@ public partial class MainViewModel
         }
         catch (OperationCanceledException)
         {
-            Status = action + " cancelled.";
+            Status = action + " stopped.";
             StatusOutcome = RunStatus.Neutral;
         }
         catch (Exception error)

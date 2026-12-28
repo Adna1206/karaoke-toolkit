@@ -1,6 +1,7 @@
+using System;
 using Avalonia;
 using Avalonia.Controls;
-using KaraokeToolkit.App.Shared;
+using Avalonia.Interactivity;
 
 namespace KaraokeToolkit.App.Shared.Previews;
 
@@ -27,8 +28,10 @@ public sealed partial class OperationPreviewLayout : UserControl
         AvaloniaProperty.Register<OperationPreviewLayout, Control?>(nameof(PreviewActions));
     public static readonly StyledProperty<Control?> IssuesContentProperty =
         AvaloniaProperty.Register<OperationPreviewLayout, Control?>(nameof(IssuesContent));
-    public static readonly StyledProperty<Control?> FooterActionsProperty =
-        AvaloniaProperty.Register<OperationPreviewLayout, Control?>(nameof(FooterActions));
+    public static readonly StyledProperty<ButtonAction> ApplyActionProperty =
+        AvaloniaProperty.Register<OperationPreviewLayout, ButtonAction>(nameof(ApplyAction), ButtonAction.ApplyChanges);
+    public static readonly StyledProperty<bool> CanApplyProperty =
+        AvaloniaProperty.Register<OperationPreviewLayout, bool>(nameof(CanApply));
     public static readonly StyledProperty<bool> HasIssuesProperty =
         AvaloniaProperty.Register<OperationPreviewLayout, bool>(nameof(HasIssues));
     public static readonly StyledProperty<string> StatusProperty =
@@ -49,7 +52,8 @@ public sealed partial class OperationPreviewLayout : UserControl
     public Control? PreviewContent { get => GetValue(PreviewContentProperty); set => SetValue(PreviewContentProperty, value); }
     public Control? PreviewActions { get => GetValue(PreviewActionsProperty); set => SetValue(PreviewActionsProperty, value); }
     public Control? IssuesContent { get => GetValue(IssuesContentProperty); set => SetValue(IssuesContentProperty, value); }
-    public Control? FooterActions { get => GetValue(FooterActionsProperty); set => SetValue(FooterActionsProperty, value); }
+    public ButtonAction ApplyAction { get => GetValue(ApplyActionProperty); set => SetValue(ApplyActionProperty, value); }
+    public bool CanApply { get => GetValue(CanApplyProperty); set => SetValue(CanApplyProperty, value); }
     public bool HasIssues { get => GetValue(HasIssuesProperty); set => SetValue(HasIssuesProperty, value); }
     public string Status { get => GetValue(StatusProperty); set => SetValue(StatusProperty, value); }
     public StatusKind StatusSeverity { get => GetValue(StatusSeverityProperty); set => SetValue(StatusSeverityProperty, value); }
@@ -57,6 +61,18 @@ public sealed partial class OperationPreviewLayout : UserControl
     public PreviewSelection? Selection { get => GetValue(SelectionProperty); set => SetValue(SelectionProperty, value); }
 
     public OperationPreviewLayout() => InitializeComponent();
+
+    public event EventHandler<RoutedEventArgs> BackRequested
+    {
+        add => BackButton.Click += value;
+        remove => BackButton.Click -= value;
+    }
+
+    public event EventHandler<RoutedEventArgs> ApplyRequested
+    {
+        add => ApplyButton.Click += value;
+        remove => ApplyButton.Click -= value;
+    }
 
     private void IssuesPane_SizeChanged(object? sender, SizeChangedEventArgs args)
     {

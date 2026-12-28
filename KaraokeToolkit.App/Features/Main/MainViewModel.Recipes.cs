@@ -103,7 +103,7 @@ public partial class MainViewModel
             StatusOutcome = RunStatusSummary.From(result.Cancelled,
                 result.Steps.Sum(step => step.Result.Succeeded), failed, result.Steps.Sum(step => step.Result.Skipped));
             if (!result.Cancelled && failed == 0 && result.StopReason.Length > 0) StatusOutcome = RunStatus.Warning;
-            Status = result.Cancelled ? "Recipe cancelled. Completed changes remain."
+            Status = result.Cancelled ? "Recipe stopped. Completed changes remain."
                 : result.StopReason.Length > 0 ? result.StopReason : $"Recipe finished: {result.Steps.Count} steps completed.";
             if (!result.Cancelled && result.StopReason.Length == 0) RunProgress.MarkComplete();
             foreach (var step in result.Steps)

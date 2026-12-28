@@ -24,7 +24,7 @@ directories, and views share their feature namespace with their view models.
 | Metadata | Shared operation and setting definitions |
 | Services | Explorer integration, folder launching and Velopack update checks against GitHub Releases |
 | Shared | View model base, view locator, window titles and modal dialog presentation |
-| Shared/Controls | Form fields, option controls, output folder picker and shared field styles |
+| Shared/Controls | Form fields, option controls, output folder picker, Refresh button and shared field styles |
 | Shared/Previews | Shared preview layouts, selectable destination trees, selection state and background preview work |
 | Shared/Processing | Progress screen, operation buttons, pause state, activity log, elapsed time and estimates |
 | Assets | Logos, icons and other bundled visuals |
@@ -38,7 +38,10 @@ Core continues to own processing and remains independent of App and Avalonia.
 grouping, Disc ID grouping, alphabetical grouping, flattening, filename renaming,
 ZIP repacking, tagging, and Audio Tools. It owns
 the scrolling settings column, preview header, optional resizable issues pane
-and footer. Each operation supplies its own controls and submission logic.
+and footer. Each operation supplies its own controls and submission logic
+through `BackRequested` and `ApplyRequested`. Reuse the
+[shared button actions](ui-definitions.md#button-icons-and-processing-colours)
+in previews and dialogs.
 See [shared table styling](ui-definitions.md#activity-and-preview-tables) for preview results.
 Views present Core plans and collect approval. Core plans the proposed changes
 and validates the approved work when it runs.

@@ -9,7 +9,7 @@ internal static class FolderInUseDialog
 {
     internal static Task ShowAsync(Window owner, string folder)
     {
-        var close = new Button { Content = "Close", Classes = { "accent" } };
+        var close = new Button { Content = ButtonAction.Close, Classes = { "accent" } };
         var path = PromptDialog.Message(folder);
         path.FontWeight = FontWeight.SemiBold;
         var body = new StackPanel

@@ -20,7 +20,7 @@ internal static class InterruptedRunDialog
     {
         var selected = jobs[0];
         var choice = MainViewModel.RecoveryChoice.Later;
-        var recover = new Button { Classes = { "accent" } };
+        var recover = new Button { Classes = { "processing" } };
         var later = new Button { Content = "Later" };
         var abandon = new Button { Content = "Abandon interrupted run…", Classes = { "destructive" } };
         var body = new StackPanel { Spacing = 10 };
@@ -79,7 +79,10 @@ internal static class InterruptedRunDialog
 
         void UpdateSelection()
         {
-            recover.Content = selected.ContinueBatchAfterRecovery ? "Recover and resume" : "Recover interrupted item";
+            recover.Content = ButtonAction.Recover with
+            {
+                Label = selected.ContinueBatchAfterRecovery ? "Recover and resume" : "Recover interrupted item"
+            };
             recover.IsEnabled = selected.Problem == null;
             detail.IsVisible = jobs.Count == 1 || SameFolder();
             detail.Text = jobs.Count == 1 ? SelectedDetails() : selected.JournalPath;

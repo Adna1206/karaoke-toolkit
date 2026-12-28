@@ -1,3 +1,4 @@
+using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.App.Shared.Processing;
 using KaraokeToolkit.Core.Execution;
 
@@ -17,7 +18,8 @@ public class OperationProgressTests
             Assert.True(progress.StopCommand.CanExecute(null));
             var request = progress.TogglePauseCommand.ExecuteAsync(null);
             Assert.True(progress.ShowPreparation);
-            Assert.Equal("Resume", progress.PauseButtonText);
+            Assert.Equal("Resume", progress.PauseAction.Label);
+            Assert.Equal(ButtonAction.Start.Path, progress.PauseAction.Path);
             var wait = OperationPause.WaitAsync(run.Token);
             await request.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.False(wait.IsCompleted);
@@ -40,7 +42,8 @@ public class OperationProgressTests
             progress.End(run);
             Assert.True(progress.IsActive);
             Assert.False(progress.CancelRequested);
-            Assert.Equal("Pause", progress.PauseButtonText);
+            Assert.Equal("Pause", progress.PauseAction.Label);
+            Assert.Same(ButtonAction.Pause, progress.PauseAction);
             Assert.True(progress.StopCommand.CanExecute(null));
         }
         finally { progress.End(next); }

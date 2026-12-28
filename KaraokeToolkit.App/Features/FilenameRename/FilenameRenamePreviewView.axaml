@@ -3,6 +3,7 @@
              xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews" x:Class="KaraokeToolkit.App.Features.FilenameRename.FilenameRenamePreviewView"
              x:DataType="vm:FilenameRenameViewModel">
   <previews:OperationPreviewLayout Title="{Binding Title}" PreviewTitle="Filename preview" IssuesTitle="Skipped items" SettingsWidth="365"
+                                 BackRequested="Back_Click" ApplyRequested="Apply_Click" CanApply="{Binding CanApply}" ApplyAction="{Binding ApplyAction}"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
@@ -35,7 +36,7 @@
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>
-      <Button Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanPreview}"/>
+      <ui:RefreshButton Command="{Binding RefreshCommand}" IsEnabled="{Binding CanPreview}"/>
     </previews:OperationPreviewLayout.PreviewActions>
     <previews:OperationPreviewLayout.PreviewContent>
       <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding CanPreview}">
@@ -92,11 +93,5 @@
         </shared:TableView.Rows>
       </shared:TableView>
     </previews:OperationPreviewLayout.IssuesContent>
-    <previews:OperationPreviewLayout.FooterActions>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-        <Button Content="Back" Click="Back_Click"/>
-        <Button Content="{Binding ApplyLabel}" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}"/>
-      </StackPanel>
-    </previews:OperationPreviewLayout.FooterActions>
   </previews:OperationPreviewLayout>
 </UserControl>

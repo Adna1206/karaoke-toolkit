@@ -10,9 +10,9 @@
   <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12">
    <TextBlock Text="Show" VerticalAlignment="Center"/>
    <ComboBox ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" Width="210"/>
-   <Button Content="Retry Failed" Click="Retry_Click" IsEnabled="{Binding CanRetry}"/>
-   <Button Content="Open Output Folder" Click="Open_Click" IsEnabled="{Binding CanEdit}"/>
-   <Button Content="Save Report…" Click="Save_Click" IsEnabled="{Binding CanEdit}"/>
+   <Button Content="{x:Static shared:ButtonAction.Retry}" Click="Retry_Click" Classes="processing" IsEnabled="{Binding CanRetry}"/>
+   <Button Content="{x:Static shared:ButtonAction.OpenOutput}" Click="Open_Click" IsEnabled="{Binding CanEdit}"/>
+   <Button Content="{x:Static shared:ButtonAction.SaveReport}" Click="Save_Click" IsEnabled="{Binding CanEdit}"/>
   </StackPanel>
   <ListBox Grid.Row="3" x:Name="ResultsList" ItemsSource="{Binding Rows}" SelectionMode="Multiple" IsEnabled="{Binding CanEdit}">
    <ListBox.ItemTemplate><DataTemplate x:DataType="vm:ReportRow">
@@ -30,12 +30,12 @@
     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.StatusProgressGap}" VerticalAlignment="Center">
       <shared:StatusBar Message="{Binding Message}" Kind="{Binding MessageSeverity}" VerticalAlignment="Center"/>
-      <ProgressBar Grid.Column="1" IsVisible="{Binding IsBusy}" IsIndeterminate="True"
+      <ProgressBar Grid.Column="1" Classes="processing" IsVisible="{Binding IsBusy}" IsIndeterminate="True"
                    Width="{x:Static shared:WindowSpacing.StatusProgressWidth}" VerticalAlignment="Center"
                    AutomationProperties.Name="Quarantine progress"/>
      </Grid>
      <Button Grid.Column="1" Content="Move Selected to Damaged…" Click="Move_Click" IsVisible="{Binding IsValidation}" IsEnabled="{Binding CanEdit}"/>
-     <Button Grid.Column="2" Content="Close" Click="Close_Click" MinWidth="85"/>
+     <Button Grid.Column="2" Content="{x:Static shared:ButtonAction.Close}" Click="Close_Click" MinWidth="85"/>
     </Grid>
   </Border>
  </Grid>

@@ -31,7 +31,7 @@
               PlaceholderText="Choose an operation to add" AutomationProperties.Name="Operation to add">
      <ComboBox.ItemTemplate><DataTemplate x:DataType="metadata:OperationDefinition"><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate>
     </ComboBox>
-    <Button Grid.Column="1" Content="Add Step" Command="{Binding AddStepCommand}"/>
+    <Button Grid.Column="1" Content="{x:Static shared:ButtonAction.AddStep}" Command="{Binding AddStepCommand}"/>
    </Grid>
    <ListBox Grid.Row="1" ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}" AutomationProperties.Name="Recipe steps">
     <ListBox.ItemTemplate><DataTemplate x:DataType="vm:RecipeStepItem">
@@ -39,8 +39,8 @@
     </DataTemplate></ListBox.ItemTemplate>
    </ListBox>
    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" IsEnabled="{Binding HasSelectedStep}">
-    <Button Content="Step Settings…" Click="Settings_Click"/><Button Content="Move Up" Command="{Binding MoveUpCommand}"/>
-    <Button Content="Move Down" Command="{Binding MoveDownCommand}"/><Button Content="Remove" Command="{Binding RemoveStepCommand}"/>
+    <Button Content="{x:Static shared:ButtonAction.StepSettings}" Click="Settings_Click"/><Button Content="{x:Static shared:ButtonAction.MoveUp}" Command="{Binding MoveUpCommand}"/>
+    <Button Content="{x:Static shared:ButtonAction.MoveDown}" Command="{Binding MoveDownCommand}"/><Button Content="{x:Static shared:ButtonAction.RemoveStep}" Command="{Binding RemoveStepCommand}"/>
    </StackPanel>
    <TextBlock Grid.Row="3" Text="{Binding StepDescription}" TextWrapping="Wrap" MaxHeight="55" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
   </Grid>
@@ -49,8 +49,8 @@
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
      <shared:StatusBar Message="{Binding Error}" Kind="{Binding StatusSeverity}" VerticalAlignment="Center"/>
      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-      <Button Content="Close" Click="Close_Click"/>
-      <Button Content="Save recipe" Classes="accent" Click="Save_Click" IsEnabled="{Binding CanSave}"/>
+      <Button Content="{x:Static shared:ButtonAction.Close}" Click="Close_Click"/>
+      <Button Content="{x:Static shared:ButtonAction.SaveRecipe}" Classes="accent" Click="Save_Click" IsEnabled="{Binding CanSave}"/>
      </StackPanel>
     </Grid>
   </Border>

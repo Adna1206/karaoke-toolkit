@@ -4,6 +4,10 @@
  x:Class="KaraokeToolkit.App.Features.Main.MainWindow" x:DataType="vm:MainViewModel"
  Classes="mainWindow" Icon="/Assets/karaoke-toolkit.ico" Title="{x:Static core:ApplicationInfo.Name}" Width="1000" Height="700" MinWidth="900" MinHeight="620">
  <Window.Styles>
+  <Style Selector="Grid.neutralProgress ProgressBar.runProgress">
+   <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+   <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
+  </Style>
   <Style Selector="Menu#MainMenu MenuItem">
    <Setter Property="Margin" Value="2,4"/>
    <Setter Property="CornerRadius" Value="4"/>
@@ -96,8 +100,8 @@
        <TextBox Text="{Binding FolderPath}" IsEnabled="{Binding CanChooseSource}" PlaceholderText="Choose a source or type a path…"
                 AutomationProperties.Name="{Binding SourceLabel}"/>
        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
-        <Button Content="Add Folders…" Click="BrowseFolder_Click" IsEnabled="{Binding CanChooseSource}"/>
-        <Button Grid.Column="1" Content="Add Files…" Click="BrowseFiles_Click" IsEnabled="{Binding CanChooseFiles}"/>
+        <Button Content="{x:Static shared:ButtonAction.AddFolders}" Click="BrowseFolder_Click" IsEnabled="{Binding CanChooseSource}"/>
+        <Button Grid.Column="1" Content="{x:Static shared:ButtonAction.AddFiles}" Click="BrowseFiles_Click" IsEnabled="{Binding CanChooseFiles}"/>
        </Grid>
        <TextBlock Text="{Binding SourceSummary}" TextWrapping="Wrap" MaxHeight="36" FontSize="{DynamicResource SmallTextSize}" Opacity="0.65" ToolTip.Tip="{Binding SourceSummary}"/>
       </StackPanel>
@@ -106,7 +110,7 @@
     </Border>
    </vm:OperationPickerView.SourcePanel>
   </vm:OperationPickerView>
-  <Grid Margin="24,16" IsVisible="{Binding ShowProgress, FallbackValue=False}">
+  <Grid Margin="24,16" IsVisible="{Binding ShowProgress, FallbackValue=False}" Classes.neutralProgress="{Binding ShowNeutralProgress}">
    <processing:OperationProgressView DataContext="{Binding RunProgress}"/>
   </Grid>
   <Border Grid.Row="1" Classes="windowFooter" Padding="{x:Static shared:WindowSpacing.ContentInset}">
@@ -115,16 +119,17 @@
            ColumnSpacing="{x:Static shared:WindowSpacing.StatusProgressGap}" VerticalAlignment="Center">
       <shared:StatusBar Message="{Binding FooterStatusMessage, FallbackValue='Starting Karaoke Toolkit…'}"
                         Kind="{Binding FooterStatusKind}" VerticalAlignment="Center"/>
-      <ProgressBar Grid.Column="1" IsVisible="{Binding ShowFooterProgress}" IsIndeterminate="True"
+      <ProgressBar Grid.Column="1" Classes="processing" IsVisible="{Binding ShowFooterProgress}" IsIndeterminate="True"
                    Width="{x:Static shared:WindowSpacing.StatusProgressWidth}" VerticalAlignment="Center"
                    AutomationProperties.Name="Preparation progress"/>
      </Grid>
      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-      <Button Content="Recover…" Command="{Binding CheckRecoveryCommand}" IsVisible="{Binding ShowRecoverButton}"
+      <Button Content="{x:Static shared:ButtonAction.Recover}" Command="{Binding CheckRecoveryCommand}" IsVisible="{Binding ShowRecoverButton}"
               IsEnabled="{Binding CanEdit}" ToolTip.Tip="{Binding RecoveryMessage}"/>
-      <Button Content="View Last Run Report…" Click="Results_Click" IsEnabled="{Binding CanViewReport}"
+      <Button Content="{x:Static shared:ButtonAction.Report}" Click="Results_Click" IsEnabled="{Binding CanViewReport}"
               IsVisible="{Binding !RunProgress.IsActive}"/>
-      <Button Content="Back" Click="Back_Click" IsVisible="{Binding ShowProgress, FallbackValue=False}"/>
+      <Button Content="{x:Static shared:ButtonAction.Back}" Click="Back_Click" MinWidth="90"
+              IsVisible="{Binding ShowProgress, FallbackValue=False}"/>
       <processing:OperationButtons Progress="{Binding RunProgress}" IsVisible="{Binding ShowOperationButtons}"
                                    StartCommand="{Binding StartCommand}"/>
      </StackPanel>

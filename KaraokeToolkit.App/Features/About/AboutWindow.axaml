@@ -54,7 +54,7 @@
       </TabItem>
     </TabControl>
     <Border Grid.Row="2" Classes="windowFooter dialog">
-      <Button Content="Close" Click="Close_Click" IsCancel="True" MinWidth="90" HorizontalAlignment="Right"/>
+      <Button Content="{x:Static shared:ButtonAction.Close}" Click="Close_Click" IsCancel="True" MinWidth="90" HorizontalAlignment="Right"/>
     </Border>
   </Grid>
 </Window>

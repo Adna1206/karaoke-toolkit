@@ -229,6 +229,23 @@ public class DiscRipTests
     }
 
     [Fact]
+    public async Task DriveScanUsesCancelAndTrackCaptureUsesStopIncludingTheClosePrompt()
+    {
+        var model = new DiscRipViewModel(Options, OverwritePolicy.Fail, new FakeReader())
+            { Destination = TestMediaFixture.NewFolder() };
+        var actions = new List<ButtonAction>();
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(model.IsBusy) || !model.IsBusy) return;
+            actions.Add(model.InterruptAction);
+            Assert.Same(model.InterruptAction, ((IBusyViewModel)model).InterruptAction);
+        };
+        await model.RefreshCommand.ExecuteAsync(null);
+        await model.StartCommand.ExecuteAsync(null);
+        Assert.Equal([ButtonAction.CancelScan, ButtonAction.Stop], actions);
+    }
+
+    [Fact]
     public async Task ViewModelHonorsTrackSelectionAndDisablesCompletedStart()
     {
         var reader = new FakeReader();

@@ -15,7 +15,8 @@ internal static class OutputConflictDialog
         {
             token.ThrowIfCancellationRequested();
             var decision = ConflictDecision.Cancel;
-            var cancel = new Button { Content = "Cancel operation" };
+            var stop = new Button { Content = ButtonAction.StopOperation };
+            ToolTip.SetTip(stop, ButtonAction.StopHint);
             var skip = new Button { Content = "Skip" };
             var replace = new Button { Content = "Replace files", Classes = { "destructive" } };
             var body = new StackPanel
@@ -32,10 +33,10 @@ internal static class OutputConflictDialog
                 }
             };
             var dialog = PromptDialog.Create("Replace existing files?", body, 570, DialogArtwork.Warning, true,
-                cancel, skip, replace);
+                stop, skip, replace);
             skip.Click += (_, _) => { decision = ConflictDecision.Skip; dialog.Close(); };
             replace.Click += (_, _) => { decision = ConflictDecision.Replace; dialog.Close(); };
-            cancel.Click += (_, _) => dialog.Close();
+            stop.Click += (_, _) => dialog.Close();
             dialog.Opened += (_, _) => skip.Focus();
             using var registration = token.Register(() => Dispatcher.UIThread.Post(() => dialog.Close()));
             await ModalDialog.ShowAsync(dialog, owner);

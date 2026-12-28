@@ -101,6 +101,7 @@ view shows completed items out of the batch total once processing starts.
 
 ## Pause and resume
 
+Green progress bars and a play symbol in the footer show an active run.
 Choose **Pause** beside **Stop** on the main progress screen. This works
 for conversions, Repack ZIP, validation, tagging, renaming, organization,
 Audio Tools and recipes, including retries and resumed batches.
@@ -149,7 +150,7 @@ replace, or use **Skip all** and **Replace all** to set the choices together.
 Select **Apply choices** to publish the staged replacements and discard the
 staged outputs for unchecked groups. Unchecked groups keep their existing files.
 
-Matching outputs for one track are kept together. **Cancel operation**
+Matching outputs for one track are kept together. **Stop operation**
 discards unpublished work and keeps completed changes. If a source or an
 observed destination changes while the review is open, publication of that
 group fails and the affected files are kept in place.

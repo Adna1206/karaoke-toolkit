@@ -34,7 +34,7 @@ public sealed partial class OperationProgress : ObservableObject
     public bool ShowPreparation => IsIndeterminate && !IsPaused && !CancelRequested;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowPauseButton), nameof(CanResume), nameof(PauseButtonText))]
+    [NotifyPropertyChangedFor(nameof(ShowPauseButton), nameof(CanResume), nameof(PauseAction))]
     [NotifyPropertyChangedFor(nameof(PauseHint), nameof(PauseMessage))]
     [NotifyCanExecuteChangedFor(nameof(TogglePauseCommand))]
     internal partial RunPauseState PauseState { get; private set; }
@@ -42,7 +42,7 @@ public sealed partial class OperationProgress : ObservableObject
     public bool ShowPauseButton => PauseState != RunPauseState.Inactive;
     public bool IsPaused => PauseState == RunPauseState.Paused;
     public bool CanResume => PauseState is RunPauseState.Pausing or RunPauseState.Paused;
-    public string PauseButtonText => CanResume ? "Resume" : "Pause";
+    public ButtonAction PauseAction => CanResume ? ButtonAction.Resume : ButtonAction.Pause;
     public string PauseHint => PauseState switch
     {
         RunPauseState.Pausing => "Continue without pausing at the next safe point.",

@@ -114,12 +114,15 @@ public class PauseWorkflowTests
         model.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName != nameof(model.ShowProgress) || !model.ShowProgress) return;
+            Assert.Equal(StatusKind.Processing, model.FooterStatusKind);
+            Assert.False(model.ShowNeutralProgress);
             pending = model.RunProgress.TogglePauseCommand.ExecuteAsync(null);
             Assert.Equal(RunPauseState.Pausing, model.RunProgress.PauseState);
             if (cancel) model.CancelCommand.Execute(null);
             else model.RunProgress.TogglePauseCommand.Execute(null);
             Assert.Equal(cancel ? RunPauseState.Inactive : RunPauseState.Running, model.RunProgress.PauseState);
-            Assert.NotEqual(StatusKind.Paused, model.FooterStatusKind);
+            Assert.Equal(cancel ? StatusKind.Info : StatusKind.Processing, model.FooterStatusKind);
+            Assert.Equal(cancel, model.ShowNeutralProgress);
         };
 
         await model.StartCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(10));
@@ -154,7 +157,7 @@ public class PauseWorkflowTests
                 model.RunProgress.TogglePauseCommand.Execute(null);
                 Assert.Equal(StatusKind.Paused, model.FooterStatusKind);
                 Assert.Contains("Pausing", model.FooterStatusMessage);
-                Assert.Equal("Resume", model.RunProgress.PauseButtonText);
+                Assert.Equal("Resume", model.RunProgress.PauseAction.Label);
                 Assert.True(model.RunProgress.TogglePauseCommand.CanExecute(null));
             }
             if (change.PropertyName == nameof(model.IsPaused) && model.IsPaused) paused.TrySetResult();
@@ -170,7 +173,7 @@ public class PauseWorkflowTests
         Assert.True(model.RunProgress.ShowPauseButton);
         Assert.True(model.CancelCommand.CanExecute(null));
         Assert.False(model.ShowFooterProgress);
-        Assert.Equal("Resume", model.RunProgress.PauseButtonText);
+        Assert.Equal("Resume", model.RunProgress.PauseAction.Label);
         Assert.Equal("Processing paused.", model.FooterStatusMessage);
         Assert.Equal(StatusKind.Paused, model.FooterStatusKind);
         Assert.Null(model.LastReport);

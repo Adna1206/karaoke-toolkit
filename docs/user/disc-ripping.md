@@ -4,6 +4,9 @@ Enable **Settings → CD+G Ripping → Enable experimental CD+G ripping**, then 
 **Tools → Rip CD+G (Experimental)…**. Refresh the devices,
 select tracks, an existing output folder and BIN, Audio+G or ZIP output.
 
+**Cancel scan** ends drive detection and leaves the window open.
+During ripping, **Stop** ends the run and keeps tracks already saved.
+
 The application uses `NativeDiscReader`, a managed adapter that launches cdrdao
 as a separate process.
 The adapter uses only read commands: `scanbus`, `read-toc` and `read-cd`.

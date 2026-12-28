@@ -69,7 +69,7 @@ public partial class MainViewModel
             int completed = result.Report.Entries.Count(entry => entry.Status == "Succeeded");
             int skipped = result.Report.Entries.Count(entry => entry.Status == "Skipped");
             int failed = result.Report.Entries.Count(entry => entry.Status is "Failed" or "Blocked");
-            Status = $"{(result.Report.Cancelled ? "Grouping cancelled" : "Grouping finished")} · {completed} completed · {skipped} skipped · {failed} failed";
+            Status = $"{(result.Report.Cancelled ? "Grouping stopped" : "Grouping finished")} · {completed} completed · {skipped} skipped · {failed} failed";
             StatusOutcome = RunStatusSummary.From(result.Report.Cancelled, completed, failed, skipped);
             if (!result.Report.Cancelled && failed == 0) RunProgress.MarkComplete();
             ActivityLog.AppendReportEntries(result.Report.Entries);
@@ -77,7 +77,7 @@ public partial class MainViewModel
         }
         catch (OperationCanceledException)
         {
-            Status = "Grouping cancelled.";
+            Status = "Grouping stopped.";
             StatusOutcome = RunStatus.Neutral;
         }
         catch (Exception error)

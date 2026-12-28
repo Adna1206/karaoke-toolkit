@@ -7,4 +7,5 @@ internal interface IBusyViewModel : INotifyPropertyChanged
 {
     bool IsBusy { get; }
     OperationProgress? RunProgress => null;
+    ButtonAction InterruptAction => RunProgress?.IsActive == true ? ButtonAction.Stop : ButtonAction.Cancel;
 }

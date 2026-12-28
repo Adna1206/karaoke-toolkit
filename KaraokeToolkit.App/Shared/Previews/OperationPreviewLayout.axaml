@@ -59,11 +59,16 @@
           <shared:StatusBar Message="{Binding #Layout.Status}" Kind="{Binding #Layout.StatusSeverity}" VerticalAlignment="Center"/>
           <TextBlock Grid.Column="1" Text="{Binding #Layout.Selection.SelectionSummary}" IsVisible="{Binding #Layout.Selection.HasExclusions}"
                      FontSize="{DynamicResource SmallTextSize}" VerticalAlignment="Center"/>
-          <ProgressBar Grid.Column="2" Width="{x:Static shared:WindowSpacing.StatusProgressWidth}" VerticalAlignment="Center"
+          <ProgressBar Grid.Column="2" Classes="processing" AutomationProperties.Name="Preview progress"
+                       Width="{x:Static shared:WindowSpacing.StatusProgressWidth}" VerticalAlignment="Center"
                        IsVisible="{Binding #Layout.Progress.IsVisible}" IsIndeterminate="{Binding #Layout.Progress.IsIndeterminate}"
                        Value="{Binding #Layout.Progress.Percent, Mode=OneWay}"/>
         </Grid>
-        <ContentPresenter Grid.Column="1" Content="{Binding #Layout.FooterActions}"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
+          <Button x:Name="BackButton" Content="{x:Static shared:ButtonAction.Back}" MinWidth="90"/>
+          <Button x:Name="ApplyButton" Content="{Binding #Layout.ApplyAction}" MinWidth="110"
+                  Classes="processing" IsEnabled="{Binding #Layout.CanApply}"/>
+        </StackPanel>
       </Grid>
     </Border>
   </Grid>

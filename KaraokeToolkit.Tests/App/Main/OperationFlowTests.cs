@@ -63,6 +63,8 @@ public class OperationFlowTests
         await model.StartCommand.ExecuteAsync(null);
 
         Assert.True(model.LastReport!.Cancelled);
+        Assert.StartsWith("Stopped", model.Status);
+        Assert.True(model.ShowNeutralProgress);
         Assert.Equal("1 of 2 items", model.ActivityLog.ItemCount);
         Assert.Equal("existing", File.ReadAllText(conflict));
     }
@@ -119,7 +121,7 @@ public class OperationFlowTests
         {
             Assert.True(dialog.Move);
             Assert.False(dialog.HasEdits);
-            Assert.Equal("Move items", dialog.ApplyLabel);
+            Assert.Equal("Move items", dialog.ApplyAction.Label);
             dialog.GroupingMode = 1;
             Assert.True(dialog.HasEdits);
             dialog.RangeSeparatorStyle = 1;
@@ -127,10 +129,10 @@ public class OperationFlowTests
             await dialog.PreviewAsync();
             Assert.False(dialog.HasIssues);
             var group = Assert.Single(dialog.Tree);
-            Assert.Equal("Expand all", dialog.TreeExpansionLabel);
+            Assert.Equal("Expand all", dialog.TreeExpansionAction.Label);
             dialog.ToggleTreeExpansionCommand.Execute(null);
             Assert.True(group.IsExpanded);
-            Assert.Equal("Collapse all", dialog.TreeExpansionLabel);
+            Assert.Equal("Collapse all", dialog.TreeExpansionAction.Label);
             dialog.ToggleTreeExpansionCommand.Execute(null);
             Assert.False(group.IsExpanded);
             Assert.Equal("BKD-33601 to BKD-33650", group.Detail);

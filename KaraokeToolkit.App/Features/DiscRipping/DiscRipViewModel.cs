@@ -40,7 +40,10 @@ public partial class DiscRipViewModel : ViewModelBase, IBusyViewModel
     [ObservableProperty] public partial string Status { get; set; } = "Refresh to detect drives and audio tracks.";
     [ObservableProperty] public partial StatusKind StatusSeverity { get; set; }
     [ObservableProperty] public partial int Progress { get; set; }
-    [ObservableProperty] public partial bool IsDetectingDrives { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(InterruptAction), nameof(InterruptHint))]
+    public partial bool IsDetectingDrives { get; private set; }
+    public ButtonAction InterruptAction => IsDetectingDrives ? ButtonAction.CancelScan : ButtonAction.Stop;
+    public string InterruptHint => IsDetectingDrives ? "Cancel drive detection and keep this window open." : ButtonAction.StopHint;
     public bool CanEdit => !IsBusy;
     public bool CanStart => !IsBusy && Result == null && options.ExperimentalDiscRipping && SelectedDrive is { SupportsCdg: true } && Tracks.Any(t => t.Selected);
     public DiscRipViewModel(ConversionOptions options, OverwritePolicy policy, IDiscReader? reader = null,
@@ -66,11 +69,11 @@ public partial class DiscRipViewModel : ViewModelBase, IBusyViewModel
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private async Task RefreshAsync()
     {
+        IsDetectingDrives = true;
         IsBusy = true;
         Progress = 0;
         StatusSeverity = StatusKind.Info;
-        Status = "Detecting drives and reading tracks…";
-        IsDetectingDrives = true;
+        Status = "Scanning drives and tracks…";
         using var source = new CancellationTokenSource(); cancellation = source;
         try
         {
@@ -84,9 +87,9 @@ public partial class DiscRipViewModel : ViewModelBase, IBusyViewModel
         catch (Exception error) { StatusSeverity = StatusKind.Failure; Status = "Could not inspect drives: " + error.Message; }
         finally
         {
-            IsDetectingDrives = false;
             cancellation = null;
             IsBusy = false;
+            IsDetectingDrives = false;
         }
     }
     [RelayCommand(CanExecute = nameof(CanStart))]
@@ -94,7 +97,8 @@ public partial class DiscRipViewModel : ViewModelBase, IBusyViewModel
     {
         IsBusy = true;
         Progress = 0;
-        StatusSeverity = StatusKind.Info;
+        StatusSeverity = StatusKind.Processing;
+        Status = "Preparing to rip tracks…";
         using var source = new CancellationTokenSource(); cancellation = source;
         try
         {
@@ -115,7 +119,7 @@ public partial class DiscRipViewModel : ViewModelBase, IBusyViewModel
             StatusSeverity = Result.Failed > 0 ? StatusKind.Failure
                 : Result.Cancelled ? StatusKind.Info
                 : Result.Skipped > 0 || Result.Succeeded == 0 ? StatusKind.Warning : StatusKind.Success;
-            Status = $"{(Result.Cancelled ? "Cancelled" : "Finished")}: {Result.Succeeded} succeeded, {Result.Skipped} skipped, {Result.Failed} failed.";
+            Status = $"{(Result.Cancelled ? "Stopped" : "Finished")}: {Result.Succeeded} succeeded, {Result.Skipped} skipped, {Result.Failed} failed.";
             if (Result.Failed > 0) Status += " " + string.Join("; ", Result.Files.Where(f => f.Status == ConversionStatus.Failed).Select(f => f.Source + ": " + f.Message));
         }
         catch (Exception error) { StatusSeverity = StatusKind.Failure; Status = error.Message; }

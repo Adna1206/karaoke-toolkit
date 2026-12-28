@@ -304,8 +304,9 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FooterStatusMessage))]
     public partial string Status { get; set; } = "Choose an operation and its inputs, then click Start.";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FooterStatusKind))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FooterStatusKind), nameof(ShowNeutralProgress))]
     public partial RunStatus StatusOutcome { get; set; }
+    public bool ShowNeutralProgress => RunProgress.IsActive ? CancelRequested : StatusOutcome != RunStatus.Success;
     public bool IsPaused => RunProgress.IsPaused;
     public bool ShowOperationButtons => !ShowProgress || RunProgress.IsActive;
     public bool ShowFooterProgress => ShowRecoveryCheckProgress || RunProgress.ShowPreparation;
@@ -316,6 +317,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         RunStatus.Success => StatusKind.Success,
         RunStatus.Warning => StatusKind.Warning,
         RunStatus.Failure => StatusKind.Failure,
+        _ when RunProgress.IsActive && !CancelRequested => StatusKind.Processing,
         _ => StatusKind.Info
     };
 
@@ -352,6 +354,11 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
                 OnPropertyChanged(nameof(ShowRecoverButton));
             }
             if (change.PropertyName == nameof(OperationProgress.CancelRequested)) OnPropertyChanged(nameof(CancelRequested));
+            if (change.PropertyName is nameof(OperationProgress.IsActive) or nameof(OperationProgress.CancelRequested))
+            {
+                OnPropertyChanged(nameof(FooterStatusKind));
+                OnPropertyChanged(nameof(ShowNeutralProgress));
+            }
             if (change.PropertyName == nameof(OperationProgress.ShowPreparation)) OnPropertyChanged(nameof(ShowFooterProgress));
             if (change.PropertyName == nameof(OperationProgress.IsPaused)) OnPropertyChanged(nameof(IsPaused));
             if (change.PropertyName == nameof(OperationProgress.PauseMessage))
@@ -744,14 +751,14 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             OnPropertyChanged(nameof(CanChooseSource));
             ActivityLog.Complete(result);
             if (!result.Cancelled) RunProgress.MarkComplete();
-            Status = $"{(result.Cancelled ? "Cancelled" : "Processing finished")}: {result.Succeeded} succeeded, {result.Skipped} skipped, {result.Failed} failed.";
+            Status = $"{(result.Cancelled ? "Stopped" : "Processing finished")}: {result.Succeeded} succeeded, {result.Skipped} skipped, {result.Failed} failed.";
             int warnings = result.Files.Count(file => file.Warning != null);
             if (warnings > 0) Status += $" {warnings} completed with warnings.";
             StatusOutcome = RunStatusSummary.From(result);
             ActivityLog.AppendIssues(result.Files);
             ActivityLog.Add(Status);
         }
-        catch (OperationCanceledException) { Status = "Cancelled. Unpublished changes were discarded."; ActivityLog.Add(Status); }
+        catch (OperationCanceledException) { Status = "Stopped. Unpublished changes were discarded."; ActivityLog.Add(Status); }
         catch (Exception e)
         {
             StatusOutcome = RunStatus.Failure;
@@ -792,7 +799,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
                 int skipped = resumed.Report.Entries.Count(entry => entry.Status == "Skipped");
                 StatusOutcome = RunStatusSummary.From(resumed.Report.Cancelled, succeeded, failed, skipped);
                 if (!resumed.Report.Cancelled) RunProgress.MarkComplete();
-                Status = $"{(resumed.Report.Cancelled ? "File move recovery cancelled" : "File move recovery finished")}: {succeeded} completed, {skipped} skipped, {failed} failed.";
+                Status = $"{(resumed.Report.Cancelled ? "File move recovery stopped" : "File move recovery finished")}: {succeeded} completed, {skipped} skipped, {failed} failed.";
                 ActivityLog.Add(Status);
             }
             catch (Exception error)
@@ -818,12 +825,12 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             LastReport = CompletionReport.FromConversion(RunTitle, result) with { ReportType = "File Organization Report" };
             ActivityLog.Complete(result);
             if (!result.Cancelled) RunProgress.MarkComplete();
-            Status = $"{(result.Cancelled ? "Cancelled" : "File operation finished")}: {result.Succeeded} completed, {result.Skipped} skipped, {result.Failed} failed.";
+            Status = $"{(result.Cancelled ? "Stopped" : "File operation finished")}: {result.Succeeded} completed, {result.Skipped} skipped, {result.Failed} failed.";
             StatusOutcome = RunStatusSummary.From(result);
             ActivityLog.AppendIssues(result.Files);
             ActivityLog.Add(Status);
         }
-        catch (OperationCanceledException) { Status = "File operation cancelled."; }
+        catch (OperationCanceledException) { Status = "File operation stopped."; }
         catch (Exception error)
         {
             Status = "File operation stopped: " + error.Message;
@@ -850,10 +857,10 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             if (!result.Cancelled) RunProgress.MarkComplete();
             int issues = result.Findings.Count(f => f.Status != ValidationStatus.Valid);
             StatusOutcome = result.Cancelled ? RunStatus.Neutral : issues > 0 || result.Findings.Count == 0 ? RunStatus.Warning : RunStatus.Success;
-            Status = $"Validation {(result.Cancelled ? "cancelled" : "finished")}: {result.Findings.Count - issues} valid, {issues} need attention. Use View Last Run Report to review.";
+            Status = $"Validation {(result.Cancelled ? "stopped" : "finished")}: {result.Findings.Count - issues} valid, {issues} need attention. Use View Last Run Report to review.";
             ActivityLog.Add(Status);
         }
-        catch (OperationCanceledException) { Status = "Validation cancelled. No files were changed."; }
+        catch (OperationCanceledException) { Status = "Validation stopped. No files were changed."; }
         catch (Exception error)
         {
             Status = "Validation failed: " + error.Message;

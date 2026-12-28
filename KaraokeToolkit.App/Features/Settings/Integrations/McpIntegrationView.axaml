@@ -1,4 +1,5 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KaraokeToolkit.App.Features.Settings.Integrations"
              x:Class="KaraokeToolkit.App.Features.Settings.Integrations.McpIntegrationView"
              x:DataType="vm:McpIntegrationViewModel">
@@ -8,7 +9,7 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <TextBox Text="{Binding ExecutablePath, Mode=OneWay}" IsReadOnly="True"
                          AutomationProperties.Name="MCP executable path" ToolTip.Tip="{Binding ExecutablePath}"/>
-                <Button Grid.Column="1" Content="Copy Path" Click="CopyPath_Click"/>
+                <Button Grid.Column="1" Content="{x:Static shared:ButtonAction.CopyPath}" Click="CopyPath_Click"/>
             </Grid>
             <TextBlock Classes="fieldNote" Text="{Binding Availability}" IsVisible="{Binding IsMissing}"/>
             <Expander Header="Client configuration" HorizontalAlignment="Stretch">
@@ -17,7 +18,7 @@
                 <ComboBox ItemsSource="{Binding FileAccessModes}" SelectedItem="{Binding FileAccess}"/>
             </ui:FormField>
             <TextBlock Classes="fieldNote" Text="Read only permits checks and previews. Allow file changes also permits conversions and other file changes."/>
-            <Button Content="Copy Client Configuration" Click="CopyConfiguration_Click" HorizontalAlignment="Left"
+            <Button Content="{x:Static shared:ButtonAction.CopyConfiguration}" Click="CopyConfiguration_Click" HorizontalAlignment="Left"
                     ToolTip.Tip="Copy a generic mcpServers JSON entry. Add it to your client's MCP configuration, then reconnect or restart that client."/>
                     <TextBox Text="{Binding ConfigurationJson, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                              MaxHeight="220" FontFamily="{DynamicResource CodeFontFamily}" AutomationProperties.Name="MCP client configuration"/>

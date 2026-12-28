@@ -51,7 +51,7 @@
                                 <ui:FormField Classes="preference" Label="CUE sheet" Note="{Binding CueSheetPreview}">
                                     <TextBox Text="{Binding CueSheetName}"/>
                                 </ui:FormField>
-                                <Button Content="Reset output names" Command="{Binding ResetOutputNamesCommand}"/>
+                                <Button Content="{x:Static shared:ButtonAction.ResetNames}" Command="{Binding ResetOutputNamesCommand}"/>
                                 <Separator/>
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.Overwrite}">
                                     <ComboBox ItemsSource="{Binding OverwritePolicies}" SelectedIndex="{Binding Overwrite}"/>
@@ -126,7 +126,7 @@
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                     <TextBox Text="{Binding CdrdaoExecutablePath}" PlaceholderText="Use bundled cdrdao or system PATH"
                                              AutomationProperties.Name="{Binding Definitions.CdrdaoExecutablePath.Label}"/>
-                                    <Button Grid.Column="1" Content="{Binding Definitions.BrowseCdrdao.Label}" Click="BrowseCdrdao_Click" ToolTip.Tip="{Binding Definitions.BrowseCdrdao.Description}"/>
+                                    <Button Grid.Column="1" Content="{Binding Definitions.BrowseCdrdao.Action}" Click="BrowseCdrdao_Click" ToolTip.Tip="{Binding Definitions.BrowseCdrdao.Description}"/>
                                 </Grid>
                             </ui:FormField>
                             <TextBlock Classes="fieldNote" Text="{Binding Definitions.RipSharedSettings.Label}" ToolTip.Tip="{Binding Definitions.RipSharedSettings.Description}"/>
@@ -159,12 +159,12 @@
         </TabControl>
         <Border Grid.Row="2" Classes="windowFooter dialog">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-              <Button Content="{Binding Definitions.ResetDefaults.Label}" Click="ResetDefaults_Click" ToolTip.Tip="{Binding Definitions.ResetDefaults.Description}"/>
+              <Button Content="{Binding Definitions.ResetDefaults.Action}" Click="ResetDefaults_Click" ToolTip.Tip="{Binding Definitions.ResetDefaults.Description}"/>
           <shared:StatusBar Grid.Column="1" Message="{Binding Error}" Kind="{Binding StatusSeverity}" VerticalAlignment="Center"/>
           <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-              <Button Content="{Binding Definitions.Cancel.Label}" Click="Cancel_Click" IsCancel="True" MinWidth="85" ToolTip.Tip="{Binding Definitions.Cancel.Description}"/>
-              <Button Content="{Binding Definitions.Apply.Label}" Click="Apply_Click" IsEnabled="{Binding HasChanges}" MinWidth="85" ToolTip.Tip="{Binding Definitions.Apply.Description}"/>
-              <Button Content="{Binding Definitions.Save.Label}" Click="Save_Click" Classes="accent" MinWidth="85" ToolTip.Tip="{Binding Definitions.Save.Description}"/>
+              <Button Content="{Binding Definitions.Cancel.Action}" Click="Cancel_Click" IsCancel="True" MinWidth="85" ToolTip.Tip="{Binding Definitions.Cancel.Description}"/>
+              <Button Content="{Binding Definitions.Apply.Action}" Click="Apply_Click" IsEnabled="{Binding HasChanges}" MinWidth="85" ToolTip.Tip="{Binding Definitions.Apply.Description}"/>
+              <Button Content="{Binding Definitions.Save.Action}" Click="Save_Click" Classes="accent" MinWidth="85" ToolTip.Tip="{Binding Definitions.Save.Description}"/>
           </StackPanel>
           </Grid>
         </Border>

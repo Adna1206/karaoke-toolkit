@@ -51,7 +51,7 @@ public partial class MainViewModel
             LastReport = CompletionReport.FromConversion(RunTitle, result) with { ReportType = "Tagging Report" };
             ActivityLog.Complete(result);
             if (!result.Cancelled) RunProgress.MarkComplete();
-            Status = $"Tagging {(result.Cancelled ? "cancelled" : "finished")}: {result.Succeeded} updated, {result.Skipped} skipped, {result.Failed} failed.";
+            Status = $"Tagging {(result.Cancelled ? "stopped" : "finished")}: {result.Succeeded} updated, {result.Skipped} skipped, {result.Failed} failed.";
             StatusOutcome = RunStatusSummary.From(result);
             ActivityLog.AppendIssues(result.Files);
             ActivityLog.Add(Status);

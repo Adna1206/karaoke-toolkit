@@ -39,9 +39,10 @@
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
         <shared:StatusBar Message="{Binding Summary}" VerticalAlignment="Center"/>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-          <Button Content="Cancel operation" Click="Cancel_Click"/>
-          <Button Content="Apply choices" Classes.destructive="{Binding HasReplacements}"
-                  Classes.accent="{Binding !HasReplacements}" Click="Apply_Click"/>
+          <Button Content="{x:Static shared:ButtonAction.StopOperation}" Click="Cancel_Click"
+                  ToolTip.Tip="{x:Static shared:ButtonAction.StopHint}"/>
+          <Button Content="{x:Static shared:ButtonAction.ApplyChoices}" Classes.destructive="{Binding HasReplacements}"
+                  Classes.processing="{Binding !HasReplacements}" Click="Apply_Click"/>
         </StackPanel>
       </Grid>
     </Border>

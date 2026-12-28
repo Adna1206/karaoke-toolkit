@@ -30,25 +30,16 @@ actions. Add the `dialog` class when the footer sits inside an inset dialog
 grid. Ordinary labels and controls inherit Fluent typography. Use the shared
 heading, small-text, caption and code styles for their respective roles.
 Use `Shared.StatusBar` for footer messages with an icon. Bind `Message` and
-`Kind` to the current text and severity. The supported kinds are Info,
-Warning, Failure, Success and Paused. Paused uses an amber surface and a
-pause icon for pending and acknowledged pauses. Messages that exceed the available width
+`Kind` to the current text and severity. Info is neutral. Processing and
+Success share a green surface with a play symbol and check mark respectively.
+Paused uses an amber surface with a pause icon for pending and acknowledged
+pauses. Warning uses a triangle and Failure a red cross. Messages that exceed the available width
 scroll horizontally, pausing at each end. New messages start at the beginning.
 Put footer status and progress inside the footer divider. Place the progress
 bar to the right of its message using the shared `StatusProgressGap` and
 `StatusProgressWidth`.
 Use one status bar per window. Publish new feedback into its current message
 and severity instead of adding another bar.
-
-Use `Shared.Processing.OperationButtons` with the shared progress view.
-Keep the icon, visible label and accessible name together. Tooltips explain
-when a pause takes effect and what stopping preserves. Start and Resume
-use the accent color. Pause and Stop use neutral buttons. Show Resume as
-soon as a pause is requested. Apply the themed amber fill and track to both
-progress bars only when Core acknowledges the pause.
-The [Windows progress guidelines](https://learn.microsoft.com/en-us/windows/win32/uxguide/progress-bars)
-use Stop for work that keeps completed changes. Reserve Cancel for dismissing
-a preview or dialog without applying edits.
 
 Use a 16-DIP monochrome icon beside the label on main menu commands. Reuse
 the same geometry at 22 DIP next to the corresponding window heading.
@@ -61,6 +52,45 @@ after focused controls have had a chance to handle the key. Escape uses the
 normal window close path, including any close guards.
 Use `Shared.PromptDialog` for short app-owned prompts. Native pickers use the
 platform's layout and a task-specific title.
+
+## Button icons and processing colours
+
+Set the content of a native button to a [shared action](../../KaraokeToolkit.App/Shared/ButtonAction.cs),
+for example `Content="{x:Static shared:ButtonAction.Back}"` in XAML
+or `Content = ButtonAction.Cancel` in C#. The application template renders
+the icon and label together. The label supplies the accessible name unless
+the view gives a more specific one. Bind the whole action when it changes,
+as with Pause and Resume. Keep commands, click handlers and keyboard
+behaviour on the button. Text alone works for choices such as **Later**
+and **Skip all**.
+
+Use the [shared Refresh button](../../KaraokeToolkit.App/Shared/Controls/RefreshButton.cs)
+in preview headers and the disc drive picker. For example, use
+`<ui:RefreshButton Command="{Binding RefreshCommand}"/>` with the
+`Shared.Controls` namespace. Each view supplies its own command or click
+handler and controls when the button is enabled.
+
+| Action | Icon | Meaning |
+| --- | --- | --- |
+| Back | Left arrow | Return to the operation list through the usual navigation checks |
+| Refresh | Two circular arrows | Reload the preview or scan for drives |
+| Retry Failed | Single circular arrow | Run failed items again |
+| Cancel | Cross | Dismiss pending edits or cancel a scan |
+| Close | Window with a cross | Close this window |
+| Start and Resume | Play | Start the selected workflow or continue it |
+| Pause | Two bars | Request a pause at the next safe point |
+| Stop | Square | End the run and keep completed changes, including during overwrite review |
+
+Use `Shared.Processing.OperationButtons` with the shared progress view.
+Follow the [Windows progress guidelines](https://learn.microsoft.com/en-us/windows/win32/uxguide/progress-bars)
+when choosing Stop or Cancel. Explain what stopping preserves in the tooltip.
+Use the `processing` class for progress bars and buttons that start or
+resume work. The green palette follows the light or dark theme. Use neutral
+buttons for Back, Cancel, Refresh, Pause and Stop so the action that starts
+or resumes processing stands out. Use red for destructive confirmations and
+the system accent for ordinary selections. Show Resume immediately on a pause request.
+Both main bars turn amber only after the worker pauses. They return to
+green on resume and use neutral fills for stopped, warning or failed runs.
 
 ## Shared form fields
 
@@ -174,8 +204,10 @@ to the displayed source root where possible. Mark progress-only updates
 with `ShowInActivity = false` to update the bars without filling the table
 with repeated counts. Use `Skipped` and `Failed` with a reason for issues.
 
-The Group by Track ID preview binds the apply button's enabled state and accent
-class to `CanApply`, so Move and Copy use the same readiness cue.
+The shared preview footer supplies Back and the confirmation button.
+Bind `CanApply` to enable confirmation and supply `ApplyAction` when the
+default **Apply Changes** needs a more specific label. Group by Track ID
+switches between **Move items** and **Copy items** with the same readiness cue.
 
 ## Adding operations and settings
 

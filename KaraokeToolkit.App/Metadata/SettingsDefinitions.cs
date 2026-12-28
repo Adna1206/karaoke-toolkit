@@ -1,4 +1,5 @@
 using KaraokeToolkit.App.Services;
+using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Video;
 using KaraokeToolkit.Core.Audio;
@@ -145,14 +146,14 @@ public sealed class SettingsDefinitions
     public HelpDefinition RemoveExplorer { get; } = new("Remove", "Remove the Windows Explorer command for your account. Applies immediately.");
     public HelpDefinition ExplorerImmediate { get; } = new(
         "Applies immediately for your Windows account.", "Changes take effect immediately and work with a standard Windows account.");
-    public HelpDefinition BrowseCdrdao { get; } = new("Browse…", "Choose a local cdrdao executable file. Use Apply or OK to save the selected path.");
+    public ButtonDefinition BrowseCdrdao { get; } = new(ButtonAction.Browse, "Choose a local cdrdao executable file. Use Apply or OK to save the selected path.");
     public HelpDefinition RipSharedSettings { get; } = new(
         "Uses General, Encoding and ZIP Compression settings.", "General controls CUE/TXT and existing files. Encoding and ZIP Compression control track output.");
-    public HelpDefinition ResetDefaults { get; } = new(
-        "Reset to Defaults…", "Restore defaults after confirmation. Select Apply or OK to save them.");
-    public HelpDefinition Save { get; } = new("OK", "Save pending settings and close this window.");
-    public HelpDefinition Cancel { get; } = new("Cancel", "Close without saving pending changes. Settings already saved with Apply remain in effect.");
-    public HelpDefinition Apply { get; } = new("Apply", "Save pending settings and keep this window open.");
+    public ButtonDefinition ResetDefaults { get; } = new(
+        ButtonAction.ResetSettings, "Restore defaults after confirmation. Select Apply or OK to save them.");
+    public ButtonDefinition Save { get; } = new(ButtonAction.OK, "Save pending settings and close this window.");
+    public ButtonDefinition Cancel { get; } = new(ButtonAction.Cancel, "Close without saving pending changes. Settings already saved with Apply remain in effect.");
+    public ButtonDefinition Apply { get; } = new(ButtonAction.Apply, "Save pending settings and keep this window open.");
     public IReadOnlyList<SettingDefinition> All => Array.AsReadOnly<SettingDefinition>([
         MoveRecoveryVerification, WriteRecoveryVerification, FileCheckTiming, SaveResumableRun, CheckForInterruptedRunsOnStartup,
         Backdrop, CheckForUpdatesOnStartup, RememberInputFolder,

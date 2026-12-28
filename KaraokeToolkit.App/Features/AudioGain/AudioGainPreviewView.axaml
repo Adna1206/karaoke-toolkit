@@ -2,6 +2,7 @@
              xmlns:vm="using:KaraokeToolkit.App.Features.AudioGain" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews"
              x:Class="KaraokeToolkit.App.Features.AudioGain.AudioGainPreviewView" x:DataType="vm:AudioGainViewModel">
   <previews:OperationPreviewLayout Title="{Binding Title}" PreviewTitle="{Binding PreviewTitle}" SettingsWidth="240"
+                                 BackRequested="Back_Click" ApplyRequested="Apply_Click" CanApply="{Binding CanApply}"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}" Progress="{Binding PreviewProgress}"
                                  HasIssues="{Binding HasIssues}" IssuesTitle="Skipped items" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
@@ -28,7 +29,7 @@
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>
-      <Button Content="Refresh" Command="{Binding ScanCommand}"/>
+      <ui:RefreshButton Command="{Binding ScanCommand}"/>
     </previews:OperationPreviewLayout.PreviewActions>
     <previews:OperationPreviewLayout.PreviewContent>
       <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding CanScan}">
@@ -85,11 +86,5 @@
         </shared:TableView.Rows>
       </shared:TableView>
     </previews:OperationPreviewLayout.IssuesContent>
-    <previews:OperationPreviewLayout.FooterActions>
-      <StackPanel Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-        <Button Content="Back" Click="Back_Click" MinWidth="90"/>
-        <Button Content="Apply Changes" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}" MinWidth="110"/>
-      </StackPanel>
-    </previews:OperationPreviewLayout.FooterActions>
   </previews:OperationPreviewLayout>
 </UserControl>

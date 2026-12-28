@@ -34,7 +34,7 @@ public partial class MainViewModel
             run.StopProgress();
             LastReport = CompletionReport.FromConversion(title, result) with { ReportType = "Filename Rename Report" };
             ActivityLog.Complete(result);
-            Status = $"{(result.Cancelled ? "Rename cancelled" : "Rename finished")} · {result.Succeeded} renamed · {result.Skipped} skipped · {result.Failed} failed";
+            Status = $"{(result.Cancelled ? "Rename stopped" : "Rename finished")} · {result.Succeeded} renamed · {result.Skipped} skipped · {result.Failed} failed";
             StatusOutcome = RunStatusSummary.From(result);
             if (!result.Cancelled) RunProgress.MarkComplete();
             ActivityLog.AppendIssues(result.Files);
@@ -42,7 +42,7 @@ public partial class MainViewModel
         }
         catch (OperationCanceledException)
         {
-            Status = "Rename cancelled.";
+            Status = "Rename stopped.";
             StatusOutcome = RunStatus.Neutral;
         }
         catch (Exception error)

@@ -57,7 +57,7 @@ internal static class PromptDialog
             });
         }
 
-        var cancel = new Button { Content = "Cancel" };
+        var cancel = new Button { Content = ButtonAction.Cancel };
         var confirm = new Button { Content = action, Classes = { destructive ? "destructive" : "accent" } };
         var dialog = Create(heading, body, width, DialogArtwork.Warning, destructive, cancel, confirm);
         cancel.Click += (_, _) => dialog.Close(false);

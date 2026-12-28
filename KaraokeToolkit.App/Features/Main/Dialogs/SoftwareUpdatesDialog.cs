@@ -16,7 +16,7 @@ internal static class SoftwareUpdatesDialog
         var status = PromptDialog.Message("Looking for a newer version…");
         var progress = new ProgressBar { IsIndeterminate = true };
         var updateButton = new Button { Content = "Update", Classes = { "accent" }, MinWidth = 85, IsVisible = false };
-        var close = new Button { Content = "Close", MinWidth = 85 };
+        var close = new Button { Content = ButtonAction.Close, MinWidth = 85 };
         var dialog = PromptDialog.Create("Software updates", CreateUpdateStatus(status, progress), 480,
             DialogArtwork.Update, false, close, updateButton);
         close.Click += (_, _) => dialog.Close();

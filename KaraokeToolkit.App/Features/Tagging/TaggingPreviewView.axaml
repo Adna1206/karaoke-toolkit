@@ -2,6 +2,7 @@
         xmlns:vm="using:KaraokeToolkit.App.Features.Tagging" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:previews="using:KaraokeToolkit.App.Shared.Previews" x:Class="KaraokeToolkit.App.Features.Tagging.TaggingPreviewView"
         x:DataType="vm:TaggingViewModel">
   <previews:OperationPreviewLayout Title="Tag Karaoke Files" PreviewTitle="Tag preview" IssuesTitle="Skipped items"
+                                 BackRequested="Back_Click" ApplyRequested="Apply_Click" CanApply="{Binding CanApply}"
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
@@ -18,7 +19,7 @@
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>
-      <Button Content="Refresh" Command="{Binding PreviewCommand}"/>
+      <ui:RefreshButton Command="{Binding PreviewCommand}"/>
     </previews:OperationPreviewLayout.PreviewActions>
     <previews:OperationPreviewLayout.PreviewContent>
       <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding CanPreview}">
@@ -78,11 +79,5 @@
         </shared:TableView.Rows>
       </shared:TableView>
     </previews:OperationPreviewLayout.IssuesContent>
-    <previews:OperationPreviewLayout.FooterActions>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-        <Button Content="Back" Click="Back_Click" MinWidth="90"/>
-        <Button Content="Apply Changes" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}" Click="Apply_Click" MinWidth="110"/>
-      </StackPanel>
-    </previews:OperationPreviewLayout.FooterActions>
   </previews:OperationPreviewLayout>
 </UserControl>

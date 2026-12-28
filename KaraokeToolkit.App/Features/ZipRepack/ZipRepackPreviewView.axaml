@@ -4,6 +4,7 @@
              xmlns:previews="using:KaraokeToolkit.App.Shared.Previews"
              x:Class="KaraokeToolkit.App.Features.ZipRepack.ZipRepackPreviewView" x:DataType="vm:ZipRepackViewModel">
   <previews:OperationPreviewLayout Title="Repack ZIP" PreviewTitle="ZIP files"
+      BackRequested="Back_Click" ApplyRequested="Apply_Click" CanApply="{Binding CanApply}" ApplyAction="{x:Static shared:ButtonAction.Repack}"
       IssuesTitle="Inside the selected ZIP" HasIssues="{Binding HasContents}" Selection="{Binding Selection}"
       Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}" Progress="{Binding Progress}">
     <previews:OperationPreviewLayout.SettingsContent>
@@ -25,7 +26,7 @@
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>
-      <Button Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}"/>
+      <ui:RefreshButton Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}"/>
     </previews:OperationPreviewLayout.PreviewActions>
     <previews:OperationPreviewLayout.PreviewContent>
       <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding !IsBusy}">
@@ -77,11 +78,5 @@
         </shared:TableView.Rows>
       </shared:TableView>
     </previews:OperationPreviewLayout.IssuesContent>
-    <previews:OperationPreviewLayout.FooterActions>
-      <StackPanel Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-        <Button Content="Back" Click="Back_Click"/>
-        <Button Content="Repack ZIPs" Click="Apply_Click" Classes.accent="{Binding CanApply}" IsEnabled="{Binding CanApply}"/>
-      </StackPanel>
-    </previews:OperationPreviewLayout.FooterActions>
   </previews:OperationPreviewLayout>
 </UserControl>

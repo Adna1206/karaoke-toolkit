@@ -48,7 +48,7 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
     [ObservableProperty] public partial string? CustomRangeSeparator { get; set; } = " - ";
     [ObservableProperty] public partial int IdSeparatorStyle { get; set; }
     [ObservableProperty] public partial decimal? MinimumIdDigits { get; set; } = 0;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ApplyLabel))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ApplyAction))]
     public partial bool Move { get; set; } = true;
     [ObservableProperty] public partial StatusKind StatusSeverity { get; set; }
     [ObservableProperty] public partial string Status { get; set; } = "";
@@ -91,7 +91,7 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
     public bool UsesTrailingDigits => GroupingMode == 0;
     public bool UsesRanges => GroupingMode == 1;
     public bool UsesCustomRangeSeparator => RangeSeparatorStyle == 2;
-    public string ApplyLabel => Move ? "Move items" : "Copy items";
+    public ButtonAction ApplyAction => Move ? ButtonAction.MoveItems : ButtonAction.CopyItems;
     public bool HasIssues => Issues.Count > 0;
     public override bool CanApply => submission != null && Selection.SelectedCount > 0;
     private bool hasEdits;

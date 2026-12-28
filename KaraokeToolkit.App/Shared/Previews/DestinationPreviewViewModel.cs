@@ -12,7 +12,7 @@ public abstract partial class DestinationPreviewViewModel : SelectablePreviewVie
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ToggleTreeExpansionCommand))]
     public partial IReadOnlyList<DestinationPreviewNode> Tree { get; private set; } = [];
 
-    public string TreeExpansionLabel => expandedAll ? "Collapse all" : "Expand all";
+    public ButtonAction TreeExpansionAction => expandedAll ? ButtonAction.CollapseAll : ButtonAction.ExpandAll;
     private bool CanToggleTreeExpansion => Tree.Any(node => node.Children.Count > 0);
 
     protected void SetTree(IReadOnlyList<DestinationPreviewNode> tree, IEnumerable<string> approvalKeys)
@@ -21,7 +21,7 @@ public abstract partial class DestinationPreviewViewModel : SelectablePreviewVie
         foreach (var node in tree) node.SetApproval(Selection);
         Tree = tree;
         expandedAll = false;
-        OnPropertyChanged(nameof(TreeExpansionLabel));
+        OnPropertyChanged(nameof(TreeExpansionAction));
     }
 
     [RelayCommand(CanExecute = nameof(CanToggleTreeExpansion))]
@@ -29,6 +29,6 @@ public abstract partial class DestinationPreviewViewModel : SelectablePreviewVie
     {
         expandedAll = !expandedAll;
         foreach (var node in Tree) node.SetExpanded(expandedAll);
-        OnPropertyChanged(nameof(TreeExpansionLabel));
+        OnPropertyChanged(nameof(TreeExpansionAction));
     }
 }

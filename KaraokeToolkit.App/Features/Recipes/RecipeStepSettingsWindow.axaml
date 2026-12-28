@@ -85,8 +85,8 @@
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
      <shared:StatusBar Message="{Binding Error}" Kind="Failure" VerticalAlignment="Center"/>
      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
-      <Button Content="Cancel" Click="Cancel_Click"/>
-      <Button Content="Apply to step" Classes="accent" Click="Save_Click"/>
+      <Button Content="{x:Static shared:ButtonAction.Cancel}" Click="Cancel_Click"/>
+      <Button Content="{x:Static shared:ButtonAction.ApplyStep}" Classes="accent" Click="Save_Click"/>
      </StackPanel>
     </Grid>
   </Border>
