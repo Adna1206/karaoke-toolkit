@@ -94,7 +94,7 @@
       <StackPanel Spacing="8" IsVisible="{Binding NeedsSource}">
        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <TextBlock Text="{Binding SourceLabel}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-        <Button Grid.Column="1" Content="Clear" Command="{Binding ClearInputsCommand}" Padding="10,4"
+        <Button Grid.Column="1" Content="{x:Static shared:ButtonAction.Clear}" Command="{Binding ClearInputsCommand}" Padding="10,4"
                 AutomationProperties.Name="Clear selected files and folders"/>
        </Grid>
        <TextBox Text="{Binding FolderPath}" IsEnabled="{Binding CanChooseSource}" PlaceholderText="Choose a source or type a path…"
@@ -126,8 +126,14 @@
      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
       <Button Content="{x:Static shared:ButtonAction.Recover}" Command="{Binding CheckRecoveryCommand}" IsVisible="{Binding ShowRecoverButton}"
               IsEnabled="{Binding CanEdit}" ToolTip.Tip="{Binding RecoveryMessage}"/>
-      <Button Content="{x:Static shared:ButtonAction.Report}" Click="Results_Click"
-              IsVisible="{Binding CanViewReport, FallbackValue=False}"/>
+      <Button Content="{x:Static shared:ButtonAction.Report}" Click="Results_Click">
+       <Button.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}" FallbackValue="False">
+         <Binding Path="ShowProgress"/>
+         <Binding Path="CanViewReport"/>
+        </MultiBinding>
+       </Button.IsVisible>
+      </Button>
       <Button Content="{x:Static shared:ButtonAction.Back}" Click="Back_Click" MinWidth="90"
               IsVisible="{Binding ShowProgress, FallbackValue=False}"/>
       <processing:OperationButtons Progress="{Binding RunProgress}" IsVisible="{Binding ShowOperationButtons}"

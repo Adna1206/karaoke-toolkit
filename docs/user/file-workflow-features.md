@@ -407,8 +407,9 @@ ZIP/BIN that was already deleted successfully. A retry's report describes that a
 
 Reports are in memory until saved. Starting another operation replaces the prior report;
 automatic report history is not included. The **View Last Run Report…** footer button
-appears when a report is available and the window is idle. The same command stays
-visible in **File** and is disabled until it can be used.
+appears only on the run screen when a report is available and the window is idle.
+From Home, use **File → View Last Run Report…**. The menu command stays
+disabled until it can be used.
 Restoration is available separately under **Validation & Reports**, including after
 reopening the app.
 

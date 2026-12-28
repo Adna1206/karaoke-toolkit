@@ -13,6 +13,7 @@ public sealed record ButtonAction(string Label, string Path, double IconSize = 1
 
     public static ButtonAction Back { get; } = new("Back", "M 8,0 L 9.4,1.4 3.8,7 H 16 V 9 H 3.8 L 9.4,14.6 8,16 0,8 Z");
     public static ButtonAction Cancel { get; } = new("Cancel", "M 1.4,0 L 6,4.6 10.6,0 12,1.4 7.4,6 12,10.6 10.6,12 6,7.4 1.4,12 0,10.6 4.6,6 0,1.4 Z", 12);
+    public static ButtonAction Clear { get; } = Cancel with { Label = "Clear" };
     public static ButtonAction CancelDownload { get; } = Cancel with { Label = "Cancel download" };
     public static ButtonAction CancelScan { get; } = Cancel with { Label = "Cancel scan" };
     public static ButtonAction Close { get; } = new("Close",
