@@ -114,13 +114,23 @@ public sealed partial class QuarantineService
     }
 
     private sealed record MovePath(string Original, string Destination, string Hash);
-    private static MovePath[] Resolve(string manifestPath, QuarantineManifest manifest)
+    /// <summary>The root containing both the Damaged batch and its original file paths.</summary>
+    public static string RestoreRoot(string manifestPath)
     {
         string directory = Path.GetDirectoryName(Path.GetFullPath(manifestPath))!;
         string damaged = Path.GetDirectoryName(directory)!;
-        string root = Path.GetDirectoryName(damaged)!;
-        if (Path.GetFileName(manifestPath) != "manifest.json" || !Path.GetFileName(damaged).Equals("Damaged", StringComparison.OrdinalIgnoreCase) ||
-            manifest.Version != 1 || manifest.Entries == null || manifest.Entries.Length == 0)
+        if (Path.GetFileName(manifestPath) != "manifest.json" ||
+            !string.Equals(Path.GetFileName(damaged), "Damaged", StringComparison.OrdinalIgnoreCase) ||
+            Path.GetDirectoryName(damaged) is not { } root)
+            throw new IOException("Invalid Damaged manifest.");
+        return root;
+    }
+
+    private static MovePath[] Resolve(string manifestPath, QuarantineManifest manifest)
+    {
+        string root = RestoreRoot(manifestPath);
+        string directory = Path.GetDirectoryName(Path.GetFullPath(manifestPath))!;
+        if (manifest.Version != 1 || manifest.Entries == null || manifest.Entries.Length == 0)
             throw new IOException("Invalid Damaged manifest.");
         RunSession.CheckPlainPath(directory);
         var result = new List<MovePath>();

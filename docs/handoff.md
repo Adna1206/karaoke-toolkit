@@ -1,29 +1,61 @@
 # Current handoff
 
-2026-12-14 · `feature/filename-cleanup-preview` · base `0c87d8c` · version 2026.12.1.
+2026-12-28 · `feature/pause-resume` · base `2b9285f` · version 2026.12.1.
+The four local topic branches shared this base. Their work is consolidated
+on `feature/pause-resume` for integration into `master`.
 
-## Clean Up Filenames
-
-Core, App, CLI, MCP, test and documentation changes add
-[configurable filename cleanup](user/file-workflow-features.md#clean-up-filenames).
-The desktop saves applied rules and uses the shared selectable rename preview.
-Configured standalone runs and explicit files use approved move recovery.
-Recipes retain folder transactions. Existing unattended folder jobs without
-cleanup settings retain legacy naming. See [operation contracts](development/operations.md#clean-up-filenames).
+- [Desktop processing](user/file-workflow-features.md#pause-and-resume) uses
+  [shared progress controls](development/app-structure.md) for regular runs,
+  retries, recipes and recovery. **Resume** withdraws a pending pause or
+  continues a paused run. Both bars turn amber at a safe point, and elapsed
+  time and estimates exclude the pause. **Stop** keeps completed changes.
+  Previews, disc capture and quarantine use separate controls.
+- [Folder reservations](user/crash-recovery.md#multiple-windows) in Core now
+  coordinate the desktop, CLI and MCP. Overlapping inputs and destinations
+  block the second start, including plans and validation. The desktop keeps
+  its reservation through preview, pauses and overwrite review. A recipe
+  holds its folders through all steps. Clients must share a local temporary
+  lock directory. Separate computers and other programs are outside its scope.
+- **File → Recover interrupted runs…** lists jobs independently, disables
+  unsafe resumes and rechecks the selected record and saved folders. The CLI
+  and MCP use the same recovery reservation. Conversion batches retain journal
+  locks for queued folders and restored recipe steps.
+- [Repack ZIP](user/file-workflow-features.md#repack-zip) has a member preview,
+  replace and copy options, preferences and recipe support.
+  `zip.rename-repack-members` defaults on for new settings. Saved steps and
+  journals without the flag keep the old naming behavior.
+- Windows caption buttons match the 36-DIP main title bar. Dialogs keep
+  30 DIP. [Editable dropdowns](development/ui-definitions.md#shared-form-fields)
+  use centered text and symmetric padding.
+- [Agent guidance](../AGENTS.md) covers shared folder reservations and
+  [artifact cleanup](distribution/artifacts.md#cleanup-after-a-task) before handoff.
 
 ## Windows verification
 
 ```powershell
 $env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
-dotnet test KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj -c Release --no-restore -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=CleanupPreviewTests --filter 'FullyQualifiedName~FilenameRenameWorkflowTests|FullyQualifiedName~FilenameRenameServiceTests'
-dotnet test KaraokeToolkit.Tests/KaraokeToolkit.Tests.csproj -c Release --no-build -m:1 -p:UsedAvaloniaProducts= -p:ArtifactBuildName=CleanupPreviewTests --filter 'FullyQualifiedName~Cleanup|FullyQualifiedName~FilenameRename|FullyQualifiedName~DefinitionTests|FullyQualifiedName~GuiWorkflowTests|FullyQualifiedName~FileOperations|FullyQualifiedName~Recovery|FullyQualifiedName~Recipes|FullyQualifiedName~CliWorkflowTests|FullyQualifiedName~McpTests|FullyQualifiedName~OperationContract|FullyQualifiedName~SettingsTests'
+$env:DOTNET_CLI_USE_MSBUILD_SERVER='0'
+.\scripts\Test.ps1 -NoRestore
+git diff --cached --check
 ```
 
-22 focused tests passed. All 397 tests in the broader run passed with local
-test-host access after sandbox journal writes were denied. Diff and local
-documentation link checks passed. No live GUI or non-Windows verification.
+The integration run passed all 1,132 tests with local recovery-index access
+and no skips (.NET 10). The staged diff passed the whitespace check.
+Real CLI and stdio MCP child processes checked cross-process
+conflicts and retry after release. A paused desktop recovery blocked both
+adapters from resuming its job while MCP completed an independent recovery.
+Other tests covered cancellation, saved destinations, damaged records and
+process termination with another conversion queued. An earlier Windows
+settings replacement failure and an FFprobe stall did not recur.
 
-## Next check
+Headless Avalonia verified the overlap warning, retry after release, light and
+dark recovery dialogs, same-folder selection and scrolling through 24 jobs.
+Earlier checks covered pause controls, both ZIP previews and 24 repacked ZIPs.
+Checked the diff and local documentation links.
+After `.\scripts\Clean-Artifacts.ps1 -WhatIf` and `.\scripts\Clean-Artifacts.ps1`,
+removed verified temporary builds, probes, fixtures and superseded reports.
+Kept screenshots in `artifacts/overlap/`, `artifacts/pause/` and
+`artifacts/highlight/`, the latest passing TRX and the runtime cache.
 
-Try the cleanup panel at a small window size. Check the highlighted name,
-paired selection and ZIP member rows before applying.
+Next optional check is native Windows layout at fractional display scaling.
+Other platforms and physical disc hardware remain unverified.

@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.DiscRipping;
+using KaraokeToolkit.Core.Recovery;
 namespace KaraokeToolkit.App.Features.DiscRipping;
 
 public partial class RipTrackViewModel(DiscTrack track) : ObservableObject
@@ -25,6 +26,7 @@ public partial class DiscRipViewModel : ViewModelBase, IBusyViewModel
     private readonly Func<OutputConflict, CancellationToken, Task<ConflictDecision>>? resolve;
     private readonly ResolveOutputConflicts? resolveConflicts;
     private CancellationTokenSource? cancellation;
+    internal OperationFolderAccess FolderAccess { get => field ??= new(new()); init; }
     public ConversionResult? Result { get; private set; }
     public ObservableCollection<OpticalDisc> Drives { get; } = new();
     public ObservableCollection<RipTrackViewModel> Tracks { get; } = new();
@@ -96,11 +98,18 @@ public partial class DiscRipViewModel : ViewModelBase, IBusyViewModel
         using var source = new CancellationTokenSource(); cancellation = source;
         try
         {
+            string destination = Destination;
+            using var folders = await FolderAccess.ReserveForDialogAsync([destination], warning =>
+            {
+                StatusSeverity = StatusKind.Warning;
+                Status = warning;
+            });
+            if (folders == null) return;
             bool accepting = true;
             var reporter = new Progress<ConversionProgress>(p => { if (accepting) { Progress = p.FilePercent; Status = p.Message; } });
             try
             {
-                Result = await new DiscRipService(reader).RunAsync(new(SelectedDrive!, Tracks.Where(t => t.Selected).Select(t => t.Track.Number).ToArray(), Destination, DiscName, (RipFormat)Format, options), policy, reporter, source.Token, resolve, resolveConflicts);
+                Result = await new DiscRipService(reader).RunAsync(new(SelectedDrive!, Tracks.Where(t => t.Selected).Select(t => t.Track.Number).ToArray(), destination, DiscName, (RipFormat)Format, options), policy, reporter, source.Token, resolve, resolveConflicts);
             }
             finally { accepting = false; }
             StatusSeverity = Result.Failed > 0 ? StatusKind.Failure

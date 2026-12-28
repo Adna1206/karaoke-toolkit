@@ -1,3 +1,4 @@
+using KaraokeToolkit.App.Shared.Processing;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -49,7 +50,7 @@ public partial class MainViewModel
             finally { run.StopProgress(); }
             LastReport = CompletionReport.FromConversion(RunTitle, result) with { ReportType = "Tagging Report" };
             ActivityLog.Complete(result);
-            if (!result.Cancelled) Progress = TotalProgress = 100;
+            if (!result.Cancelled) RunProgress.MarkComplete();
             Status = $"Tagging {(result.Cancelled ? "cancelled" : "finished")}: {result.Succeeded} updated, {result.Skipped} skipped, {result.Failed} failed.";
             StatusOutcome = RunStatusSummary.From(result);
             ActivityLog.AppendIssues(result.Files);
@@ -60,11 +61,6 @@ public partial class MainViewModel
             StatusOutcome = RunStatus.Failure; Status = "Tagging stopped: " + error.Message;
             if (ShowProgress) LastReport = new("Tag Karaoke Files", DateTimeOffset.Now, false, [new ReportEntry(FolderPath, "Failed", error.Message, [])]) { ReportType = "Tagging Report" };
         }
-        finally
-        {
-            EndRun(run);
-            try { RecoveryAvailable = recovery.Find().Count > 0; RecoveryMessage = RecoveryAvailable ? "An interrupted workflow remains. Use Recover to review it." : ""; }
-            catch { /* Keep the tagging outcome visible. */ }
-        }
+        finally { await FinishFileRunAsync(run); }
     }
 }

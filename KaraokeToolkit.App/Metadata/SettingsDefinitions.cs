@@ -80,6 +80,10 @@ public sealed class SettingsDefinitions
         "NamingFormat", "Legacy naming format", "Legacy naming format",
         "Naming template saved for older setups.",
         SettingCategory.Legacy);
+    public SettingDefinition RenameRepackMembers { get; } = new(
+        "RenameRepackMembers", "Rename audio and CDG when repacking", "Match the output ZIP name when there is one audio file and one CDG.",
+        "Keep folders, extensions and extra files. ZIPs with multiple tracks keep their internal names.",
+        SettingCategory.Archives);
     public ChoiceSettingDefinition<string> Algorithm { get; } = new(
         "ZipAlgorithm", "ZIP algorithm:", "Deflate is recommended for legacy players.",
         "Choose how ZIPs are compressed. Use Deflate for the widest support on older karaoke players.",
@@ -152,6 +156,6 @@ public sealed class SettingsDefinitions
     public IReadOnlyList<SettingDefinition> All => Array.AsReadOnly<SettingDefinition>([
         MoveRecoveryVerification, WriteRecoveryVerification, FileCheckTiming, SaveResumableRun, CheckForInterruptedRunsOnStartup,
         Backdrop, CheckForUpdatesOnStartup, RememberInputFolder,
-        Theme, RecurseFolders, IgnoreLeadingTheForFileOrganization, DeleteOriginals, ValidateBeforeConversion, AutoCreateCueText, Overwrite, NamingFormat, Algorithm, CompressionLevel, Encoder, Bitrate, ExperimentalDiscRipping, CdrdaoExecutablePath, VideoContainer, VideoResolution, VideoGraphicsSmoothing, VideoFrameRate, VideoBitrateKbps, VideoAudioMatchSourceBitrate, VideoAudioBitrateKbps
+        Theme, RecurseFolders, IgnoreLeadingTheForFileOrganization, DeleteOriginals, ValidateBeforeConversion, AutoCreateCueText, Overwrite, NamingFormat, RenameRepackMembers, Algorithm, CompressionLevel, Encoder, Bitrate, ExperimentalDiscRipping, CdrdaoExecutablePath, VideoContainer, VideoResolution, VideoGraphicsSmoothing, VideoFrameRate, VideoBitrateKbps, VideoAudioMatchSourceBitrate, VideoAudioBitrateKbps
     ]);
 }

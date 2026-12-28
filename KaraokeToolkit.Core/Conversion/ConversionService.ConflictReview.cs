@@ -5,12 +5,15 @@ namespace KaraokeToolkit.Core.Conversion;
 
 public sealed partial class ConversionService
 {
-    public Task<ConversionResult> ResumeWithConflictReviewAsync(RecoveryJob job, ResolveOutputConflicts resolve,
-        IProgress<ConversionProgress>? progress = null, CancellationToken token = default) =>
-        RunWithConflictReviewAsync([job], resolve, progress, token, freshSelection: false);
+    public async Task<ConversionResult> ResumeWithConflictReviewAsync(RecoveryJob job, ResolveOutputConflicts resolve,
+        IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
+    {
+        using var leases = new ConversionBatchLeases();
+        return await RunWithConflictReviewAsync([job], resolve, progress, token, leases, freshSelection: false);
+    }
 
     internal async Task<ConversionResult> RunWithConflictReviewAsync(IReadOnlyList<RecoveryJob> jobs, ResolveOutputConflicts resolve,
-        IProgress<ConversionProgress>? progress, CancellationToken token, bool freshSelection = true)
+        IProgress<ConversionProgress>? progress, CancellationToken token, ConversionBatchLeases leases, bool freshSelection = true)
     {
         var watch = Stopwatch.StartNew();
         var reviews = jobs.Select(job => new ConversionConflictReview(Path.GetDirectoryName(job.JournalPath)!)).ToArray();
@@ -26,7 +29,7 @@ public sealed partial class ConversionService
             }
             try
             {
-                outcomes[i] = await ResumePassAsync(jobs[i], Reporter(i), token, null, reviews[i], freshSelection);
+                outcomes[i] = await ResumePassAsync(jobs[i], Reporter(i), token, null, reviews[i], freshSelection, leases);
                 if (outcomes[i]!.Cancelled)
                 {
                     cancelled = true;
@@ -54,19 +57,19 @@ public sealed partial class ConversionService
             if (cancelled)
             {
                 if (outcomes[i] != null || freshSelection)
-                    FinishIfPending(jobs[i]);
+                    FinishIfPending(jobs[i], leases);
                 continue;
             }
             if (!reviews[i].HasPendingWork) continue;
             reviews[i].IsApplying = true;
             try
             {
-                outcomes[i] = await ResumePassAsync(jobs[i], Reporter(i), token, null, reviews[i], freshSelection);
+                outcomes[i] = await ResumePassAsync(jobs[i], Reporter(i), token, null, reviews[i], freshSelection, leases);
                 cancelled = outcomes[i]!.Cancelled;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                FinishIfPending(jobs[i]);
+                FinishIfPending(jobs[i], leases);
                 cancelled = true;
             }
         }
@@ -91,10 +94,10 @@ public sealed partial class ConversionService
         });
     }
 
-    private void FinishIfPending(RecoveryJob job)
+    private void FinishIfPending(RecoveryJob job, ConversionBatchLeases leases)
     {
         if (!File.Exists(job.JournalPath)) return;
-        using var run = new RunSession(recovery, job.JournalPath);
+        using var run = new RunSession(recovery, job.JournalPath, leases);
         run.ThrowIfUnresolved();
         run.Finish();
     }

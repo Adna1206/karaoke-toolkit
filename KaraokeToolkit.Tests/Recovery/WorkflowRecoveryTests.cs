@@ -13,16 +13,34 @@ namespace KaraokeToolkit.Tests.Recovery;
 /// <remarks>Process cases stop at worker-signalled boundaries; lock cases exercise Windows sharing semantics.</remarks>
 public class WorkflowRecoveryTests
 {
+    // The release must start before the retry window. A saturated test host can otherwise
+    // keep the work queued on the thread pool longer than the entire simulated lock.
+    private static void WithBriefReaderLock(string path, System.Action action)
+    {
+        using var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var ready = new ManualResetEventSlim();
+        var release = new Thread(() =>
+        {
+            ready.Set();
+            Thread.Sleep(60);
+            reader.Dispose();
+        }) { IsBackground = true };
+        release.Start();
+        try
+        {
+            Assert.True(ready.Wait(TimeSpan.FromSeconds(5)));
+            action();
+        }
+        finally { release.Join(); }
+    }
+
     [Fact]
-    public async Task RecoveryIndexDeletionSurvivesBriefWindowsReaderLock()
+    public void RecoveryIndexDeletionSurvivesBriefWindowsReaderLock()
     {
         if (!OperatingSystem.IsWindows()) return;
         string path = Path.Combine(TestMediaFixture.NewFolder(), "index.json");
         DurableJson.Write(path, "journal path");
-        var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var release = Task.Run(() => { Thread.Sleep(60); reader.Dispose(); });
-        try { DurableJson.Delete(path); }
-        finally { await release; reader.Dispose(); }
+        WithBriefReaderLock(path, () => DurableJson.Delete(path));
         Assert.False(File.Exists(path));
     }
 
@@ -38,15 +56,12 @@ public class WorkflowRecoveryTests
     }
 
     [Fact]
-    public async Task CheckpointReplacementSurvivesBriefWindowsReaderLock()
+    public void CheckpointReplacementSurvivesBriefWindowsReaderLock()
     {
         if (!OperatingSystem.IsWindows()) return;
         string path = Path.Combine(TestMediaFixture.NewFolder(), "checkpoint.json");
         DurableJson.Write(path, "original");
-        var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var release = Task.Run(() => { Thread.Sleep(60); reader.Dispose(); });
-        try { DurableJson.Write(path, "updated"); }
-        finally { await release; reader.Dispose(); }
+        WithBriefReaderLock(path, () => DurableJson.Write(path, "updated"));
         Assert.Equal("\"updated\"", File.ReadAllText(path)); Assert.False(File.Exists(path + ".tmp"));
     }
 

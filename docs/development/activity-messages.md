@@ -22,6 +22,9 @@ counts. Routine successes go in the totals and report. Use fictional catalogue
 prefixes in examples, such as `Processing: Disc 1/ABC-12345.zip`.
 
 The elapsed time below the activity table updates once a second during a run.
+Once a worker acknowledges a pause, elapsed time and rate estimates freeze.
+Sampling resumes on the same active clock, excluding all paused intervals.
+Pause and resume feedback stays in the footer.
 Each activity row keeps the elapsed time when the desktop records the event.
 The count beside elapsed time shows items found during discovery or preparation,
 then shows completed items out of the batch total. It follows the operation's

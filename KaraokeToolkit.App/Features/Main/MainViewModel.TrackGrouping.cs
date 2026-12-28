@@ -1,8 +1,8 @@
+using KaraokeToolkit.App.Shared.Processing;
 using KaraokeToolkit.App.Features.TrackGrouping;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
 using System;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -13,8 +13,9 @@ public partial class MainViewModel
     internal Func<TrackGroupingViewModel, Task<TrackGroupingSubmission?>>? ConfigureTrackGroupingAsync { get; set; }
     internal Func<Task<string?>>? PickTrackGroupingDestinationAsync { get; set; }
 
-    private async Task RunTrackGroupingAsync(RecoveryJob? job = null)
+    private async Task RunTrackGroupingAsync(RecoveryReservation? reservation = null, OperationFolderLease? folders = null)
     {
+        var job = reservation?.Current;
         const string title = "Group by Track ID";
         ProcessingRun? run = null;
         try
@@ -22,9 +23,6 @@ public partial class MainViewModel
             TrackGroupingSubmission? submission = null;
             if (job == null)
             {
-                foreach (string input in CurrentInputs)
-                    if (await CheckForRecoveryAsync(Directory.Exists(input) ? input : Path.GetDirectoryName(Path.GetFullPath(input))!))
-                        return;
                 IsBusy = true;
                 if (ConfigureTrackGroupingAsync == null) throw new InvalidOperationException("The grouping preview is unavailable.");
                 var preview = new TrackGroupingViewModel(CurrentInputs);
@@ -38,6 +36,8 @@ public partial class MainViewModel
                 }
                 submission = await ConfigureTrackGroupingAsync(preview);
                 if (submission == null) return;
+                if (!submission.Request.Grouping.UseSelectedFolderRoots &&
+                    !await IncludeDestinationAsync(folders!, submission.Request.OutputFolder)) return;
             }
             else
             {
@@ -61,8 +61,8 @@ public partial class MainViewModel
                 {
                     RecoveryVerification = submission.Request.Grouping.Move ? MoveRecoveryVerification : RecoveryVerification,
                     SaveResumableRun = SaveResumableRun, CheckTiming = CheckTiming
-                }, submission.Plan, run.Progress, run.Token)
-                : await Task.Run(() => service.ResumeAsync(job.JournalPath, run.Progress, run.Token));
+                }, submission.Plan, run.Progress, run.Token, folders)
+                : await service.ResumeReservedAsync(reservation!, run.Progress, run.Token);
             run.StopProgress();
             LastReport = result.Report with { Operation = title, ReportType = "Track Grouping Report" };
             ActivityLog.Complete(result);
@@ -71,7 +71,7 @@ public partial class MainViewModel
             int failed = result.Report.Entries.Count(entry => entry.Status is "Failed" or "Blocked");
             Status = $"{(result.Report.Cancelled ? "Grouping cancelled" : "Grouping finished")} · {completed} completed · {skipped} skipped · {failed} failed";
             StatusOutcome = RunStatusSummary.From(result.Report.Cancelled, completed, failed, skipped);
-            if (!result.Report.Cancelled && failed == 0) Progress = TotalProgress = 100;
+            if (!result.Report.Cancelled && failed == 0) RunProgress.MarkComplete();
             ActivityLog.AppendReportEntries(result.Report.Entries);
             ActivityLog.Add(Status);
         }
@@ -87,15 +87,6 @@ public partial class MainViewModel
             if (run != null)
                 LastReport = new(title, DateTimeOffset.Now, false, [new(FolderPath, "Failed", error.Message, [])]) { ReportType = "Track Grouping Report" };
         }
-        finally
-        {
-            EndRun(run);
-            try
-            {
-                RecoveryAvailable = recovery.Find().Count > 0;
-                RecoveryMessage = RecoveryAvailable ? "An interrupted run remains. Use Recover to review it." : "";
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
+        finally { await FinishFileRunAsync(run); }
     }
 }

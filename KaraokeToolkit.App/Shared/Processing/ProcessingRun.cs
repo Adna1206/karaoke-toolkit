@@ -2,13 +2,15 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.Execution;
 
-namespace KaraokeToolkit.App.Features.Main;
+namespace KaraokeToolkit.App.Shared.Processing;
 
-/// <summary>Owns one run's cancellation, elapsed clock and UI-dispatched progress.</summary>
+/// <summary>Owns one run's pause, cancellation, active clock and UI-dispatched progress.</summary>
 internal sealed class ProcessingRun : IDisposable
 {
     private readonly CancellationTokenSource cancellation = new();
+    private readonly OperationPause pause;
     private readonly object gate = new();
     private readonly TimeProvider clock;
     private readonly long startedAt;
@@ -17,21 +19,21 @@ internal sealed class ProcessingRun : IDisposable
     private readonly Action<ProcessingEstimate?>? updateEstimate;
     private ProcessingEstimate? displayedEstimate;
     private int estimatePauses;
+    private Task<bool>? pauseRequest;
+    private long? pausedAt;
+    private TimeSpan pausedTime;
     private long? stoppedAt;
     private bool accepting = true;
     private bool disposed;
 
     public CancellationToken Token { get; }
     public IProgress<ConversionProgress> Progress { get; }
+    private TimeSpan ActiveTime => clock.GetElapsedTime(startedAt, stoppedAt ?? pausedAt ?? clock.GetTimestamp()) - pausedTime;
     public string Elapsed
     {
         get
         {
-            lock (gate)
-            {
-                TimeSpan elapsed = clock.GetElapsedTime(startedAt, stoppedAt ?? clock.GetTimestamp());
-                return FormatDuration(elapsed);
-            }
+            lock (gate) return FormatDuration(ActiveTime);
         }
     }
 
@@ -42,10 +44,11 @@ internal sealed class ProcessingRun : IDisposable
         Action<ProcessingEstimate?>? updateEstimate = null)
     {
         Token = cancellation.Token;
+        pause = new(Token);
         this.clock = clock ?? TimeProvider.System;
         startedAt = this.clock.GetTimestamp();
         this.updateEstimate = updateEstimate;
-        if (updateEstimate != null) processingRate = new(this.clock);
+        if (updateEstimate != null) processingRate = new();
         // Capture the caller's UI context. Check lifetime when dispatched, not
         // when queued, so late callbacks cannot overwrite the completed report.
         Progress = new Progress<ConversionProgress>(value =>
@@ -53,7 +56,7 @@ internal sealed class ProcessingRun : IDisposable
             lock (gate)
             {
                 if (!accepting) return;
-                if (estimatePauses == 0 && !Token.IsCancellationRequested) processingRate?.Observe(value);
+                if (estimatePauses == 0 && !Token.IsCancellationRequested) processingRate?.Observe(value, ActiveTime);
                 ReportEstimate();
                 report(value);
             }
@@ -68,12 +71,42 @@ internal sealed class ProcessingRun : IDisposable
             {
                 lock (gate)
                 {
-                    if (!accepting) return;
+                    if (!accepting || pausedAt != null) return;
                     updateElapsed?.Invoke(Elapsed);
-                    if (estimatePauses == 0 && !Token.IsCancellationRequested) processingRate?.Sample();
+                    if (estimatePauses == 0 && !Token.IsCancellationRequested) processingRate?.Sample(ActiveTime);
                     ReportEstimate();
                 }
             }
+        }
+    }
+
+    internal async Task<bool> PauseAsync()
+    {
+        Task<bool> reached;
+        lock (gate)
+        {
+            if (!accepting || Token.IsCancellationRequested) return false;
+            reached = pauseRequest = pause.RequestAsync();
+        }
+        if (!await reached) return false;
+        lock (gate)
+        {
+            // An acknowledgement can already be queued when the user clicks Resume.
+            if (reached != pauseRequest || !accepting || Token.IsCancellationRequested) return false;
+            pausedAt ??= clock.GetTimestamp();
+            return true;
+        }
+    }
+
+    internal void Resume()
+    {
+        lock (gate)
+        {
+            if (!accepting || pauseRequest == null) return;
+            pauseRequest = null;
+            if (pausedAt is long timestamp) pausedTime += clock.GetElapsedTime(timestamp);
+            pausedAt = null;
+            pause.Resume();
         }
     }
 
@@ -104,8 +137,9 @@ internal sealed class ProcessingRun : IDisposable
         lock (gate)
         {
             if (!accepting) return;
-            stoppedAt = clock.GetTimestamp();
+            stoppedAt = pausedAt ?? clock.GetTimestamp();
             accepting = false;
+            pause.Resume();
             elapsedTimer?.Dispose();
             processingRate?.Reset();
             ReportEstimate();
@@ -131,6 +165,7 @@ internal sealed class ProcessingRun : IDisposable
             if (disposed) return;
             StopProgress();
             disposed = true;
+            pause.Dispose();
             cancellation.Dispose();
         }
     }

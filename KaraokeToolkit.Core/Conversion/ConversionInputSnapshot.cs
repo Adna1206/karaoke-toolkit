@@ -25,6 +25,7 @@ internal sealed record ConversionInputSnapshot(ConversionInputFingerprint[] File
         var snapshots = new Dictionary<string, ConversionInputSnapshot>(InputSelection.Paths);
         foreach (string source in sources)
         {
+            await OperationPause.WaitAsync(token);
             token.ThrowIfCancellationRequested();
             try
             {

@@ -39,6 +39,7 @@ public sealed class SelectionConversionService(RecoveryStore? recovery = null)
                 workflow.Save(); // Freeze all folder/source plans before the first mutation.
             }
             var prepared = new List<RecoveryJob>();
+            using var leases = new ConversionBatchLeases();
             bool standaloneMedia = workflow == null && OperationCapabilities.SupportsConversionCheckTiming(request.Action);
             bool captureBatchInputs = standaloneMedia && request.CheckTiming == FileCheckTiming.BeforeBatch;
             var verification = standaloneMedia ? request.RecoveryVerification : RecoveryVerificationMode.Sha256;
@@ -49,8 +50,9 @@ public sealed class SelectionConversionService(RecoveryStore? recovery = null)
             {
                 foreach (var plan in plans)
                 {
-                    token.ThrowIfCancellationRequested();
                     var savedPlan = workflow?.Data.Conversions?.Single(p => InputSelection.Paths.Equals(p.Folder, plan.Folder));
+                    if (savedPlan?.Journal == null) await OperationPause.WaitAsync(token);
+                    token.ThrowIfCancellationRequested();
                     if (savedPlan?.Result != null)
                     {
                         prepared.Add(new(savedPlan.Journal ?? "", plan.Folder, request.Action.ToString(), plan.Sources.Count, plan.Sources.Count));
@@ -59,7 +61,7 @@ public sealed class SelectionConversionService(RecoveryStore? recovery = null)
                     if (savedPlan?.Journal != null)
                     {
                         if (!File.Exists(savedPlan.Journal)) throw new IOException("The recipe's child conversion journal is missing: " + savedPlan.Journal);
-                        var child = RunSession.Read(savedPlan.Journal);
+                        var child = RunSession.ReserveForBatch(savedPlan.Journal, leases);
                         workflow!.RecordChild(savedPlan.Journal, child);
                         prepared.Add(new(savedPlan.Journal, plan.Folder, request.Action.ToString(), child.Results.Count, child.Sources.Length));
                         continue;
@@ -76,7 +78,7 @@ public sealed class SelectionConversionService(RecoveryStore? recovery = null)
                         ? await ConversionInputSnapshot.CaptureAsync(request.Action, sources, token, verification)
                         : null;
                     using var run = new RunSession(recovery, operation, request.Policy, sources, request.ValidateBeforeConversion,
-                        request.ContinueBatchAfterRecovery, batchInputs, verification);
+                        request.ContinueBatchAfterRecovery, batchInputs, verification, leases);
                     prepared.Add(new(run.Journal, plan.Folder, request.Action.ToString(), 0, plan.Sources.Count));
                 }
             }
@@ -86,7 +88,7 @@ public sealed class SelectionConversionService(RecoveryStore? recovery = null)
                 foreach (var job in prepared)
                 {
                     if (!File.Exists(job.JournalPath)) continue;
-                    using var run = new RunSession(recovery, job.JournalPath);
+                    using var run = new RunSession(recovery, job.JournalPath, leases);
                     run.ThrowIfUnresolved();
                     run.Finish();
                 }
@@ -94,7 +96,7 @@ public sealed class SelectionConversionService(RecoveryStore? recovery = null)
             }
 
             if (workflow == null && request.Policy == OverwritePolicy.Ask && resolveConflicts != null)
-                return await new ConversionService(recovery).RunWithConflictReviewAsync(prepared, resolveConflicts, progress, token);
+                return await new ConversionService(recovery).RunWithConflictReviewAsync(prepared, resolveConflicts, progress, token, leases);
 
             var results = new List<ConversionFileResult>();
             var retry = new List<ConversionRetry>();
@@ -108,7 +110,7 @@ public sealed class SelectionConversionService(RecoveryStore? recovery = null)
                 {
                     string? finishedJournal = workflow!.Data.Conversions![i].Journal;
                     if (finishedJournal != null && File.Exists(finishedJournal))
-                    { using var finished = new RunSession(recovery, finishedJournal); finished.RecoverPending(); finished.Finish(); }
+                    { using var finished = new RunSession(recovery, finishedJournal, leases); finished.RecoverPending(); finished.Finish(); }
                     results.AddRange(completedPlan.Files); completed += completedPlan.Found;
                     continue;
                 }
@@ -118,7 +120,7 @@ public sealed class SelectionConversionService(RecoveryStore? recovery = null)
                 }
                 if (cancelled)
                 {
-                    using var pending = new RunSession(recovery, prepared[i].JournalPath);
+                    using var pending = new RunSession(recovery, prepared[i].JournalPath, leases);
                     pending.Finish(); // Ordinary cancellation is not a crash.
                     continue;
                 }
@@ -131,11 +133,11 @@ public sealed class SelectionConversionService(RecoveryStore? recovery = null)
                 ConversionResult result;
                 try
                 {
-                    result = await new ConversionService(recovery).RunPreparedAsync(prepared[i], reporter, token, resolveConflict);
+                    result = await new ConversionService(recovery).RunPreparedAsync(prepared[i], reporter, token, resolveConflict, leases);
                 }
                 catch (OperationCanceledException)
                 {
-                    using var pending = new RunSession(recovery, prepared[i].JournalPath);
+                    using var pending = new RunSession(recovery, prepared[i].JournalPath, leases);
                     pending.ThrowIfUnresolved();
                     pending.Finish();
                     cancelled = true;

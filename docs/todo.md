@@ -122,14 +122,5 @@
   Audio Tools. Use [CLI dry runs](user/cli.md#recipes-previews-and-quarantine)
   as a reference for conversion output planning.
 
-- [ ] **Optional preview for Repack ZIP for Compatibility** — reuse the shared
-  desktop preview layout and keep direct repacking available. Show which ZIPs
-  will be replaced, which will produce a `(repacked)` copy, and any destination
-  conflicts. Add a per-run **Match audio and CDG names to the ZIP** option, off
-  by default. With it enabled, read only ZIP directory metadata in the preview
-  and show the proposed member paths. For a ZIP with exactly one audio file and
-  one CDG, give both members the original ZIP's base name, retaining their
-  extensions and internal folders. Leave extra entries alone. Repack archives
-  with ambiguous or incomplete pairs using their existing names and report a
-  warning in the activity log. Defer decompression and payload verification to
-  the repack run. See [Repack ZIP for Compatibility](user/file-workflow-features.md#repack-zip-for-compatibility).
+- [ ] **Direct repacking** — consider an option to skip the desktop
+  [Repack ZIP](user/file-workflow-features.md#repack-zip) preview and use saved settings.

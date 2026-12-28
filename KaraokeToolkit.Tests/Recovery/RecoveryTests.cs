@@ -167,8 +167,10 @@ public class RecoveryTests
 
     /// <summary>Kills a worker after staging with one prior failure recorded, then resumes only unfinished work.</summary>
     /// <remarks>The ready-file handshake establishes the crash boundary; active leases hide the job until exit.</remarks>
-    [Fact]
-    public async Task KilledConversionProcessIsDiscoveredAndResumed()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KilledConversionProcessIsDiscoveredAndResumed(bool queueAnotherFolder)
     {
         string folder = TestMediaFixture.NewFolder(), index = TestMediaFixture.NewFolder();
         TestMediaFixture.Seed(folder, Action.ZipToBin, "keep");
@@ -178,6 +180,12 @@ public class RecoveryTests
         start.ArgumentList.Add("--recovery-crash-worker");
         start.ArgumentList.Add(folder);
         start.ArgumentList.Add(index);
+        string queued = Path.Combine(folder, "next");
+        if (queueAnotherFolder)
+        {
+            TestMediaFixture.Seed(queued, Action.ZipToBin, "keep");
+            start.ArgumentList.Add(queued);
+        }
         using var child = System.Diagnostics.Process.Start(start)!;
         try
         {
@@ -187,24 +195,41 @@ public class RecoveryTests
                 Assert.False(child.HasExited, "Crash worker exited before staging completed.");
                 await Task.Delay(50, timeout.Token);
             }
-            Assert.Empty(new RecoveryStore(index).Find());
+            var store = new RecoveryStore(index);
+            Assert.Empty(store.Find());
+            Assert.Empty(store.Find(folder));
+            Assert.Throws<OperationFolderInUseException>(() => OperationFolderLease.Acquire([queued]));
+            if (queueAnotherFolder)
+                Assert.Single(Directory.GetDirectories(queued, ".karaoke-job-run-*"));
             child.Kill(entireProcessTree: true);
             await child.WaitForExitAsync(timeout.Token);
-            var store = new RecoveryStore(index);
             // Windows can signal process exit before releasing its file handles.
+            int expected = queueAnotherFolder ? 2 : 1;
             var jobs = store.Find();
-            while (jobs.Count == 0 && !timeout.IsCancellationRequested)
+            while (jobs.Count < expected && !timeout.IsCancellationRequested)
             {
                 await Task.Delay(50);
                 jobs = store.Find();
             }
-            var job = Assert.Single(jobs);
+            Assert.Equal(expected, jobs.Count);
+            using var reservation = OperationFolderLease.Acquire([folder]);
+            var job = Assert.Single(jobs, candidate => candidate.Folder == folder);
             Assert.Equal(1, job.Completed); // The failed first source was durably recorded.
             var result = await new ConversionService(store).ResumeAsync(job);
             Assert.Equal(1, result.Succeeded);
             Assert.Equal(1, result.Failed);
             Assert.True(File.Exists(Path.Combine(folder, "song.cdg")));
             Assert.True(File.Exists(Path.Combine(folder, "song.wav")));
+            if (queueAnotherFolder)
+            {
+                var next = Assert.Single(store.Find());
+                Assert.Equal(queued, next.Folder);
+                Assert.Equal(0, next.Completed);
+                var remaining = await new ConversionService(store).ResumeAsync(next);
+                Assert.Equal(1, remaining.Succeeded);
+                Assert.True(File.Exists(Path.Combine(queued, "song.cdg")));
+                Assert.True(File.Exists(Path.Combine(queued, "song.wav")));
+            }
             Assert.Empty(store.Find());
         }
         finally { if (!child.HasExited) { child.Kill(true); await child.WaitForExitAsync(); } }

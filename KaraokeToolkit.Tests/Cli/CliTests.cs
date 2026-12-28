@@ -351,20 +351,52 @@ public class CliTests
     }
 
     [Fact]
+    public async Task CliProcessReportsBusyInputAndDestinationThenSucceedsAfterRelease()
+    {
+        string input = TestMediaFixture.NewFolder(), output = TestMediaFixture.NewFolder();
+        TestMediaFixture.Seed(input, OperationId.ZipToBin, "keep");
+        string song = Path.Combine(input, "song.zip");
+        string[] args = ["run", "zip-to-audiog", song, "--output", output, "--no-cue-text", "--quiet", "--json"];
+        using (OperationFolderLease.Acquire([input]))
+        {
+            using var blocked = JsonDocument.Parse(await InvokeProcessAsync([.. args, "--dry-run"], 1));
+            Assert.Equal(1, blocked.RootElement.GetProperty("ExitCode").GetInt32());
+            Assert.Contains(input, blocked.RootElement.GetProperty("Error").GetString());
+        }
+        using (OperationFolderLease.Acquire([Path.Combine(output, "ABC")]))
+        {
+            using var blocked = JsonDocument.Parse(await InvokeProcessAsync(args, 1));
+            Assert.Contains(output, blocked.RootElement.GetProperty("Error").GetString());
+            Assert.Empty(Directory.GetFileSystemEntries(output));
+            Assert.Single(Directory.GetFileSystemEntries(input));
+        }
+        await InvokeProcessAsync(args, 0);
+        Assert.True(File.Exists(song));
+        Assert.True(File.Exists(Path.Combine(output, "song.cdg")));
+    }
+
+    [Fact]
     public async Task CliProcessRunsWithoutGuiAndReturnsVersionAndUsageExitCode()
     {
         foreach (var (arguments, expected) in new[] { (new[] { "--version" }, 0), (new[] { "recipe", "unknown", "x", "--json" }, 2) })
         {
-            var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-            start.ArgumentList.Add(typeof(CliApplication).Assembly.Location);
-            foreach (string argument in arguments) start.ArgumentList.Add(argument);
-            using var process = Process.Start(start)!;
-            var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            try { await process.WaitForExitAsync(timeout.Token); }
-            finally { if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); } }
-            Assert.Equal(expected, process.ExitCode); string text = await stdout; Assert.Empty(await stderr);
+            string text = await InvokeProcessAsync(arguments, expected);
             if (expected == 0) Assert.Equal(ApplicationInfo.Version, text.Trim()); else { using var json = JsonDocument.Parse(text); Assert.Equal(2, json.RootElement.GetProperty("ExitCode").GetInt32()); }
         }
+    }
+
+    private static async Task<string> InvokeProcessAsync(string[] arguments, int expected)
+    {
+        var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add(typeof(CliApplication).Assembly.Location);
+        foreach (string argument in arguments) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        finally { if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); } }
+        Assert.Equal(expected, process.ExitCode);
+        Assert.Empty(await stderr);
+        return await stdout;
     }
 }

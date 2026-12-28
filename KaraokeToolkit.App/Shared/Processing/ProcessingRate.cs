@@ -1,24 +1,24 @@
 using System;
 using KaraokeToolkit.Core.Conversion;
 
-namespace KaraokeToolkit.App.Features.Main;
+namespace KaraokeToolkit.App.Shared.Processing;
 
 internal readonly record struct ProcessingEstimate(double RemainingSeconds, double ItemsPerSecond);
 
 /// <summary>Estimates the current batch from changes in its completed count and a monotonic clock.</summary>
-internal sealed class ProcessingRate(TimeProvider clock)
+internal sealed class ProcessingRate
 {
     private static readonly TimeSpan WarmupInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan SampleInterval = TimeSpan.FromSeconds(1);
     private const double RateHalfLifeSeconds = 3;
     private const double MinimumStaleSeconds = 9;
     private int total, completed, sampledCompleted;
-    private long sampledAt, lastCompletionAt;
+    private TimeSpan sampledAt, lastCompletionAt;
     private double? rate;
 
     internal ProcessingEstimate? Estimate { get; private set; }
 
-    internal void Observe(ConversionProgress progress)
+    internal void Observe(ConversionProgress progress, TimeSpan now)
     {
         if (progress.IsIndeterminate || progress.Completed >= progress.Found)
         {
@@ -26,7 +26,6 @@ internal sealed class ProcessingRate(TimeProvider clock)
             return;
         }
 
-        long now = clock.GetTimestamp();
         if (progress.Found != total || progress.Completed < completed)
         {
             Reset();
@@ -40,14 +39,13 @@ internal sealed class ProcessingRate(TimeProvider clock)
         completed = progress.Completed;
     }
 
-    internal void Sample()
+    internal void Sample(TimeSpan now)
     {
         if (total == 0) return;
-        long now = clock.GetTimestamp();
-        if (rate is double current && clock.GetElapsedTime(lastCompletionAt, now).TotalSeconds >= Math.Max(MinimumStaleSeconds, 3 / current))
+        if (rate is double current && (now - lastCompletionAt).TotalSeconds >= Math.Max(MinimumStaleSeconds, 3 / current))
             Estimate = null;
 
-        TimeSpan elapsed = clock.GetElapsedTime(sampledAt, now);
+        TimeSpan elapsed = now - sampledAt;
         int advanced = completed - sampledCompleted;
         if (elapsed < (rate == null ? WarmupInterval : SampleInterval) || advanced < (rate == null ? 3 : 1)) return;
 

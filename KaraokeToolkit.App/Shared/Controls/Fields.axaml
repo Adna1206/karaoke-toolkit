@@ -37,7 +37,10 @@
     <Setter Property="FontSize" Value="{DynamicResource SmallTextSize}"/>
     <Setter Property="Opacity" Value="0.75"/>
   </Style>
-  <Style Selector="ComboBox.filenamePattern /template/ TextBox#PART_EditableTextBox">
+  <Style Selector="ComboBox[IsEditable=True]">
+    <Setter Property="Padding" Value="11,5"/>
+  </Style>
+  <Style Selector="ComboBox[IsEditable=True] /template/ TextBox#PART_EditableTextBox">
     <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
   <Style Selector="ui|FormField > ComboBox, ui|FormField > TextBox">

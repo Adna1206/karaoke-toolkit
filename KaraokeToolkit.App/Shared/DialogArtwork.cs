@@ -15,7 +15,7 @@ public static class DialogArtwork
     public const string Exit = "M 3,3 H 13 V 5 H 5 V 19 H 13 V 21 H 3 Z M 16,6 L 22,12 L 16,18 L 14.5,16.5 L 18,13 H 8 V 11 H 18 L 14.5,7.5 Z";
     public const string Recipe = "M 3,2 H 9 V 8 H 3 Z M 15,9 H 21 V 15 H 15 Z M 3,16 H 9 V 22 H 3 Z M 10,4 H 19 V 8 H 17 V 6 H 10 Z M 14,11 V 13 H 7 V 15 H 5 V 11 Z";
     public const string About = "M 12,1 A 11,11 0 1 0 12,23 A 11,11 0 1 0 12,1 Z M 12,3 A 9,9 0 1 1 12,21 A 9,9 0 1 1 12,3 Z M 11,6 H 13 V 8 H 11 Z M 11,10 H 13 V 18 H 11 Z";
-    internal const string Recovery = "M 3,3 H 5 V 6 A 10,10 0 1 1 3,15 H 5 A 8,8 0 1 0 6,8 H 10 V 10 H 3 Z M 11,6 H 13 V 12 L 16,14 L 15,16 L 11,13 Z";
+    public const string Recovery = "M 3,3 H 5 V 6 A 10,10 0 1 1 3,15 H 5 A 8,8 0 1 0 6,8 H 10 V 10 H 3 Z M 11,6 H 13 V 12 L 16,14 L 15,16 L 11,13 Z";
     internal const string Warning = "M 12,1 L 24,22 H 0 Z M 12,5 L 3.5,20 H 20.5 Z M 11,9 H 13 V 14 H 11 Z M 11,16 H 13 V 18 H 11 Z";
 
     internal static Grid Beside(Control content, string geometry, bool warning = false)

@@ -8,19 +8,25 @@ benchmarks. Test namespaces match their feature folders. Tests assert explicit
 format and workflow expectations using self-contained fixtures.
 
 - Conversion: conversions, input selection, capabilities, file safety and output policies.
-- Execution: catalogue completeness, stable persisted IDs, interface registrations and old-schema request/recovery compatibility.
+- Execution: catalogue completeness, stable persisted IDs, interface registrations, cooperative pausing across operations and old-schema request/recovery compatibility.
+  `SharedFolderAccessTests` checks concurrent desktop, CLI and MCP operations,
+  saved destinations, reports and recovery. CLI and MCP process tests also
+  exercise operating-system folder locks across real process boundaries.
 - Archives: compression, extraction, batch ZIP contracts and compatibility repacking.
 - Audio: FFmpeg encoding/decoding, sample fidelity, timing and lossless transcoding.
 - Video: karaoke video encoding and synchronization.
 - Tagging: custom patterns, numeric tracks, media/tag readback, decoded-audio fidelity, ZIP member names and graphics, stale previews, cleanup controls and interrupted publication.
 - FileOperations: organization, flattening, cleanup, CUE/TXT, quarantine and restoration.
 - Validation: structural checks, pairing, CRCs and excluded folders.
-- Recovery: interrupted conversions/recipes/tagging, process termination, frozen move plans and file transactions.
+- Recovery: interrupted conversions/recipes/tagging, process termination, folder reservations, frozen move plans and file transactions.
 - Reporting: report contents and consistent headers.
 - Settings: persistence, defaults, validation and atomic saves.
 - DiscRipping: synthetic images, fake drives, subchannels and native-tool process handling.
 - Recipes: chaining, settings snapshots and workflow execution.
 - App: screen/view-model tests grouped by their App feature or shared responsibility.
+  `App/Main/WindowFolderTests` covers input and destination conflicts, stale
+  prompts and choosing among healthy and damaged jobs. `PauseWorkflowTests`
+  checks that separate windows control their own runs while paused.
 - Cli: parsing/settings, unattended policies, output/exit codes, executable processes and adapter integration.
 - Mcp: explicit exposure, access policy, safe options, protocol schemas and real stdio client calls.
   Progress ordering is checked directly on stdio before the tool response; SDK client

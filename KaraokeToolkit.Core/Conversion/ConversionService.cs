@@ -29,15 +29,15 @@ public sealed partial class ConversionService
         => ResumePassAsync(job, progress, cancellationToken, resolveConflict, null, freshSelection: false);
 
     internal Task<ConversionResult> RunPreparedAsync(RecoveryJob job, IProgress<ConversionProgress>? progress,
-        CancellationToken token, Func<OutputConflict, CancellationToken, Task<ConflictDecision>>? resolveConflict)
-        => ResumePassAsync(job, progress, token, resolveConflict, null, freshSelection: true);
+        CancellationToken token, Func<OutputConflict, CancellationToken, Task<ConflictDecision>>? resolveConflict, ConversionBatchLeases leases)
+        => ResumePassAsync(job, progress, token, resolveConflict, null, freshSelection: true, leases);
 
     private Task<ConversionResult> ResumePassAsync(RecoveryJob job, IProgress<ConversionProgress>? progress,
         CancellationToken token, Func<OutputConflict, CancellationToken, Task<ConflictDecision>>? resolveConflict,
-        ConversionConflictReview? review, bool freshSelection)
+        ConversionConflictReview? review, bool freshSelection, ConversionBatchLeases? leases = null)
         => Task.Run(async () =>
         {
-            using var run = new RunSession(recovery, job.JournalPath);
+            using var run = new RunSession(recovery, job.JournalPath, leases);
             if (run.Data.Finished)
                 throw new IOException("This run has already finished.");
             token.ThrowIfCancellationRequested();
@@ -139,6 +139,7 @@ public sealed partial class ConversionService
         {
             if (run.Data.Results.ContainsKey(source))
                 continue;
+            await OperationPause.WaitAsync(token);
             if (token.IsCancellationRequested)
             {
                 cancelled = true;
@@ -217,6 +218,8 @@ public sealed partial class ConversionService
             {
                 if (run.Data.Metadata.Contains(folder))
                     continue;
+                await OperationPause.WaitAsync(token);
+                if (token.IsCancellationRequested) { cancelled = true; break; }
                 run.Begin(folder, metadata: true);
                 try
                 {
@@ -384,7 +387,17 @@ public sealed partial class ConversionService
         {
             string zip = Path.Combine(transaction.Workspace, Path.GetFileNameWithoutExtension(source) + " (repacked).zip");
             report(20, "Repacking ZIP: " + source);
-            await ArchiveZipConverter.ConvertAsync(staged, zip, request.Options, token, repackZip: true, verification: verification);
+            Dictionary<string, string>? renames = null;
+            if (request.Options.RenameRepackMembers)
+            {
+                var contents = await ZipFilenameRename.ReadAsync(staged, token, repack: true);
+                var plan = ZipRepackSource.Plan(contents, source, request);
+                warning = plan.Warning;
+                if (plan.Changes.Length > 0)
+                    renames = plan.Changes.ToDictionary(member => member.Source, member => member.Destination, StringComparer.Ordinal);
+            }
+            await ArchiveZipConverter.ConvertAsync(staged, zip, request.Options, token, repackZip: true,
+                verification: verification, renamedMembers: renames, normalizeMemberPaths: true);
             if (request.Options.DeleteOldFiles)
             {
                 // Replace only the staged input here. Commit backs up the real source
@@ -452,6 +465,7 @@ public sealed partial class ConversionService
             return OverwritePolicy.Fail; // Refuse a new collision appearing after this check.
         if (resolve == null)
             throw new IOException("Output exists. Choose Skip or Replace under Options → General → Existing output files.");
+        await OperationPause.WaitAsync(token);
         token.ThrowIfCancellationRequested();
         var decision = await resolve(new(folder, existing), token);
         token.ThrowIfCancellationRequested();

@@ -116,6 +116,10 @@ public class BatchOutputConflictTests
         var result = await new ConversionService(recovery).ResumeWithConflictReviewAsync(job, (conflicts, _) =>
         {
             reviews++;
+            var other = new RecoveryStore(recovery.IndexDirectory);
+            Assert.Empty(other.Find());
+            Assert.Empty(other.Find(folder));
+            Assert.ThrowsAny<IOException>(() => other.Abandon(job));
             Assert.Contains(existing, Assert.Single(conflicts).ExistingFiles);
             return Task.FromResult<IReadOnlyList<ConflictDecision>?>([ConflictDecision.Replace]);
         });

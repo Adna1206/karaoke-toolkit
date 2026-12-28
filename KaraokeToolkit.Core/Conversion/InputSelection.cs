@@ -65,7 +65,7 @@ public static class InputSelection
     public static IReadOnlyList<SelectionBatch> Plan(OperationId action, IEnumerable<string> paths, bool recurse)
         => Plan(action, paths, recurse, CancellationToken.None);
 
-    internal static IReadOnlyList<SelectionBatch> Plan(OperationId action, IEnumerable<string> paths, bool recurse, CancellationToken token)
+    public static IReadOnlyList<SelectionBatch> Plan(OperationId action, IEnumerable<string> paths, bool recurse, CancellationToken token)
     {
         string[] selected = Normalize(paths, allowKma: action == Action.KmaToMp3G, token);
         var fileExtensions = ConversionFileExtensions(action);
@@ -133,6 +133,7 @@ public static class InputSelection
         using var iterator = entries.GetEnumerator();
         while (iterator.MoveNext())
         {
+            OperationPause.Wait(token);
             token.ThrowIfCancellationRequested();
             yield return iterator.Current;
             token.ThrowIfCancellationRequested();
@@ -140,15 +141,16 @@ public static class InputSelection
         token.ThrowIfCancellationRequested();
     }
 
-    internal static IEnumerable<(string File, string Root)> Media(IEnumerable<string> paths, bool recurse)
+    internal static IEnumerable<(string File, string Root)> Media(IEnumerable<string> paths, bool recurse, CancellationToken token)
     {
-        var selected = Normalize(paths);
+        var selected = Normalize(paths, allowKma: false, token);
         var files = new Dictionary<string, string>(Paths);
         // Broad folder selections establish the relative paths used for quarantine.
         foreach (string root in selected.Where(Directory.Exists).OrderBy(p => p.Length))
-            foreach (string folder in ConversionService.EnumerateFolders(root, recurse))
-                foreach (string file in Directory.GetFiles(folder).Where(p => Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)))
-                    files.TryAdd(file, root);
+            foreach (string folder in ConversionService.EnumerateFolders(root, recurse, token))
+                foreach (string file in ScanEntries(Directory.EnumerateFiles(folder), token))
+                    if (Extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
+                        files.TryAdd(file, root);
         foreach (string file in selected.Where(File.Exists))
             files.TryAdd(file, Path.GetDirectoryName(file)!);
         return files.OrderBy(p => p.Key, Paths).Select(p => (p.Key, p.Value));

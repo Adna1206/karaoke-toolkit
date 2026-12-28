@@ -47,6 +47,7 @@ public sealed partial class DiscGroupingService(RecoveryStore? recovery = null)
         var moves = new List<WorkflowMoveGroup>();
         foreach (var group in ready.GroupBy(item => KaraokeCompanions.ApprovalGroup(item.Source), InputSelection.Paths))
         {
+            OperationPause.Wait(token);
             token.ThrowIfCancellationRequested();
             var first = group.First();
             if (group.Any(item => !Names.Equals(KaraokeCompanions.ApprovalGroup(item.Destination!),

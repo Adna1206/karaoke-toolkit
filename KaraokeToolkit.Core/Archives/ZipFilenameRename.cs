@@ -12,6 +12,9 @@ internal static class ZipFilenameRename
 
     internal static async Task<ZipMemberRename[]> PlanAsync(string source, string destination, CancellationToken token,
         bool requireMatchingPair = false)
+        => (await ReadAsync(source, token)).RenamePair(destination, requireMatchingPair);
+
+    internal static async Task<ZipContents> ReadAsync(string source, CancellationToken token, bool repack = false)
     {
         token.ThrowIfCancellationRequested();
         await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
@@ -22,9 +25,10 @@ internal static class ZipFilenameRename
         await foreach (var entry in zip.EntriesAsync.WithCancellation(token))
         {
             if (entry.IsEncrypted || entry.IsSplitAfter || entry.VolumeIndexFirst != entry.VolumeIndexLast)
-                throw new NotSupportedException("Encrypted or split ZIPs cannot be renamed internally.");
+                throw new NotSupportedException("Encrypted or split ZIPs are not supported.");
             if (!string.IsNullOrEmpty(entry.LinkTarget)) throw new NotSupportedException("ZIP links are not supported.");
-            string name = EntryName(entry);
+            if (repack && entry.IsDirectory && entry.Key?.Replace('\\', '/').TrimEnd('/') == ".") continue;
+            string name = repack ? ArchiveZipConverter.SafeName(entry.Key ?? "", entry.IsDirectory) : EntryName(entry);
             if (!entries.TryAdd(name.TrimEnd('/'), entry.IsDirectory))
                 throw new InvalidDataException("Duplicate ZIP path: " + name);
             if (entry.IsDirectory) continue;
@@ -32,23 +36,41 @@ internal static class ZipFilenameRename
             if (IsAudio(name)) audio.Add(name);
             if (IsGraphics(name)) graphics.Add(name);
         }
-        if (audio.Count != 1 || graphics.Count != 1)
-            throw new InvalidDataException("The ZIP must contain exactly one audio file and one CDG file.");
-        if (requireMatchingPair && !Names.Equals(Path.GetFileNameWithoutExtension(audio[0]),
-            Path.GetFileNameWithoutExtension(graphics[0])))
-            throw new InvalidDataException("The ZIP audio and CDG must share a filename stem.");
+        if (entries.Count == 0) throw new InvalidDataException("Archive contains no entries.");
+        if (repack) CheckPaths(entries);
+        return new(entries, audio, graphics);
+    }
 
-        var names = new[] { audio[0], graphics[0] };
-        var renames = names.Select(name => new ZipMemberRename(name, NewName(name, destination))).ToArray();
-        foreach (string name in names) entries.Remove(name);
-        foreach (var rename in renames)
-            if (!entries.TryAdd(rename.Destination, false))
-                throw new InvalidDataException("The new ZIP member name is already in use: " + rename.Destination);
+    internal sealed record ZipContents(Dictionary<string, bool> Entries, List<string> Audio, List<string> Graphics)
+    {
+        internal bool HasPair => Audio.Count == 1 && Graphics.Count == 1;
+
+        internal ZipMemberRename[] RenamePair(string destination, bool requireMatchingPair = false)
+        {
+            if (!HasPair)
+                throw new InvalidDataException("The ZIP must contain exactly one audio file and one CDG file.");
+            if (requireMatchingPair && !Names.Equals(Path.GetFileNameWithoutExtension(Audio[0]),
+                Path.GetFileNameWithoutExtension(Graphics[0])))
+                throw new InvalidDataException("The ZIP audio and CDG must share a filename stem.");
+
+            var entries = new Dictionary<string, bool>(Entries, Names);
+            var names = new[] { Audio[0], Graphics[0] };
+            var renames = names.Select(name => new ZipMemberRename(name, NewName(name, destination))).ToArray();
+            foreach (string name in names) entries.Remove(name);
+            foreach (var rename in renames)
+                if (!entries.TryAdd(rename.Destination, false))
+                    throw new InvalidDataException("The new ZIP member name is already in use: " + rename.Destination);
+            CheckPaths(entries);
+            return renames;
+        }
+    }
+
+    private static void CheckPaths(Dictionary<string, bool> entries)
+    {
         foreach (string name in entries.Keys)
             for (int i = name.IndexOf('/'); i >= 0; i = name.IndexOf('/', i + 1))
                 if (entries.TryGetValue(name[..i], out bool directory) && !directory)
                     throw new InvalidDataException("Conflicting ZIP paths: " + name);
-        return renames;
     }
 
     internal static bool IsValid(ZipMemberRename[] renames, string destination) =>

@@ -319,10 +319,10 @@ internal sealed class WorkflowSession : IDisposable
         DurableJson.Write(Journal, Data);
     }
     internal void Enter() => Current.Value = this;
-    internal void StartStep()
+    internal void StartStep(CancellationToken token = default)
     {
+        Data.Expected = Capture(Data.CurrentInputs, Data.VerificationMode, token);
         Data.StepStarted = true;
-        Data.Expected = Capture(Data.CurrentInputs, Data.VerificationMode);
         Data.Conversions = null; Data.Moves = null;
         Data.TagStepStarted = false; Data.TagFiles = []; Data.TagResults.Clear(); Data.TagCurrent = null;
         Save();
@@ -362,19 +362,24 @@ internal sealed class WorkflowSession : IDisposable
             }
         }
     }
-    internal static Dictionary<string, string> Capture(IEnumerable<string> paths, RecoveryVerificationMode mode = RecoveryVerificationMode.Sha256)
+    internal static Dictionary<string, string> Capture(IEnumerable<string> paths,
+        RecoveryVerificationMode mode = RecoveryVerificationMode.Sha256, CancellationToken token = default)
     {
         var result = new Dictionary<string, string>(InputSelection.Paths);
-        foreach (string path in paths)
+        foreach (string path in InputSelection.ScanEntries(paths, token))
         {
             var attributes = RunSession.CheckPlainPath(path);
             if (attributes == null) throw new IOException("Workflow input/output is missing: " + path);
             if ((attributes.Value & FileAttributes.Directory) == 0) result[path] = RecoveryFingerprint.Hash(path, mode);
             else
-                foreach (string folder in ConversionService.EnumerateFolders(path, true))
+                foreach (string folder in ConversionService.EnumerateFolders(path, true, token))
                 {
                     result[folder] = "directory";
-                    foreach (string file in Directory.GetFiles(folder)) { RunSession.CheckPlainPath(file); result[file] = RecoveryFingerprint.Hash(file, mode); }
+                    foreach (string file in InputSelection.ScanEntries(Directory.EnumerateFiles(folder), token))
+                    {
+                        RunSession.CheckPlainPath(file);
+                        result[file] = RecoveryFingerprint.Hash(file, mode);
+                    }
                 }
         }
         return result;

@@ -120,11 +120,13 @@ public sealed class RecipeRunner(IRecipeStepExecutor? executor = null, RecoveryS
             ConversionResult result;
             try
             {
+                // An interrupted step may still need to reconcile a partially published group.
+                if (!session.Data.StepStarted) await OperationPause.WaitAsync(token);
                 token.ThrowIfCancellationRequested();
                 if (current.Length == 0) { reason = $"Step {index + 1} has no outputs to process."; break; }
                 if (operation.Inputs == RecipeInputKind.Folders && current.Any(path => !Directory.Exists(path)))
                     throw new ArgumentException("This step requires folder inputs.");
-                if (!session.Data.StepStarted) session.StartStep();
+                if (!session.Data.StepStarted) session.StartStep(token);
                 // File-moving operations must not move an interrupted conversion's journal or sources.
                 bool movesFiles = operation.Operation is OperationId.OrganizeFiles or OperationId.OrganizeFolders
                     or OperationId.FlattenOneLayer or OperationId.FlattenAllLayers

@@ -31,14 +31,42 @@ public sealed class RecoveryStore
     internal IReadOnlyList<RecoveryJob> FindInFolders(IReadOnlyList<string> folders) =>
         folders.Count == 0 ? [] : FindScoped(folders, recurse: false);
 
-    private IReadOnlyList<RecoveryJob> FindScoped(IReadOnlyList<string>? folders, bool recurse)
+    /// <summary>Check all selected trees together, including indexed jobs that write into them
+    /// from another source. Keep the folder scan for jobs whose index is missing.</summary>
+    public IReadOnlyList<RecoveryJob> FindOverlapping(IReadOnlyList<string> folders, bool recurse, CancellationToken token = default) =>
+        folders.Count == 0 ? [] : FindScoped(folders, recurse, includeDestinations: true, token: token);
+
+    /// <summary>Refresh the index and any jobs found by selecting folders with missing index entries.</summary>
+    public IReadOnlyList<RecoveryJob> FindIncluding(IReadOnlyList<RecoveryJob> known) =>
+        FindScoped(null, recurse: false, known: known);
+
+    /// <summary>Recheck the exact journal selected in a potentially stale recovery prompt.</summary>
+    internal static RecoveryJob? Recheck(string journal) =>
+        ReadJobs([journal], null, false)
+            .SingleOrDefault(job => InputSelection.Paths.Equals(job.JournalPath, journal));
+
+    /// <summary>Read the saved scope for recovery. Current input selections and
+    /// preferences may be unrelated to the operation that was interrupted.</summary>
+    internal static IReadOnlyList<string> GetFolders(RecoveryJob job)
     {
-        var scope = folders?.Where(folder => !string.IsNullOrWhiteSpace(folder)).Select(Path.GetFullPath).ToArray();
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (job.Problem != null) return [job.Folder];
+        if (job.Kind != RecoveryKind.Conversion) return WorkflowSession.Read(job.JournalPath).Roots;
+        var request = RunSession.Read(job.JournalPath).Request;
+        return string.IsNullOrEmpty(request.OutputFolder) ? [request.Folder] : [request.Folder, request.OutputFolder];
+    }
+
+    private IReadOnlyList<RecoveryJob> FindScoped(IReadOnlyList<string>? folders, bool recurse,
+        bool includeDestinations = false, IReadOnlyList<RecoveryJob>? known = null, CancellationToken token = default)
+    {
+        var scope = folders?.Where(folder => !string.IsNullOrWhiteSpace(folder))
+            .Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).Distinct(InputSelection.Paths).ToArray();
+        var paths = new HashSet<string>(InputSelection.Paths);
+        if (known != null) paths.UnionWith(known.Select(job => job.JournalPath));
         foreach (string folder in scope ?? [])
         {
+            token.ThrowIfCancellationRequested();
             if (!Directory.Exists(folder)) continue;
-            foreach (string directory in ConversionService.EnumerateFolders(folder, recurse))
+            foreach (string directory in ConversionService.EnumerateFolders(folder, recurse, token))
             {
                 foreach (string run in Directory.GetDirectories(directory, ".karaoke-job-run-*"))
                     paths.Add(Path.Combine(run, "run.json"));
@@ -51,13 +79,24 @@ public sealed class RecoveryStore
             foreach (string index in Directory.GetFiles(IndexDirectory, "*.json"))
                 try
                 {
+                    token.ThrowIfCancellationRequested();
                     string? path = JsonSerializer.Deserialize<string>(File.ReadAllText(index));
-                    if (path != null && (scope == null || Path.GetFileName(path) == "workflow.json")) paths.Add(path);
+                    if (path != null && (scope == null || includeDestinations || Path.GetFileName(path) == "workflow.json"))
+                        paths.Add(path);
                 }
                 catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
+        return ReadJobs(paths, scope, includeDestinations, token);
+    }
+
+    private static IReadOnlyList<RecoveryJob> ReadJobs(IEnumerable<string> paths, string[]? scope, bool includeDestinations,
+        CancellationToken token = default)
+    {
+        bool Overlaps(string root) => scope == null || scope.Any(folder =>
+            WorkflowSession.IsWithin(root, folder) || WorkflowSession.IsWithin(folder, root));
         var jobs = new List<RecoveryJob>();
         foreach (string path in paths)
         {
+            token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
                 continue;
             string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
@@ -65,7 +104,7 @@ public sealed class RecoveryStore
             {
                 if (!Path.GetFileName(directory).StartsWith(".karaoke-job-workflow-", StringComparison.Ordinal)) continue;
                 FileStream workflowLease;
-                try { RunSession.CheckPlainPath(directory); workflowLease = RunSession.Lease(directory); }
+                try { RunSession.CheckPlainPath(directory); workflowLease = RunSession.Lease(directory, inspect: true); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
                 using (workflowLease)
                 {
@@ -73,8 +112,7 @@ public sealed class RecoveryStore
                     try
                     {
                         var workflow = WorkflowSession.Read(path);
-                        if (scope != null && !workflow.Roots.Any(root => scope.Any(folder =>
-                            WorkflowSession.IsWithin(root, folder) || WorkflowSession.IsWithin(folder, root)))) continue;
+                        if (!workflow.Roots.Any(Overlaps)) continue;
                         if (!workflow.Finished && workflow.Kind is RecoveryKind.TrackGrouping or RecoveryKind.FileMoves)
                             jobs.Add(new(path, workflow.Roots[0], workflow.Kind == RecoveryKind.TrackGrouping ? "Group by Track ID" : workflow.OperationId!.Value.ToString(),
                                 workflow.Moves!.Count(g => g.Results != null), workflow.Moves!.Count, MoveRecoveryProblem(workflow))
@@ -95,7 +133,11 @@ public sealed class RecoveryStore
                             { Kind = workflow.Kind, ContinueBatchAfterRecovery = workflow.Kind == RecoveryKind.Recipe || workflow.SaveResumableRun });
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException or NullReferenceException)
-                    { jobs.Add(new(path, Path.GetDirectoryName(directory)!, "Workflow recovery needs attention", 0, 0, "The workflow journal could not be read safely. Keep the recovery files for inspection. " + e.Message) { Kind = RecoveryKind.Recipe }); }
+                    {
+                        string root = Path.GetDirectoryName(directory)!;
+                        if (Overlaps(root))
+                            jobs.Add(new(path, root, "Workflow recovery needs attention", 0, 0, "The workflow journal could not be read safely. Keep the recovery files for inspection. " + e.Message) { Kind = RecoveryKind.Recipe });
+                    }
                 }
                 continue;
             }
@@ -105,7 +147,7 @@ public sealed class RecoveryStore
             try
             {
                 RunSession.CheckPlainPath(directory);
-                lease = RunSession.Lease(directory);
+                lease = RunSession.Lease(directory, inspect: true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
             using (lease)
@@ -114,6 +156,8 @@ public sealed class RecoveryStore
                 try
                 {
                     var data = RunSession.Read(path);
+                    if (includeDestinations && !Overlaps(data.Request.Folder) &&
+                        (string.IsNullOrEmpty(data.Request.OutputFolder) || !Overlaps(data.Request.OutputFolder))) continue;
                     // A recipe owns continuation of its child runs; offer one prompt for the workflow.
                     if (data.OwnerWorkflow != null && File.Exists(data.OwnerWorkflow))
                     {
@@ -125,7 +169,7 @@ public sealed class RecoveryStore
                             // the startup index was lost and the selected root is a later folder.
                             try
                             {
-                                using var ownerLease = RunSession.Lease(Path.GetDirectoryName(data.OwnerWorkflow)!);
+                                using var ownerLease = RunSession.Lease(Path.GetDirectoryName(data.OwnerWorkflow)!, inspect: true);
                                 if (IsAbandoned(data.OwnerWorkflow)) continue;
                                 jobs.Add(new(data.OwnerWorkflow, owner.Roots[0], "Recipe — " + owner.Recipe!.Name, owner.Steps.Count, owner.Recipe.Steps.Count) { Kind = RecoveryKind.Recipe });
                             }
@@ -140,8 +184,10 @@ public sealed class RecoveryStore
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException or NullReferenceException)
                 {
-                    jobs.Add(new(path, Path.GetDirectoryName(directory)!, "Recovery needs attention", 0, 0,
-                        "The journal could not be read safely. Keep the recovery files for inspection. " + e.Message));
+                    string root = Path.GetDirectoryName(directory)!;
+                    if (Overlaps(root))
+                        jobs.Add(new(path, root, "Recovery needs attention", 0, 0,
+                            "The journal could not be read safely. Keep the recovery files for inspection. " + e.Message));
                 }
             }
         }

@@ -62,6 +62,11 @@ Quote paths with spaces. Use `--` before positional paths that begin with a dash
 .\karaoke-toolkit.exe tag-karaoke-files "D:\Karaoke" --pattern "%ARTIST% - %TITLE%" --fill-empty-only
 ```
 
+[Repack ZIP](file-workflow-features.md#repack-zip) matches
+a single audio/CDG pair to the output ZIP name by default. Use
+`karaoke-toolkit settings set zip.rename-repack-members false` to preserve names
+in the shared profile.
+
 New conversion runs **keep originals** and **fail on existing outputs** by default.
 Choose `--delete-originals` explicitly to request source deletion, and
 `--overwrite skip|replace` when wanted. `Ask` is rejected: no CLI command waits for
@@ -149,10 +154,17 @@ are refused before processing; file creation also refuses a race with another wr
 A report write failure can occur after processing completed; inspect its error
 before retrying a file-changing operation.
 
+The CLI shares [folder reservations](crash-recovery.md#multiple-windows)
+with the desktop and MCP. If an input, destination or report folder overlaps
+a busy folder, the command reports the conflict and exits with code 1.
+Dry runs and validation reserve their folders while checking them. Processing
+releases its folders before saving a report. The CLI checks the report folder
+before processing and acquires it again for the write.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | Completed without failures (explicit skips are allowed) |
-| 1 | Processing error, invalid media, validation findings or failed tag preview |
+| 1 | Folder in use, processing error, invalid media, validation findings or failed tag preview |
 | 2 | Invalid command, arguments or settings |
 | 3 | No matching items found |
 | 130 | Cancelled |

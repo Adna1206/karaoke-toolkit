@@ -63,6 +63,7 @@
             </TabItem>
             <TabItem Header="ZIP Compression">
                 <StackPanel Margin="0,20" Spacing="12">
+                    <ui:CheckField Definition="{Binding Definitions.RenameRepackMembers}" IsChecked="{Binding RenameRepackMembers}"/>
                     <ui:FormField Classes="preference" Definition="{Binding Definitions.Algorithm}">
                         <ComboBox ItemsSource="{Binding ZipAlgorithms}" SelectedIndex="{Binding Algorithm}"/>
                     </ui:FormField>

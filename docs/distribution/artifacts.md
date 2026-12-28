@@ -40,6 +40,27 @@ Run that command manually with `-WhatIf` to preview cleanup, or with
 `-RetentionDays` to choose the cutoff. Unmarked runs, release packages,
 test reports, runtime caches and source evidence are outside its scope.
 
-Explicit command-line output/results overrides can still override these defaults.
-Do not use a relative `-p:BaseOutputPath=artifacts/...`: MSBuild evaluates that against
-each project, recreating the scattered directories this configuration replaces.
+Explicit command-line output and results paths can override these defaults.
+Avoid a relative `-p:BaseOutputPath=artifacts/...` because MSBuild evaluates
+it against each project and recreates scattered output directories.
+
+## Cleanup after a task
+
+Clean up `artifacts/` as soon as the generated files are no longer needed.
+Include this in the final verification and handoff. Do not leave the cleanup
+for the next person working in the repository.
+
+1. Finish builds, tests and screenshot checks. Check which outputs belong to
+   the task and whether an app, test host or another run is still using them.
+2. Run `./scripts/Clean-Artifacts.ps1 -WhatIf` to inspect expired marked runs,
+   then `./scripts/Clean-Artifacts.ps1` to clean them. The script leaves named
+   build directories and ad hoc probes alone.
+3. Remove the task's unused named builds under each `artifacts/builds/<project>/`,
+   temporary probe projects, generated media, and redundant logs or reports.
+   Resolve each target under the repository's `artifacts/` first. For a single
+   named output directory, `./scripts/Remove-ArtifactRun.ps1` takes its direct
+   parent as `-Root` and the directory as `-Path` and refuses linked ancestors.
+4. Keep deliverables referenced in the handoff, requested screenshots,
+   files needed to investigate unresolved failures, retained release packages,
+   distribution evidence and the runtime cache. Leave unrelated or uncertain
+   outputs alone. Never delete recovery journals as part of artifact cleanup.

@@ -1,8 +1,8 @@
+using KaraokeToolkit.App.Shared.Processing;
 using KaraokeToolkit.App.Features.FilenameRename;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Reporting;
 using System;
-using System.IO;
 using System.Threading.Tasks;
 using KaraokeToolkit.Core.FileOperations.FilenameRenaming;
 
@@ -20,10 +20,6 @@ public partial class MainViewModel
         ProcessingRun? run = null;
         try
         {
-            foreach (string input in CurrentInputs)
-                if (await CheckForRecoveryAsync(Directory.Exists(input) ? input : Path.GetDirectoryName(Path.GetFullPath(input))!))
-                    return;
-
             if (ConfigureFilenameRenameAsync == null) throw new InvalidOperationException("The rename preview is unavailable.");
             IsBusy = true;
             var model = new FilenameRenameViewModel(CurrentInputs, Options.RecurseFolders,
@@ -40,7 +36,7 @@ public partial class MainViewModel
             ActivityLog.Complete(result);
             Status = $"{(result.Cancelled ? "Rename cancelled" : "Rename finished")} · {result.Succeeded} renamed · {result.Skipped} skipped · {result.Failed} failed";
             StatusOutcome = RunStatusSummary.From(result);
-            if (!result.Cancelled) Progress = TotalProgress = 100;
+            if (!result.Cancelled) RunProgress.MarkComplete();
             ActivityLog.AppendIssues(result.Files);
             ActivityLog.Add(Status);
         }
@@ -57,11 +53,6 @@ public partial class MainViewModel
                 LastReport = new(title, DateTimeOffset.Now, false, [new(FolderPath, "Failed", error.Message, [])])
                     { ReportType = "Filename Rename Report" };
         }
-        finally
-        {
-            EndRun(run);
-            try { RecoveryAvailable = recovery.Find().Count > 0; }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
+        finally { await FinishFileRunAsync(run); }
     }
 }

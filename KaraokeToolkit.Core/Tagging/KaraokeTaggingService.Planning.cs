@@ -1,5 +1,6 @@
 using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
 
 namespace KaraokeToolkit.Core.Tagging;
@@ -44,13 +45,17 @@ public sealed partial class KaraokeTaggingService
             foreach (string path in NormalizeInputs(inputs))
                 if (Directory.Exists(path))
                 {
-                    foreach (string folder in ConversionService.EnumerateFolders(path, recurse))
-                    foreach (string file in Directory.GetFiles(folder).Where(p => InputExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase))) files.Add(file);
+                    foreach (string folder in ConversionService.EnumerateFolders(path, recurse, token))
+                        foreach (string file in InputSelection.ScanEntries(Directory.EnumerateFiles(folder), token))
+                            if (InputExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
+                                files.Add(file);
                 }
                 else files.Add(path);
             // Selecting the CDG selects its accompanying audio, but never causes duplicate writes.
             foreach (string cdg in files.Where(p => Path.GetExtension(p).Equals(".cdg", StringComparison.OrdinalIgnoreCase)).ToArray())
             {
+                await OperationPause.WaitAsync(token);
+                token.ThrowIfCancellationRequested();
                 var audio = Directory.GetFiles(Path.GetDirectoryName(cdg)!).Where(p => MediaExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)
                     && Path.GetFileNameWithoutExtension(p).Equals(Path.GetFileNameWithoutExtension(cdg), StringComparison.OrdinalIgnoreCase)).ToArray();
                 if (audio.Length == 1) { files.Remove(cdg); files.Add(audio[0]); }
@@ -59,6 +64,7 @@ public sealed partial class KaraokeTaggingService
             report?.Invoke(0, files.Count);
             foreach (string path in files.Order(InputSelection.Paths))
             {
+                await OperationPause.WaitAsync(token);
                 token.ThrowIfCancellationRequested();
                 try
                 {

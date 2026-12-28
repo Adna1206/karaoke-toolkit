@@ -62,11 +62,21 @@ internal sealed class CliAdvancedCommands(OperationExecutionService service, IDi
         reader = discReader ?? new NativeDiscReader(options.CdrdaoExecutablePath);
         new ConversionRequest(OperationId.BinToZip, destination, options).Validate();
         if (!Directory.Exists(destination)) throw new CliUsageException("Choose an existing output folder.");
+        ExecutionResult execution;
+        using (await service.ReserveDiscOutputAsync(destination, parsedRip.DryRun, token))
+            execution = await CaptureAsync(reader, device, tracksText, destination, name, format, options, parsedRip, error, token);
+        return await CliApplication.WriteResultAsync(parsedRip, execution, output, error);
+    }
+
+    private static async Task<ExecutionResult> CaptureAsync(IDiscReader reader, string device, string tracksText,
+        string destination, string name, RipFormat format, ConversionOptions options, CliArguments parsedRip,
+        TextWriter error, CancellationToken token)
+    {
         var available = await reader.ScanAsync(token);
         var selected = available.SingleOrDefault(d => d.Device == device) ?? throw new CliUsageException("Device was not found; use disc-list and its exact device address.");
         int[] tracks = Tracks(tracksText, selected);
         var request = new DiscRipRequest(selected, tracks, Path.GetFullPath(destination), name, format, options);
-        DiscRipService.ValidateRequest(request, parsedRip.Request.OverwritePolicy);
+        DiscRipService.ValidateRequest(request, parsedRip.Request!.OverwritePolicy);
         ExecutionResult execution;
         if (parsedRip.DryRun)
         {
@@ -86,7 +96,7 @@ internal sealed class CliAdvancedCommands(OperationExecutionService service, IDi
                 parsedRip.Quiet ? null : new CliApplication.ConsoleProgress(error), token);
             execution = new(CompletionReport.FromConversion("DiscRip", ripped), ripped.Found, ripped.Failed > 0);
         }
-        return await CliApplication.WriteResultAsync(parsedRip, execution, output, error);
+        return execution;
     }
 
     private async Task<int> RecipeAsync(string[] args, TextWriter output, TextWriter error, CancellationToken token)

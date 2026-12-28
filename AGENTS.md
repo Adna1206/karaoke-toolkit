@@ -110,6 +110,11 @@ In the agent sandbox, the established test command is:
 - Custom outputs belong under ignored `artifacts/`; normal bin/obj are unchanged.
   Keep generated media, installers and test reports out of source control. See
   [artifact locations](docs/distribution/artifacts.md) and [audio runtime](docs/distribution/audio-runtime.md).
+- Before handing work back, [clean up generated artifacts](docs/distribution/artifacts.md#cleanup-after-a-task)
+  that the task no longer needs. Remove temporary builds, probes, fixtures and
+  superseded test output after checking ownership and that nothing is using them.
+  Keep requested deliverables, active investigations, retained releases and
+  reusable runtime caches. Never clear the entire directory indiscriminately.
 - Publishing is explicit, not an ordinary Release post-build step. The script
   creates self-contained Windows/Linux x64 packages and restores a repository-local
   `vpk` tool. Keep `.config/dotnet-tools.json` aligned with the App's Velopack version.
@@ -138,6 +143,9 @@ In the agent sandbox, the established test command is:
   and recovery guarantees. Read [crash recovery](docs/user/crash-recovery.md) before
   changing publication/checkpoint behaviour. Completed workflow changes are not
   rolled back as an entire recipe.
+- Use Core's [folder reservations](docs/user/crash-recovery.md#multiple-windows)
+  for desktop, CLI and MCP operations. Include inputs and destinations, keep
+  reservations through pauses and use the saved folders for recovery.
 - For an isolated item failure, continue with the rest of the batch when the
   affected item is in a known safe state. Record the failure in the final report
   and show a red desktop completion status if any item failed. Stop and retain

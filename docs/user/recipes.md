@@ -15,6 +15,9 @@ rechecks format compatibility; invalid sequences cannot be saved, exported or ru
 Saving and launching also validate the complete recipe again.
 Editing a recipe never changes general app settings. The dedicated lossless-to-MP3
 step uses the saved MP3 bitrate when first added.
+For [Repack ZIP](file-workflow-features.md#repack-zip), the
+**ZIP** tab controls member renaming. Recipes run without the interactive
+preview. Older saved steps without this setting keep existing member names.
 
 **Save** keeps the recipe in the local library beside the app settings, under
 `Recipes`. **Import** and **Export** exchange versioned JSON files. An import gets

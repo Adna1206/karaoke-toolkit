@@ -8,9 +8,15 @@ namespace KaraokeToolkit.Core.Execution;
 
 public sealed partial class OperationExecutionService
 {
-    public Task<ExecutionResult> ExecuteGroupingAsync(OperationRequest request, TrackGroupingPlan? approvedPlan,
-        IProgress<ConversionProgress>? progress = null, CancellationToken token = default) =>
-        Task.Run(() => TrackGroupingExecution.Run(recovery, request, approvedPlan, progress, token), token);
+    public async Task<ExecutionResult> ExecuteGroupingAsync(OperationRequest request, TrackGroupingPlan? approvedPlan,
+        IProgress<ConversionProgress>? progress = null, CancellationToken token = default, OperationFolderLease? reservation = null)
+    {
+        TrackGroupingExecution.Validate(request);
+        // The desktop keeps its existing reservation through preview and approval.
+        using var owned = reservation == null ? await FolderAccess.RequireAsync(request, token) : null;
+        reservation?.RequireCoverage(OperationFolderAccess.Folders(request));
+        return await Task.Run(() => TrackGroupingExecution.Run(recovery, request, approvedPlan, progress, token), token);
+    }
 }
 
 internal static class TrackGroupingExecution
@@ -24,7 +30,7 @@ internal static class TrackGroupingExecution
         return TrackGroupingPlanner.Plan(request.Inputs, request.OutputFolder, request.Grouping, token);
     }
 
-    private static void Validate(OperationRequest request)
+    internal static void Validate(OperationRequest request)
     {
         if (request.OperationId != OperationId.GroupByTrackId || request.OverwritePolicy != OverwritePolicy.Fail)
             throw new ArgumentException("Track grouping requires the fail-on-conflict policy.");
@@ -45,7 +51,6 @@ internal static class TrackGroupingExecution
     internal static ExecutionResult Run(RecoveryStore recovery, OperationRequest request, TrackGroupingPlan? approved,
         IProgress<ConversionProgress>? progress, CancellationToken token)
     {
-        Validate(request);
         var groupingRoots = request.Grouping.UseSelectedFolderRoots
             ? request.Inputs.Select(path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).ToHashSet(InputSelection.Paths)
             : null;
@@ -75,6 +80,7 @@ internal static class TrackGroupingExecution
         var groups = plan.Items.GroupBy(TrackGroupingPlanner.ApprovalGroup, InputSelection.Paths)
             .Select(g =>
             {
+                OperationPause.Wait(token);
                 token.ThrowIfCancellationRequested();
                 return approved == null
                     ? new WorkflowMoveGroup { Items = g.Select(i => WorkflowMoves.Move(i.Source, i.Destination, request.RecoveryVerification, request.CheckTiming)).ToArray() }
@@ -163,13 +169,13 @@ internal static class TrackGroupingExecution
             ? TrackGroupingCopies.Run(session, progress, token, interruptedOnly)
             : WorkflowMoves.Run(session, null, progress, token, interruptedOnly);
         if (!session.Data.CopyGrouping && !result.Cancelled && session.Data.Inputs.Length > 0)
-            result = CleanSourceFolders(session.Data, result);
+            result = CleanSourceFolders(session.Data, result, token);
         if (!interruptedOnly || !result.Cancelled)
             session.Finish(interruptedMoveOnly: interruptedOnly);
         return new(CompletionReport.FromConversion(nameof(OperationId.GroupByTrackId), result), result.Found, result.Failed > 0 || result.Files.Any(f => f.Status == ConversionStatus.Skipped));
     }
 
-    private static ConversionResult CleanSourceFolders(WorkflowData data, ConversionResult result)
+    private static ConversionResult CleanSourceFolders(WorkflowData data, ConversionResult result, CancellationToken token)
     {
         var roots = data.Inputs.ToHashSet(InputSelection.Paths);
         var folders = new HashSet<string>(InputSelection.Paths);
@@ -190,6 +196,8 @@ internal static class TrackGroupingExecution
         var failures = new List<ConversionFileResult>();
         foreach (string folder in folders.OrderByDescending(path => path.Length))
         {
+            OperationPause.Wait(token);
+            if (token.IsCancellationRequested) { result = result with { Cancelled = true }; break; }
             try
             {
                 using var lease = FileTransaction.AcquireLease(folder);

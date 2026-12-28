@@ -17,6 +17,7 @@ public class SettingsTests
         Assert.Equal(320, actual.AudioBitrate);
         Assert.Equal(AudioEncoder.MP3, actual.AudioEncoder);
         Assert.True(actual.AutoCreateCueText); Assert.True(actual.AutoRenameZip);
+        Assert.True(actual.RenameRepackMembers);
         Assert.True(actual.DeleteOldFiles); Assert.True(actual.RecurseFolders); Assert.True(actual.RenameBins);
         Assert.Equal(ZipCompression.Balanced, actual.ZipCompression);
         Assert.Equal("DISC-TRACK ARTIST - TITLE", actual.NamingFormat);
@@ -29,7 +30,7 @@ public class SettingsTests
         var options = new ConversionOptions
         {
             AudioBitrate = 192, AudioEncoder = AudioEncoder.OGG, AutoCreateCueText = false,
-            AutoRenameZip = false, DeleteOldFiles = false, LastDiscNumber = "DISC<&01",
+            AutoRenameZip = false, RenameRepackMembers = false, DeleteOldFiles = false, LastDiscNumber = "DISC<&01",
             LastOutputFolder = @"C:\Music & Karaoke", NamingFormat = "ARTIST - TITLE",
             RecurseFolders = false, RenameBins = false, ZipCompression = ZipCompression.SmallestSize
         };
@@ -47,6 +48,7 @@ public class SettingsTests
         Assert.Equal("OGG", entries["audio.encoder"]);
         Assert.Equal("false", entries["metadata.create-cue-text"]);
         Assert.Equal("false", entries["zip.auto-rename"]);
+        Assert.Equal("false", entries["zip.rename-repack-members"]);
         Assert.Equal("false", entries["files.delete-originals"]);
         Assert.Equal("false", entries["files.recurse"]);
         Assert.Equal("DISC<&01", entries["disc.last-number"]);

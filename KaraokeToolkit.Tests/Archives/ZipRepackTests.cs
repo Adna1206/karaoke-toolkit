@@ -45,10 +45,10 @@ public class ZipRepackTests
         Assert.Equal("unrelated existing repack", File.ReadAllText(Target(source)));
         using var zip = ZipFile.OpenRead(source);
         Assert.Equal(4, zip.Entries.Count);
-        using var reader = new StreamReader(zip.GetEntry("nested/André.mp3")!.Open());
+        using var reader = new StreamReader(zip.GetEntry("nested/song.mp3")!.Open());
         Assert.Equal("audio payload", await reader.ReadToEndAsync());
         using var archive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(source);
-        Assert.Equal(SharpCompress.Common.CompressionType.Deflate, archive.Entries.Single(e => e.Key == "nested/André.mp3").CompressionType);
+        Assert.Equal(SharpCompress.Common.CompressionType.Deflate, archive.Entries.Single(e => e.Key == "nested/song.mp3").CompressionType);
         Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(source)!, ".karaoke-job-*"));
     }
 
@@ -67,12 +67,12 @@ public class ZipRepackTests
         Assert.Equal(4, zip.Entries.Count);
         Assert.NotNull(zip.GetEntry("empty/"));
         Assert.Equal(0, zip.GetEntry("zero.txt")!.Length);
-        using var audio = new StreamReader(zip.GetEntry("nested/André.mp3")!.Open());
+        using var audio = new StreamReader(zip.GetEntry("nested/song (repacked).mp3")!.Open());
         Assert.Equal("audio payload", await audio.ReadToEndAsync());
-        using var graphics = new StreamReader(zip.GetEntry("nested/André.cdg")!.Open());
+        using var graphics = new StreamReader(zip.GetEntry("nested/song (repacked).cdg")!.Open());
         Assert.Equal("graphics payload", await graphics.ReadToEndAsync());
         using var archive = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(Target(source));
-        Assert.Equal(SharpCompress.Common.CompressionType.Deflate, archive.Entries.Single(e => e.Key == "nested/André.mp3").CompressionType);
+        Assert.Equal(SharpCompress.Common.CompressionType.Deflate, archive.Entries.Single(e => e.Key == "nested/song (repacked).mp3").CompressionType);
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(source)!, "*.cue"));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(source)!, "*.txt"));
     }
@@ -87,7 +87,7 @@ public class ZipRepackTests
         var result = await Run(source, new() { ZipAlgorithm = algorithm, ZipCompression = level, DeleteOldFiles = false });
         Assert.True(result.Succeeded == 1, string.Join(";", result.Files.Select(f => f.Message)));
         using var zip = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(Target(source));
-        Assert.Equal(expected, zip.Entries.Single(e => e.Key == "nested/André.mp3").CompressionType);
+        Assert.Equal(expected, zip.Entries.Single(e => e.Key == "nested/song (repacked).mp3").CompressionType);
     }
 
     [Theory]
@@ -120,6 +120,43 @@ public class ZipRepackTests
         Assert.Equal(1, result.Failed);
         Assert.False(File.Exists(Target(source)));
         Assert.Equal(bytes, File.ReadAllBytes(source));
+    }
+
+    [Fact]
+    public void OlderSavedOptionsPreserveMemberNames()
+    {
+        var options = System.Text.Json.JsonSerializer.Deserialize<ConversionOptions>("{}");
+        Assert.False(options!.RenameRepackMembers);
+    }
+
+    [Fact]
+    public async Task MultipleTracksKeepTheirNamesAndReportWhy()
+    {
+        string path = Path.Combine(TestMediaFixture.NewFolder(), "song.zip");
+        string[] names = ["a.mp3", "b.FLAC", "a.cdg", "cover.jpg"];
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            foreach (string name in names) zip.CreateEntry(name);
+        var result = await Run(path);
+        Assert.Equal(1, result.Succeeded);
+        Assert.NotNull(Assert.Single(result.Files).Warning);
+        using var copy = ZipFile.OpenRead(Target(path));
+        Assert.Equal(names, copy.Entries.Select(entry => entry.FullName));
+    }
+
+    [Fact]
+    public async Task RenameCannotOverwriteAnImplicitDirectory()
+    {
+        string path = Path.Combine(TestMediaFixture.NewFolder(), "song.zip");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("track.mp3");
+            zip.CreateEntry("track.cdg");
+            zip.CreateEntry("SONG.MP3/cover.jpg");
+        }
+        byte[] original = File.ReadAllBytes(path);
+        Assert.Equal(1, (await Run(path, new())).Failed);
+        Assert.Equal(original, File.ReadAllBytes(path));
+        Assert.Equal(1, (await Run(path, new() { RenameRepackMembers = false })).Succeeded);
     }
 
     [Fact]
@@ -164,7 +201,7 @@ public class ZipRepackTests
     {
         string source = Seed(TestMediaFixture.NewFolder());
         var store = new RecoveryStore(TestMediaFixture.NewFolder());
-        using (var session = new RunSession(store, new(Action.RepackZip, Path.GetDirectoryName(source)!, new() { ZipAlgorithm = ZipAlgorithm.Lzma, DeleteOldFiles = deleteOriginals }), OverwritePolicy.Fail, [source])) { }
+        using (var session = new RunSession(store, new(Action.RepackZip, Path.GetDirectoryName(source)!, new() { ZipAlgorithm = ZipAlgorithm.Lzma, RenameRepackMembers = false, DeleteOldFiles = deleteOriginals }), OverwritePolicy.Fail, [source])) { }
         Assert.Equal(1, (await new ConversionService(store).ResumeAsync(Assert.Single(store.Find()))).Succeeded);
         Assert.Empty(store.Find());
         Assert.True(File.Exists(source));
@@ -185,6 +222,7 @@ public class ZipRepackTests
         model.SelectedOperation = model.OperationSections.Single(section => section.Section == OperationSection.Archives).Operations.Single(o => o.Action == Action.RepackZip);
         model.SetInputs([source]);
         Assert.Equal(Action.RepackZip, model.SelectedOperation.Action);
-        Assert.Contains("Deflate", model.SelectedOperation.Description);
+        Assert.Equal("Repack ZIP", model.SelectedOperation.Label);
+        Assert.Contains("rename the audio and CDG files", model.SelectedOperation.Description);
     }
 }

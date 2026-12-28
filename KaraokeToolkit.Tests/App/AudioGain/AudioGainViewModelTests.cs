@@ -1,6 +1,7 @@
 using KaraokeToolkit.App.Features.Main;
 using KaraokeToolkit.Core.Audio;
 using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Tests.Benchmarks;
 using KaraokeToolkit.Core.Audio.Adjustment;
 
@@ -49,6 +50,39 @@ public class AudioGainViewModelTests
         Assert.Equal(expected, actual);
         Assert.Equal(policy == OverwritePolicy.Ask ? 1 : 0, prompts);
         Assert.Equal(policy == OverwritePolicy.Replace, new FileInfo(target).Length > 8);
+    }
+
+    [Fact]
+    public async Task AudioPreviewReservesSourceAndChecksTheFinalDestinationBeforeApplying()
+    {
+        string input = TestMediaFixture.NewFolder(), initial = TestMediaFixture.NewFolder(), final = TestMediaFixture.NewFolder();
+        string source = Path.Combine(input, "ABC-001.wav");
+        AudioBenchmarks.WriteWave(source, 2);
+        var original = File.ReadAllBytes(source);
+        var model = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml"));
+        model.SelectedOperation = model.Operations.Single(operation => operation.IsAudioGain);
+        model.SetInputs([source]);
+        model.PickAudioGainDestinationAsync = () => Task.FromResult<string?>(initial);
+        model.ConfigureAudioGainAsync = async preview =>
+        {
+            Assert.Throws<OperationFolderInUseException>(() => OperationFolderLease.Acquire([input]));
+            preview.OutputFolder = final;
+            await preview.ScanAsync(default);
+            preview.SelectedMode = preview.Modes.Single(mode => mode.Mode == AudioGainMode.Offset);
+            preview.OffsetDb = -6;
+            var plan = Assert.IsType<AudioGainPlan>(preview.BuildPlan());
+            Assert.Equal(final, plan.OutputFolder);
+            return plan;
+        };
+        using var busy = OperationFolderLease.Acquire([final]);
+        await model.StartCommand.ExecuteAsync(null);
+        Assert.Equal(RunStatus.Warning, model.StatusOutcome);
+        Assert.Contains(final, model.Status);
+        Assert.Null(model.LastReport);
+        Assert.Empty(Directory.GetFileSystemEntries(final));
+        Assert.Empty(Directory.GetFileSystemEntries(initial));
+        Assert.Equal(original, File.ReadAllBytes(source));
+        using var released = OperationFolderLease.Acquire([input]);
     }
 
     [Fact]

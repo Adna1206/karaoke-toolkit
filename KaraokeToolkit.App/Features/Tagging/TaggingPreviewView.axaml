@@ -7,8 +7,8 @@
     <previews:OperationPreviewLayout.SettingsContent>
       <StackPanel Spacing="8">
         <ui:FormField Label="Filename pattern" Help="Choose a built-in or previously accepted pattern, or type your own." Note="%DISC% → Album · %TRACK% → numeric Track · %ARTIST% → Artist · %TITLE% → Title. Reorder fields and type any separators. ZIPs use the archive filename.">
-            <ComboBox Classes="filenamePattern" ItemsSource="{Binding Patterns}" Text="{Binding Pattern, Mode=TwoWay}" IsEditable="True"
-                      Padding="11,5" PlaceholderText="Filename pattern"/>
+            <ComboBox ItemsSource="{Binding Patterns}" Text="{Binding Pattern, Mode=TwoWay}" IsEditable="True"
+                      PlaceholderText="Filename pattern"/>
         </ui:FormField>
         <Separator Margin="0,4"/>
         <ui:CheckField Label="Fill empty fields only" Help="Keep existing Album, Track, Artist and Title when they are already populated." IsChecked="{Binding FillEmptyOnly}"/>

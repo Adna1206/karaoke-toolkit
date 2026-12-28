@@ -10,7 +10,8 @@ internal sealed class ConversionOptionsJsonConverter : JsonConverter<ConversionO
     {
         using var document = JsonDocument.ParseValue(ref reader);
         var root = document.RootElement;
-        var value = new ConversionOptions();
+        // Older recipes and interrupted runs always preserved member names.
+        var value = new ConversionOptions { RenameRepackMembers = false };
         foreach (var property in typeof(ConversionOptions).GetProperties())
         {
             if (!root.TryGetProperty(property.Name, out var field)) continue;

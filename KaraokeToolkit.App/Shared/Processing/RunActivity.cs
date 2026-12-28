@@ -9,7 +9,7 @@ using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Reporting;
 
-namespace KaraokeToolkit.App.Features.Main.Activity;
+namespace KaraokeToolkit.App.Shared.Processing;
 
 public sealed record ActivityEntry(string Time, string Message);
 

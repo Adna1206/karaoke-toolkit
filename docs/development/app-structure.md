@@ -6,7 +6,6 @@ directories, and views share their feature namespace with their view models.
 | Folder | Responsibility |
 | --- | --- |
 | Features/Main | Main window, operation selection, favourites, progress and workflow coordination |
-| Features/Main/Activity | Live activity rows, item counts, timing display and log scrolling |
 | Features/Settings | Settings window and view model, UI preferences, persistence and window layout |
 | Features/Settings/Integrations | Windows Explorer registration, CLI examples and terminal launching, and MCP executable and client configuration |
 | Features/About | About window, application credits and bundled licence notice presentation |
@@ -21,11 +20,13 @@ directories, and views share their feature namespace with their view models.
 | Features/AlphabeticalGrouping | File/folder scope selection and alphabetical destination preview |
 | Features/Flattening | Flatten depth, approved moves and empty-folder review |
 | Features/FilenameRename | Source and destination filename patterns and rename preview |
+| Features/ZipRepack | ZIP selection, compression settings and member path preview |
 | Metadata | Shared operation and setting definitions |
 | Services | Explorer integration, folder launching and Velopack update checks against GitHub Releases |
 | Shared | View model base, view locator, window titles and modal dialog presentation |
 | Shared/Controls | Form fields, option controls, output folder picker and shared field styles |
 | Shared/Previews | Shared preview layouts, selectable destination trees, selection state and background preview work |
+| Shared/Processing | Progress screen, operation buttons, pause state, activity log, elapsed time and estimates |
 | Assets | Logos, icons and other bundled visuals |
 
 Startup files, global styling, assembly configuration and the application
@@ -35,7 +36,7 @@ Core continues to own processing and remains independent of App and Avalonia.
 
 `Shared.Previews.OperationPreviewLayout` provides the split workspace for track
 grouping, Disc ID grouping, alphabetical grouping, flattening, filename renaming,
-tagging, and Audio Tools. It owns
+ZIP repacking, tagging, and Audio Tools. It owns
 the scrolling settings column, preview header, optional resizable issues pane
 and footer. Each operation supplies its own controls and submission logic.
 See [shared table styling](ui-definitions.md#activity-and-preview-tables) for preview results.
@@ -86,7 +87,7 @@ On Windows, secondary windows and dialogs share the transparent caption theme
 and inset their content below the Avalonia-drawn title bar.
 Add Folders, Add Files and drop actions accumulate sources without replacing the
 chosen operation. Clear resets the selection. Source-free operations display
-their own instructions. Status, reports and Start/Cancel remain in the footer.
+their own instructions. The footer holds status, reports and processing controls.
 The selected category lasts for the current session.
 
 Tools also opens the Recipe Builder. Core's `Recipes` folder owns the portable
@@ -95,20 +96,31 @@ through the existing main progress/report screen. See [recipes.md](../user/recip
 The builder edits saved recipes only. Its library populates the home Recipes
 category and Favourites; input controls follow the selected recipe's first step.
 
-`OperationProgressView` hosts the active run title, source, activity table and progress indicators. `MainWindow` controls when it is visible.
+`Shared/Processing` provides the reusable progress UI. Each host creates its
+own `OperationProgress` with a callback for status messages. Bind that object
+to `OperationProgressView` and the `Progress` property of `OperationButtons`.
+The host supplies the Start command. The shared component handles Pause,
+Resume and Stop, including withdrawing a pending pause.
+`RunActivity` holds rows, counts, timing and estimates. `ActivityLogView`
+attaches auto-scroll while loaded.
 
-`ActivityLogView` owns the live table layout and attaches auto-scroll while loaded.
-`MainViewModel.ActivityLog` exposes a `RunActivity` that owns the entries, item
-counts, message formatting and timing display. Completed reports use `ResultsWindow`.
-
-`ProcessingRun` owns cancellation and UI-dispatched progress for one processing
-run. Conversion/retry/recovery, validation, file operations, tagging and recipes
-use the same begin/end setup in `MainViewModel`. Progress is stopped before successful
-results are presented and always disposed before the UI becomes idle, so queued callbacks
-cannot overwrite a completed report or a subsequent run. Outcome text, reports,
-retry scopes and recovery discovery remain specific to each workflow. Tagging's
-configuration dialog, disc ripping and quarantine restoration retain their
+`MainViewModel.RunProgress` serves conversions, retries, recovery, validation,
+file operations, Audio Tools, tagging and recipes. Its `ProcessingRun` owns
+cancellation, the pause request, active clock and UI-dispatched progress.
+Stop progress before presenting results and end the run before returning to
+idle so queued callbacks cannot overwrite the report or a later run. The
+host owns outcomes, `ResultsWindow`, retry scopes and recovery discovery.
+Tagging configuration, disc ripping and quarantine restoration retain their
 separate modal busy-state handling.
+
+Core's `Recovery/OperationFolderAccess` reserves input folders before
+preview or execution and adds approved destinations before writing.
+Keep the lease alive through pauses, conflict review and the last file change.
+Release the reservation before offering recovery. The recovery chooser lists
+independent jobs, rechecks the selection and acquires the saved folder scope.
+`Shared/OperationFolderDialogs` presents warnings for disc capture and
+quarantine moves inside their own dialogs.
+See [multiple windows](../user/crash-recovery.md#multiple-windows).
 
 The view locator resolves a feature's `*ViewModel` to its `*Window` in the same
 namespace. Window creation and operation execution use explicit routes. Test folders

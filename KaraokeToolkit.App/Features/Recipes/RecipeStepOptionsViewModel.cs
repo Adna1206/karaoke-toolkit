@@ -12,6 +12,7 @@ namespace KaraokeToolkit.App.Features.Recipes;
 /// <summary>Reuses the settings editor while exposing only preferences used by this operation.</summary>
 public sealed class RecipeStepOptionsViewModel : SettingsViewModel
 {
+    public bool IsRepack { get; }
     public bool HasZipSettings { get; }
     public bool HasAudioSettings { get; }
     public bool HasVideoSettings { get; }
@@ -47,6 +48,7 @@ public sealed class RecipeStepOptionsViewModel : SettingsViewModel
         RenameTrackIdZipMembers = step.Options.RenameTrackIdZipMembers;
         HasCleanupSettings = action == Action.CleanUpFilenames;
         Cleanup = new(step.Options.FilenameCleanup ?? new());
+        IsRepack = action == Action.RepackZip;
         HasZipSettings = HasCleanupSettings || HasTaggingSettings || HasTrackIdSeparatorSettings ||
             action is Action.AudioGToZip or Action.BinToZip or Action.ArchiveToZip or Action.RepackZip;
         HasAudioSettings = action is Action.BinToAudioG or Action.BinToZip or Action.LosslessGToMp3G;

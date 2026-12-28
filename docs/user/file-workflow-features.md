@@ -99,6 +99,34 @@ conversion builds its source list. You can cancel during the scan. If storage
 is slow, the scan can stop once the current directory read returns. The activity
 view shows completed items out of the batch total once processing starts.
 
+## Pause and resume
+
+Choose **Pause** beside **Stop** on the main progress screen. This works
+for conversions, Repack ZIP, validation, tagging, renaming, organization,
+Audio Tools and recipes, including retries and resumed batches.
+
+- **Pause** changes to **Resume** immediately. While the amber footer says
+  **Pausing at the next safe point…**, the progress bars can still advance.
+  Choose **Resume** to withdraw the request. A long encode can finish its
+  current item first. If that was the last item, the run can finish without
+  pausing.
+- When the footer says **Processing paused.**, both progress bars turn amber
+  and hold their positions. Elapsed time, remaining time and throughput
+  exclude the pause. Choose **Resume** to continue the same run.
+- **Stop** ends the run even while paused. Completed changes remain in
+  place. The report records the cancellation. To resume later, leave the
+  window open and paused. See [crash recovery](crash-recovery.md) for interruptions.
+
+The app can pause during discovery, between groups or before an overwrite
+review. It keeps a group together when publishing files, such as moving
+an audio file and its CDG. Previews, disc capture and quarantine actions
+use separate controls.
+
+Each window controls its own run. The desktop, CLI and MCP block overlapping
+input and output folders, including parents and subfolders. A paused run keeps
+its reservations. Use **File → Recover interrupted runs…** to choose a
+saved job after a crash. See [recovery in multiple windows](crash-recovery.md#multiple-windows).
+
 ## Review existing conversion outputs
 
 **Settings → General → Existing output files (including CUE/TXT)** applies to
@@ -130,21 +158,37 @@ Moves, renames and grouping protect occupied destinations even with **Replace**
 selected. The desktop skips isolated occupied groups and shows structural
 conflicts in the preview. [Recipes](recipes.md) save their own step policies.
 
-## Repack ZIP for Compatibility
+## Repack ZIP
 
-Choose **Archive Tools → Repack ZIP for Compatibility** for selected ZIP files or
-folders containing ZIPs. Folder input follows the recursion setting. The operation
-rebuilds the archive using the ZIP algorithm and compression level saved in Settings.
+Choose **Archive Tools → Repack ZIP** for selected ZIP files or
+folders containing ZIPs. Folder input follows the recursion setting. Click **Start**
+to preview the ZIPs. Select a row to compare the current and proposed paths inside
+that ZIP. Check the archives to repack, then click **Repack ZIPs**. The preview
+reads directory metadata without extracting the files. **Refresh** scans again.
+Unreadable archives and conflicting names are marked as skipped.
+
+**Settings → ZIP Compression → Rename audio and CDG when repacking** is on by
+default. If a ZIP contains exactly one supported audio file and one CDG, both
+take the output ZIP's base name. Their folders and extensions stay intact.
+Other files keep their names. If either part is missing or there are multiple
+candidates, the ZIP is repacked with its existing names. Turn renaming off
+to preserve all names, including when a proposed name conflicts with a folder.
+
+| Output choice | Resulting ZIP | Example contents |
+| --- | --- | --- |
+| Replace original ZIP | `ABC.zip` | `ABC.mp3`, `ABC.cdg`, `cover.jpg` |
+| Save a copy beside the original | `ABC (repacked).zip` | `ABC (repacked).mp3`, `ABC (repacked).cdg`, `cover.jpg` |
+
+The preview starts with the saved ZIP settings and **Delete Originals** preference
+(replace by default). Changes in the preview apply only to this run.
 The defaults are **Deflate, level 5**. Deflate is recommended for legacy karaoke
 players that cannot read other ZIP compression methods. Choosing BZip2 or LZMA still
 uses that setting, but may not improve compatibility with those players.
 
 All member contents and directory structure are preserved, including extra files,
-empty files and empty directories. No audio is re-encoded. With **Delete Originals**
-enabled, the verified result replaces the source ZIP under its original name, without
-an overwrite prompt for that intentional replacement. With deletion disabled, the
-original is kept and the result is saved beside it as `name (repacked).zip`; existing
-output follows the normal Ask/Skip/Replace/Fail policy. Automatic CUE/TXT
+empty files and empty directories. No audio is re-encoded. Replacing the original
+publishes the verified ZIP without a second overwrite prompt. An existing copy
+follows the normal Ask/Skip/Replace/Fail policy. Automatic CUE/TXT
 generation does not apply. Selecting ZIP files keeps this operation selected.
 
 Source payloads are checked against ZIP CRCs, then the new archive is checked against
@@ -365,10 +409,12 @@ automatic report history is not included. **View Last Run Report…** is disable
 report exists. Restoration is available separately under **Validation & Reports**, including after
 reopening the app.
 
-Start is disabled while showing the completed/cancelled results screen. Use **Back**
-to choose the next operation; **Retry failed** remains an explicit results action.
-During processing, **Back** or **Exit** asks whether to keep working or cancel
-and leave. The operation continues while you decide. After confirmation, the
+After completion or cancellation, use **Back** to return to the operation
+list and **Start** another run. **Retry failed** remains available in the report
+when failed groups can be retried.
+During processing, **Back** or **Exit** asks whether to keep working or stop
+and leave. A running operation continues while you decide. For a paused run,
+**Keep paused** returns to the progress screen without resuming. After confirmation, the
 app waits for a safe stopping point. For work without cancellation, it offers
 to leave after the operation finishes.
 

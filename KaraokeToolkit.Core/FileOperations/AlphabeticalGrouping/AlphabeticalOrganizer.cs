@@ -41,6 +41,7 @@ public sealed partial class AlphabeticalOrganizer(RecoveryStore? recovery = null
         var sources = new HashSet<string>(Paths);
         foreach (var row in approved.Items)
         {
+            OperationPause.Wait(token);
             token.ThrowIfCancellationRequested();
             string? parent = Path.GetDirectoryName(row.Source);
             if (!WorkflowMoves.IsNormalizedPath(row.Source) || parent == null || !sources.Add(row.Source) ||
@@ -55,6 +56,7 @@ public sealed partial class AlphabeticalOrganizer(RecoveryStore? recovery = null
         var groups = approved.Items.GroupBy(row => ApprovalGroup(row.Source, scope), Paths)
             .Select(group =>
             {
+                OperationPause.Wait(token);
                 token.ThrowIfCancellationRequested();
                 return group.FirstOrDefault(row => !row.CanApply) is { } issue
                     ? new WorkflowMoveGroup { Items = group.Select(row => new WorkflowMove(row.Source, null, "")).ToArray(), SkipReason = issue.Issue }
@@ -81,6 +83,7 @@ public sealed partial class AlphabeticalOrganizer(RecoveryStore? recovery = null
         timing = WorkflowMoves.TimingForStandalone(timing);
         var plan = groups.Select(group =>
         {
+            OperationPause.Wait(token);
             token.ThrowIfCancellationRequested();
             return new WorkflowMoveGroup { Items = group.Select(move => WorkflowMoves.Move(move.Source, move.Target, mode, timing)).ToArray() };
         }).ToList();

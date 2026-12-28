@@ -42,9 +42,31 @@ Conversion transactions and track grouping copies share `FileStaging` for
 copying and fingerprinting the same stream. Each workflow owns its publication
 checks and recovery checkpoints.
 
-`RecoveryStore` discovers and indexes interrupted jobs. `RunSession` owns the
-conversion run state and its checkpoint lifecycle. `DurableJson` provides
-shared journal writes. `KaraokeCompanions` in `FileOperations` identifies loose
+`Execution.OperationPause` is an optional, run-scoped control. It flows to
+nested workers and recipe steps through the execution context and only waits
+for the matching cancellation token. Check for pause at safe boundaries before
+checking cancellation. Keep publication, recovery of partial groups and their
+receipts together. Cancellation releases any wait. No pause state is persisted.
+
+`OperationFolderAccess` coordinates desktop, CLI and MCP launches through
+`OperationFolderLease`. A reservation holds exclusive handles
+for selected directories and shared handles for their ancestors. Handles
+use a separate namespace in the local temporary lock directory. Siblings
+can run together, and a failed acquisition releases the whole selection.
+Process exit releases the handles even if the lock files remain.
+
+`RecoveryStore` discovers and indexes interrupted jobs. Discovery shares
+read access to idle journals while writers require exclusive handles.
+`FindOverlapping` checks indexed source and output roots as well as the
+selected folder scan. `RecoveryReservation` reserves the journal root,
+rechecks the selected record and adds all saved folders before resuming.
+`RunSession` owns the conversion run state and its checkpoints. `ConversionBatchLeases`
+keeps exclusive journal and conversion folder handles between preparation,
+execution and conflict review. Resumed recipes reclaim the same locks for
+their saved child conversions. This prevents another client from recovering
+queued folders owned by the batch. Finishing a job or disposing the batch
+releases its handles. `DurableJson` provides shared journal writes.
+`KaraokeCompanions` in `FileOperations` identifies loose
 audio and CDG files and supplies approval groups for renaming and flattening.
 
 Archive conversion, tagging, and audio adjustment use SharpCompress's async readers

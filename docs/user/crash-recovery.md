@@ -1,13 +1,15 @@
 # Crash recovery
 
 The app offers **Recover and resume**, **Later**, and **Abandon interrupted run…** when it finds an
-interrupted run. When you start a file-based operation, the app checks the
-source folders for recovery, including nested folders when recursion is enabled.
+interrupted run. Before changing files, the desktop checks the selected folders
+for recovery, including nested folders when recursion is enabled. It also checks
+indexed runs for overlapping inputs and destinations, even when their journals
+are in another folder.
 The status area shows “Checking for interrupted runs…” and an animated bar
 while searching selected folders or checking the saved-run index at startup
-or through **Recover…**. Nothing resumes automatically. Turn off **Check for
-interrupted runs on startup** to skip the Desktop startup check. **Recover…**
-and checks before file changes stay available.
+or through **File → Recover interrupted runs…**. Nothing resumes automatically.
+Turn off **Check for interrupted runs on startup** to skip the startup check.
+Manual checks and checks before file changes stay available.
 
 During recovery the main window explicitly shows **Recovery mode** and prefixes the
 operation title with **Recovery**. The saved action, conversion options, overwrite
@@ -54,9 +56,9 @@ published. If the saved step ended in failure, cancellation or an empty result,
 recovery honors that stop before starting another step.
 
 **Later** leaves files and journals untouched and does not start a fresh operation over
-the interrupted run. A normal Cancel still discards unpublished work and ends the run;
-this feature recovers unexpected termination and retained publication failures, rather
-than introducing pause/resume for ordinary cancellation.
+the interrupted run. Use [Pause and Resume](file-workflow-features.md#pause-and-resume)
+to take a break with the app open. **Stop** ends the run and discards unpublished
+work. Recovery handles unexpected termination and retained publication failures.
 
 Track grouping saves the source and destination paths and verification fingerprints for
 each planned group in a workflow journal under the destination root. Copy
@@ -255,12 +257,60 @@ Journals use flushed temporary files and replacement; staged outputs are flushed
 originals are moved. Windows checkpoint replacement briefly retries access/sharing
 conflicts while preserving the old journal. Persistent failures still stop the write.
 A completed-group checkpoint is saved before backups are deleted.
-Process leases prevent recovery of a still-running run and concurrent commits in a
-folder. Recovery rejects linked paths and paths outside the recorded root.
+Recovery rejects linked paths and paths outside the recorded root.
 
 This is process-crash recovery, not a guarantee of atomic multi-file updates during
 hardware failure or sudden power loss. Filesystem/storage durability and unrelated
 applications changing files concurrently remain outside the application's control.
+
+### Multiple windows
+
+The desktop, CLI and MCP share Core's folder reservations. For example, if
+the desktop is using `ABC/Disc 1`, the CLI can work in `ABC/Disc 2`. Any
+client trying to use `ABC`, `ABC/Disc 1` or one of its subfolders must wait
+until the reservation is released. This applies to both inputs and outputs.
+The desktop shows **Folder in use**, CLI exits with code 1, and MCP returns
+a tool error. Choose separate folders or retry after the other run finishes.
+
+- Selecting a file reserves its containing folder, since the operation may
+  need companion files, metadata or new outputs. This applies even with
+  recursion off. Validation, dry runs and plans hold their folders for the
+  duration of the check. Starting a run checks the folders again.
+- The desktop reserves inputs before opening a preview. **Pause**, **Resume**
+  and **Stop** affect only that window. A paused run keeps its reservations.
+- A destination chosen in a preview is checked against other inputs and
+  destinations before applying the plan. The reservation lasts through
+  processing, pauses and overwrite decisions. Close the preview, let the
+  operation finish or stop it before trying again.
+- Recipes hold their reservations across steps. Recovery checks the saved
+  inputs and destinations, even if the current selection is different.
+- These reservations coordinate clients sharing the same local temporary
+  lock directory. Other computers, separate temporary directories, unrelated
+  applications and alternate drive mappings can bypass them. Keep those
+  operations on separate files. Publication and recovery checks still apply.
+
+### Several interrupted runs
+
+If a process exits unexpectedly, the operating system releases its reservations.
+Choose **File → Recover interrupted runs…**, run CLI `recovery-list` or call
+MCP `list_recovery` to inspect unfinished jobs.
+Active and paused jobs, including queued conversions and jobs awaiting an
+overwrite decision, stay with their owning clients.
+
+When several saved runs are available, choose one by operation, folder and
+recorded progress. A multi-folder conversion can leave several runs. A recipe
+appears once with its child conversions. The app checks the selected record
+and its saved folders again before acting, so two clients cannot resume or
+abandon the same run simultaneously.
+
+- **Recover and resume** or **Recover interrupted item** handles only the
+  selected job. Open **Recover…** again to work through the others.
+- **Later** leaves all jobs intact. Starting a new write in an affected
+  folder brings recovery back up. Independent folders remain available.
+- **Needs attention** disables automatic recovery for that job. Keep the
+  recovery files for inspection. Other valid jobs remain selectable.
+- **Abandon interrupted run…** asks for confirmation for the selected job
+  and keeps its recovery files. Completed changes remain in place.
 
 ## Automated verification
 
@@ -275,9 +325,10 @@ persistent Windows reader locks.
 `RecoveryTests` covers every backup/output move boundary, repeated recovery, interrupted
 rollback, changed files, unsafe paths, checkpoint/cleanup interruption, staging,
 automatic metadata, saved plans, missing startup indexes, damaged journals, active
-leases and the viewmodel's Later/recovery-mode behaviour. A disposable test process also
-runs a real ZIP extraction, is killed before publication without cleanup, and is
-successfully resumed. Fixtures are generated; user karaoke media is not modified.
+leases and the viewmodel's Later/recovery-mode behaviour. A disposable test
+process stages a ZIP extraction with and without a second folder queued.
+The test verifies that active jobs stay hidden, terminates the worker before
+publication and resumes each unfinished job using generated fixtures.
 
 The crash worker is an entry point in the existing test project, not a new project or
 application feature. Publication boundary tests reconstruct exact interrupted on-disk

@@ -195,6 +195,7 @@ internal static class WorkflowMoves
         int found = groups.Sum(g => g.Items.Length);
         int completed = groups.Where(g => g.Results != null).Sum(g => g.Items.Length);
         bool trackGrouping = session.Data.Kind == RecoveryKind.TrackGrouping;
+        bool resumingRecipe = session.Data.Kind == RecoveryKind.Recipe && plan == null;
         var groupingRoots = session.Data.TrackGroupingRoots?.ToHashSet(InputSelection.Paths);
         bool discGrouping = session.Data.OperationId == OperationId.GroupByDiscId;
         bool filenameRename = discGrouping || session.Data.OperationId is OperationId.RenameByPattern or OperationId.ChangeTrackIdSeparator or OperationId.CleanUpFilenames;
@@ -205,6 +206,11 @@ internal static class WorkflowMoves
             var group = groups[index];
             if (group.Results != null) continue;
             if (interruptedOnly && index != session.Data.ActiveMoveGroup) continue;
+            // Recipes save group receipts without a separate group-start record. Finish
+            // a partially moved pair before acknowledging a pause during recovery.
+            bool partialRecipeGroup = resumingRecipe && group.Items.Any(move => !Exists(move.Source));
+            resumingRecipe = false;
+            if (session.Data.ActiveMoveGroup == null && !partialRecipeGroup) OperationPause.Wait(token);
             if (token.IsCancellationRequested) break;
             if (group.ZipRewrite != null)
             {

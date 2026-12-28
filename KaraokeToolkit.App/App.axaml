@@ -11,25 +11,37 @@
     </Application.DataTemplates>
 
     <Application.Resources>
-        <ControlTheme x:Key="BlendedWindowDecorations" TargetType="chrome:WindowDrawnDecorations"
-                      BasedOn="{StaticResource {x:Type chrome:WindowDrawnDecorations}}">
-            <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleBar">
-                <Setter Property="Background" Value="Transparent"/>
-            </Style>
-            <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleTextPanel">
-                <Setter Property="Background">
-                    <ImageBrush Source="/Assets/karaoke-toolkit.png" DestinationRect="12,7,16,16"/>
-                </Setter>
-            </Style>
-            <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleTextPanel TextBlock">
-                <Setter Property="FontFamily" Value="{DynamicResource CaptionFontFamily}"/>
-                <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}"/>
-                <Setter Property="Margin" Value="36,0,0,0"/>
-            </Style>
-            <Style Selector="^:not(:fullscreen) /template/ Button#PART_FullScreenButton">
-                <Setter Property="IsVisible" Value="False"/>
-            </Style>
-        </ControlTheme>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="PausedForegroundBrush" Color="#AC6900"/>
+                    <SolidColorBrush x:Key="PausedTrackBrush" Color="#FFF0D2"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="PausedForegroundBrush" Color="#F4B740"/>
+                    <SolidColorBrush x:Key="PausedTrackBrush" Color="#392A10"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <ControlTheme x:Key="BlendedWindowDecorations" TargetType="chrome:WindowDrawnDecorations"
+                          BasedOn="{StaticResource {x:Type chrome:WindowDrawnDecorations}}">
+                <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleBar">
+                    <Setter Property="Background" Value="Transparent"/>
+                </Style>
+                <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleTextPanel">
+                    <Setter Property="Background">
+                        <ImageBrush Source="/Assets/karaoke-toolkit.png" DestinationRect="12,7,16,16"/>
+                    </Setter>
+                </Style>
+                <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleTextPanel TextBlock">
+                    <Setter Property="FontFamily" Value="{DynamicResource CaptionFontFamily}"/>
+                    <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}"/>
+                    <Setter Property="Margin" Value="36,0,0,0"/>
+                </Style>
+                <Style Selector="^:not(:fullscreen) /template/ Button#PART_FullScreenButton">
+                    <Setter Property="IsVisible" Value="False"/>
+                </Style>
+            </ControlTheme>
+        </ResourceDictionary>
     </Application.Resources>
 
     <Application.Styles>

@@ -95,6 +95,7 @@ internal static class SettingsXml
             RenameBins = !persistRenameBins || Read(root, "files.rename-bins", defaults.RenameBins),
             ExperimentalDiscRipping = Read(root, "disc.experimental", defaults.ExperimentalDiscRipping),
             CdrdaoExecutablePath = Read(root, "disc.cdrdao-path", defaults.CdrdaoExecutablePath),
+            RenameRepackMembers = Read(root, "zip.rename-repack-members", defaults.RenameRepackMembers),
             ZipAlgorithm = Read(root, "zip.algorithm", defaults.ZipAlgorithm),
             ZipCompression = (ZipCompression)Read(root, "zip.level", (int)defaults.ZipCompression),
             VideoContainer = Read(root, "video.container", defaults.VideoContainer),
@@ -137,6 +138,7 @@ internal static class SettingsXml
         if (persistRenameBins) Write(root, "files.rename-bins", options.RenameBins);
         Write(root, "disc.experimental", options.ExperimentalDiscRipping);
         Write(root, "disc.cdrdao-path", options.CdrdaoExecutablePath);
+        Write(root, "zip.rename-repack-members", options.RenameRepackMembers);
         Write(root, "zip.algorithm", options.ZipAlgorithm);
         Write(root, "zip.level", (int)options.ZipCompression);
         Write(root, "video.container", options.VideoContainer);

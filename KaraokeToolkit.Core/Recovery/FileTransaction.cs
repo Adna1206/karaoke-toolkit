@@ -41,13 +41,15 @@ internal sealed class FileTransaction : IDisposable
         }
         catch { folderLease.Dispose(); throw; }
     }
-    internal static FileStream AcquireLease(string folder)
+    internal static FileStream AcquireLease(string folder) => AcquireLease(folder, "", FileShare.None);
+
+    internal static FileStream AcquireLease(string folder, string prefix, FileShare share)
     {
         string lockDirectory = Path.Combine(Path.GetTempPath(), "KaraokeToolkitLocks");
         Directory.CreateDirectory(lockDirectory);
         string key = OperatingSystem.IsWindows() ? Path.GetFullPath(folder).ToUpperInvariant() : Path.GetFullPath(folder);
-        string lockName = RecoveryFingerprint.HashBytes(System.Text.Encoding.UTF8.GetBytes(key)) + ".lock";
-        return new FileStream(Path.Combine(lockDirectory, lockName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        string lockName = prefix + RecoveryFingerprint.HashBytes(System.Text.Encoding.UTF8.GetBytes(key)) + ".lock";
+        return new FileStream(Path.Combine(lockDirectory, lockName), FileMode.OpenOrCreate, FileAccess.ReadWrite, share);
     }
     internal string Fingerprint(string path) => RecoveryFingerprint.Hash(path, VerificationMode);
     internal static string Hash(string path) => RecoveryFingerprint.Hash(path);

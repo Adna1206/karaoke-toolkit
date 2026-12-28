@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using KaraokeToolkit.Core;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
+using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.DiscRipping;
 using KaraokeToolkit.Core.Settings;
 
@@ -94,6 +95,7 @@ public sealed class CliApplication(IOperationExecutor? executor = null, IDiscRea
             bool json = parsed.Json;
             if (parsed.ReportPath != null)
             {
+                using var folder = OperationFolderLease.AcquireForFile(parsed.ReportPath);
                 string text = Path.GetExtension(parsed.ReportPath).Equals(".json", StringComparison.OrdinalIgnoreCase) ? result.Report.ToJson() : result.Report.ToText();
                 // CreateNew protects existing files even if one appeared after argument parsing.
                 await using var stream = new FileStream(parsed.ReportPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -205,7 +207,9 @@ public sealed class CliApplication(IOperationExecutor? executor = null, IDiscRea
 
         Ctrl+C cancels remaining work; completed groups remain committed.
         Recovery uses saved settings, including recipe snapshots and remaining steps.
-        Exit codes: 0 success, 1 processing/validation failure, 2 invalid usage,
+        The desktop, CLI and MCP share folder locks. Retry after the other operation
+        finishes or choose separate input and output folders.
+        Exit codes: 0 success, 1 busy folder or processing/validation failure, 2 invalid usage,
                     3 no matching items, 130 cancelled.
         """;
 }

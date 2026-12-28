@@ -43,6 +43,7 @@
     <ui:CheckField Label="Clear other descriptive tags" Help="Remove descriptive fields outside Album, Track, Artist and Title while preserving media and technical metadata." IsChecked="{Binding ClearOtherTags}"/>
    </StackPanel></ScrollViewer></TabItem>
    <TabItem Header="ZIP" IsVisible="{Binding HasZipSettings}"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
+    <ui:CheckField IsVisible="{Binding IsRepack}" Definition="{Binding Definitions.RenameRepackMembers}" IsChecked="{Binding RenameRepackMembers}"/>
     <ui:FormField Definition="{Binding Definitions.Algorithm}">
         <ComboBox ItemsSource="{Binding ZipAlgorithms}" SelectedIndex="{Binding Algorithm}"/>
     </ui:FormField>

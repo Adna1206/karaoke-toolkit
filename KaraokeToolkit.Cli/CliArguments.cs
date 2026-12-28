@@ -97,6 +97,9 @@ public sealed record CliArguments(string Command, OperationRequest? Request, str
             if (Path.GetExtension(report).ToLowerInvariant() is not (".json" or ".txt")) throw new CliUsageException("Report must have a .json or .txt extension.");
             if (File.Exists(report) || Directory.Exists(report)) throw new CliUsageException("Report already exists; reports are never overwritten: " + report);
             if (!Directory.Exists(Path.GetDirectoryName(report))) throw new CliUsageException("Report directory does not exist.");
+            // Fail before processing if another run already owns the report folder.
+            // Report publication reacquires it after the operation releases its own folders.
+            using var reportFolder = OperationFolderLease.AcquireForFile(report);
         }
         if (operation == null)
         {

@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:core="using:KaraokeToolkit.Core"
  xmlns:vm="using:KaraokeToolkit.App.Features.Main" xmlns:chrome="using:Avalonia.Controls.Chrome"
+ xmlns:processing="using:KaraokeToolkit.App.Shared.Processing"
  x:Class="KaraokeToolkit.App.Features.Main.MainWindow" x:DataType="vm:MainViewModel"
  Classes="mainWindow" Icon="/Assets/karaoke-toolkit.ico" Title="{x:Static core:ApplicationInfo.Name}" Width="1000" Height="700" MinWidth="900" MinHeight="620">
  <Window.Styles>
@@ -19,6 +20,9 @@
    <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleTextPanel">
     <Setter Property="IsVisible" Value="False"/>
    </Style>
+   <Style Selector="^:not(:fullscreen) /template/ StackPanel#PART_OverlayPanel > Button">
+    <Setter Property="Height" Value="{TemplateBinding TitleBarHeight}"/>
+   </Style>
   </ControlTheme>
  </Window.Resources>
  <Grid RowDefinitions="Auto,Auto,*">
@@ -31,6 +35,9 @@
    </StackPanel>
    <Menu x:Name="MainMenu" Grid.ColumnSpan="3">
     <MenuItem Header="_File">
+     <MenuItem Header="Recover _interrupted runs…" Command="{Binding CheckRecoveryCommand}" IsEnabled="{Binding CanEdit}">
+      <MenuItem.Icon><PathIcon Classes="menuGlyph" Data="{x:Static shared:DialogArtwork.Recovery}"/></MenuItem.Icon>
+     </MenuItem>
      <MenuItem Header="View Last Run _Report…" Click="Results_Click" IsEnabled="{Binding CanViewReport}">
       <MenuItem.Icon><PathIcon Classes="menuGlyph" Data="{x:Static shared:DialogArtwork.Report}"/></MenuItem.Icon>
      </MenuItem>
@@ -99,9 +106,11 @@
     </Border>
    </vm:OperationPickerView.SourcePanel>
   </vm:OperationPickerView>
-  <vm:OperationProgressView Margin="24,16" IsVisible="{Binding ShowProgress, FallbackValue=False}"/>
+  <Grid Margin="24,16" IsVisible="{Binding ShowProgress, FallbackValue=False}">
+   <processing:OperationProgressView DataContext="{Binding RunProgress}"/>
+  </Grid>
   <Border Grid.Row="1" Classes="windowFooter" Padding="{x:Static shared:WindowSpacing.ContentInset}">
-    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
      <Grid ColumnDefinitions="*,Auto"
            ColumnSpacing="{x:Static shared:WindowSpacing.StatusProgressGap}" VerticalAlignment="Center">
       <shared:StatusBar Message="{Binding FooterStatusMessage, FallbackValue='Starting Karaoke Toolkit…'}"
@@ -110,14 +119,15 @@
                    Width="{x:Static shared:WindowSpacing.StatusProgressWidth}" VerticalAlignment="Center"
                    AutomationProperties.Name="Preparation progress"/>
      </Grid>
-     <Button Grid.Column="1" Content="Recover…" Command="{Binding CheckRecoveryCommand}" IsVisible="{Binding ShowRecoverButton}"
-             IsEnabled="{Binding CanEdit}" ToolTip.Tip="{Binding RecoveryMessage}"/>
-     <Button Grid.Column="2" Content="View Last Run Report…" Click="Results_Click" IsEnabled="{Binding CanViewReport}"/>
-     <Button Grid.Column="3" Content="Back" Click="Back_Click" IsVisible="{Binding ShowProgress, FallbackValue=False}"/>
-     <Grid Grid.Column="4">
-      <Button Content="Start" Command="{Binding StartCommand}" IsVisible="{Binding !IsBusy, FallbackValue=True}" MinWidth="105" Classes="accent"/>
-      <Button Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy, FallbackValue=False}" MinWidth="105"/>
-     </Grid>
+     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
+      <Button Content="Recover…" Command="{Binding CheckRecoveryCommand}" IsVisible="{Binding ShowRecoverButton}"
+              IsEnabled="{Binding CanEdit}" ToolTip.Tip="{Binding RecoveryMessage}"/>
+      <Button Content="View Last Run Report…" Click="Results_Click" IsEnabled="{Binding CanViewReport}"
+              IsVisible="{Binding !RunProgress.IsActive}"/>
+      <Button Content="Back" Click="Back_Click" IsVisible="{Binding ShowProgress, FallbackValue=False}"/>
+      <processing:OperationButtons Progress="{Binding RunProgress}" IsVisible="{Binding ShowOperationButtons}"
+                                   StartCommand="{Binding StartCommand}"/>
+     </StackPanel>
     </Grid>
   </Border>
   </Grid>

@@ -55,6 +55,7 @@ public sealed partial class FilenameRenameService(RecoveryStore? recovery = null
             .ToLookup(item => item.Group, item => item.Source, InputSelection.Paths);
         var moves = ready.GroupBy(item => item.Group, InputSelection.Paths).Select(group =>
         {
+            OperationPause.Wait(token);
             token.ThrowIfCancellationRequested();
             var mode = group.First().ZipSourceMetadata == null ? verification : writeVerification;
             var moveGroup = WorkflowMoves.ApprovedGroup(group.Select(item => new WorkflowMove(item.Source, item.Destination, "")), mode, timing);

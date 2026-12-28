@@ -22,6 +22,9 @@ public sealed class AudioGainPlan
         Key != null ? OperationId.ChangeAudioKey : OperationId.NormalizeAudioGain;
     internal AudioGainItem[] Items { get; }
     public IReadOnlyList<AudioGainRow> Rows { get; }
+    /// <summary>The approved common destination, or null for copies beside their sources.</summary>
+    [JsonIgnore]
+    public string? OutputFolder => UseInputFolders ? null : Folder;
 
     public AudioGainPlan SelectSources(IReadOnlySet<string> sources)
     {

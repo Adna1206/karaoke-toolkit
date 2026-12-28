@@ -15,6 +15,15 @@ the same `OperationId` enum rather than declaring independent identities.
 | `Conversion/ConversionRequest` | Conversion-specific Action/Folder/Options request and validation |
 | `ConversionOptions`, `ConversionResult`, `ConversionProgress` | Existing processing contracts, retained in Conversion |
 
+Use the shared [folder reservations](../user/crash-recovery.md#multiple-windows)
+at operation boundaries. `OperationExecutionService` and `OperationPlanner`
+own unattended reservations. Desktop previews obtain them from Core before
+inspection, adding any newly approved output folder before execution. Nested
+planning, grouping and recovery reuse the caller's reservation. Keep the
+reservation alive across all recipe steps, conflict reviews and pauses, and
+dispose it on completion, cancellation or failure. Discovery alone does not
+claim an interrupted job.
+
 App owns desktop labels and input-picker behaviour. `OperationCommandNames`
 defines the preferred invocation names shared by CLI and MCP. Use the desktop
 terminology when choosing these names. CLI and MCP requests use the shared

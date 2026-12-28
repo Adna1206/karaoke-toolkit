@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.FileOperations.TrackGrouping;
 
 namespace KaraokeToolkit.Core.Recovery;
@@ -23,6 +24,7 @@ internal static class TrackGroupingCopies
             var group = groups[index];
             if (group.Results != null) continue;
             if (interruptedOnly && index != session.Data.ActiveMoveGroup) continue;
+            if (session.Data.ActiveMoveGroup == null) OperationPause.Wait(token);
             if (token.IsCancellationRequested && !group.CopyPrepared) break;
             session.BeginMoveGroup(index);
             string destinationRoot = groupingRoots == null ? session.Data.Roots[0]

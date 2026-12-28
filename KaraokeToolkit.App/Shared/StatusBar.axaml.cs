@@ -7,7 +7,7 @@ using Avalonia.VisualTree;
 
 namespace KaraokeToolkit.App.Shared;
 
-public enum StatusKind { Info, Success, Warning, Failure }
+public enum StatusKind { Info, Success, Warning, Failure, Paused }
 
 public sealed partial class StatusBar : UserControl
 {
@@ -82,6 +82,7 @@ public sealed partial class StatusBar : UserControl
 
         PseudoClasses.Set(":success", Kind == StatusKind.Success);
         PseudoClasses.Set(":warning", Kind == StatusKind.Warning);
+        PseudoClasses.Set(":paused", Kind == StatusKind.Paused);
         PseudoClasses.Set(":failure", Kind == StatusKind.Failure);
     }
 }

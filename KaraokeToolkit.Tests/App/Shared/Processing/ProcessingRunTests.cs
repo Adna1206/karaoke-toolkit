@@ -1,7 +1,8 @@
-using KaraokeToolkit.App.Features.Main;
+using KaraokeToolkit.App.Shared.Processing;
 using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.Execution;
 
-namespace KaraokeToolkit.Tests.App.Main;
+namespace KaraokeToolkit.Tests.App.Shared.Processing;
 
 /// <summary>Checks run-scoped cancellation and suppresses delayed progress after completion or replacement.</summary>
 public class ProcessingRunTests
@@ -95,6 +96,88 @@ public class ProcessingRunTests
         }
 
         void Tick() { clock.Tick(); context.Drain(); }
+    }
+
+    [Fact]
+    public async Task PausedTimeIsExcludedFromElapsedRateAndStalenessAcrossRepeatedPauses()
+    {
+        var context = new QueuedContext();
+        var clock = new TestClock();
+        ProcessingEstimate? estimate = null;
+        using var run = CreateRun(context, _ => { }, clock: clock, updateEstimate: value => estimate = value);
+        Report(0);
+        clock.Tick();
+        clock.Tick();
+        Report(3);
+        clock.Tick();
+        context.Drain();
+        Assert.Equal(new ProcessingEstimate(97, 1), estimate);
+
+        for (int completed = 3; completed <= 4; completed++)
+        {
+            var request = run.PauseAsync();
+            Assert.False(request.IsCompleted);
+            var worker = OperationPause.WaitAsync(run.Token);
+            Assert.True(await request);
+            Assert.False(worker.IsCompleted);
+            for (int i = 0; i < 120; i++) clock.Tick();
+            context.Drain();
+            Assert.Equal($"00:00:0{completed}", run.Elapsed);
+            Assert.Equal(new ProcessingEstimate(100 - completed, 1), estimate);
+            run.Resume();
+            await worker.WaitAsync(TimeSpan.FromSeconds(5));
+            Report(completed + 1);
+            clock.Tick();
+            context.Drain();
+            Assert.Equal(new ProcessingEstimate(99 - completed, 1), estimate);
+        }
+
+        run.StopProgress();
+        Assert.Equal("00:00:05", run.Elapsed);
+        Assert.Null(estimate);
+
+        void Report(int completed)
+        {
+            run.Progress.Report(new(0, 0, 100, completed, "Processing", ""));
+            context.Drain();
+        }
+    }
+
+    [Fact]
+    public async Task WithdrawingAPauseIgnoresQueuedAcknowledgementAndAllowsAnotherPause()
+    {
+        var context = new QueuedContext();
+        using var run = CreateRun(context, _ => { });
+        Task<bool> first;
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+        try { first = run.PauseAsync(); }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        var worker = OperationPause.WaitAsync(run.Token);
+        Assert.False(first.IsCompleted);
+        run.Resume();
+        await worker.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var second = run.PauseAsync();
+        context.Drain();
+        Assert.False(await first.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(second.IsCompleted);
+        worker = OperationPause.WaitAsync(run.Token);
+        Assert.True(await second.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(worker.IsCompleted);
+        run.Resume();
+        await worker.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task CompletingTheFinalItemReleasesAnUnacknowledgedPause()
+    {
+        using var run = new ProcessingRun(_ => { });
+        var pending = run.PauseAsync();
+        run.StopProgress();
+        Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(await run.PauseAsync());
+        Assert.False(run.Token.IsCancellationRequested);
     }
 
     [Fact]

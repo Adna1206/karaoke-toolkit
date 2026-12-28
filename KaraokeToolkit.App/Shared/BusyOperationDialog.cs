@@ -7,20 +7,25 @@ internal static class BusyOperationDialog
 {
     internal static async Task<bool> ShowAsync(Window owner, string action, bool canCancel, bool isPreview = false)
     {
-        var stay = new Button { Content = "Keep working" };
+        var progress = (owner.DataContext as IBusyViewModel)?.RunProgress;
+        bool processing = !isPreview && progress?.IsActive == true;
+        bool paused = processing && canCancel && progress?.IsPaused == true;
+        string verb = processing ? "Stop" : "Cancel";
+        var stay = new Button { Content = paused ? "Keep paused" : "Keep working" };
         var leave = new Button
         {
-            Content = canCancel ? $"Cancel and {action.ToLowerInvariant()}" : $"{action} when finished",
+            Content = canCancel ? $"{verb} and {action.ToLowerInvariant()}" : $"{action} when finished",
             Classes = { canCancel ? "destructive" : "accent" }
         };
-        string message = isPreview
-            ? "The preview will stop and any preview edits will be discarded."
-            : canCancel
-                ? "The current operation will stop at a safe point. Completed changes are kept."
-                : action == "Go back"
-                    ? "The current operation will finish before you return to the operation list."
-                    : "The current operation will finish before this window closes.";
-        var dialog = PromptDialog.Create($"{action} while an operation is running?", PromptDialog.Message(message), 480,
+        string message;
+        if (isPreview) message = "The preview will stop and any preview edits will be discarded.";
+        else if (paused) message = "Stopping ends this run. Completed changes are kept.";
+        else if (canCancel) message = "The current operation will stop at a safe point. Completed changes are kept.";
+        else message = action == "Go back"
+            ? "The current operation will finish before you return to the operation list."
+            : "The current operation will finish before this window closes.";
+        string title = paused ? $"{action} while processing is paused?" : $"{action} while an operation is running?";
+        var dialog = PromptDialog.Create(title, PromptDialog.Message(message), 480,
             DialogArtwork.Warning, canCancel, stay, leave);
         stay.Click += (_, _) => dialog.Close(false);
         leave.Click += (_, _) => dialog.Close(true);

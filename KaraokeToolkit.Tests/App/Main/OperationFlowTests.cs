@@ -2,6 +2,7 @@ using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.App.Features.Main;
 using KaraokeToolkit.App.Features.TrackGrouping;
 using KaraokeToolkit.App.Shared.Previews;
+using KaraokeToolkit.App.Shared.Processing;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Settings;
@@ -34,11 +35,11 @@ public class OperationFlowTests
         var progress = new ConversionProgress(0, 0, 1234, 0, "Finding items", "00:00:00")
             { ShowInActivity = false, IsIndeterminate = true };
 
-        model.Report(progress);
+        model.RunProgress.Report(progress);
         Assert.Equal($"{1234:N0} items found", model.ActivityLog.ItemCount);
-        model.Report(progress with { IsIndeterminate = false });
+        model.RunProgress.Report(progress with { IsIndeterminate = false });
         Assert.Equal($"0 of {1234:N0} items", model.ActivityLog.ItemCount);
-        model.Report(progress with { IsIndeterminate = false, Completed = 7 });
+        model.RunProgress.Report(progress with { IsIndeterminate = false, Completed = 7 });
         Assert.Equal($"7 of {1234:N0} items", model.ActivityLog.ItemCount);
         Assert.Empty(model.ActivityLog.Entries);
     }

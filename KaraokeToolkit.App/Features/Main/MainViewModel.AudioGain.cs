@@ -1,5 +1,5 @@
+using KaraokeToolkit.App.Shared.Processing;
 using System;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using KaraokeToolkit.App.Features.AudioGain;
@@ -18,7 +18,7 @@ public partial class MainViewModel
     internal Func<AudioGainViewModel, Task<AudioGainPlan?>>? ConfigureAudioGainAsync { get; set; }
     internal Func<AudioTempoViewModel, Task<AudioGainPlan?>>? ConfigureAudioTempoAsync { get; set; }
 
-    private async Task RunAudioGainAsync(RecoveryJob? job = null)
+    private async Task RunAudioGainAsync(RecoveryJob? job = null, OperationFolderLease? folders = null)
     {
         var savedOperation = job?.OperationId == OperationId.ChangeVideoTempo ? OperationId.ChangeAudioTempo :
             job?.OperationId ?? (job?.Action == "Change Audio Key" ? OperationId.ChangeAudioKey : OperationId.NormalizeAudioGain);
@@ -52,6 +52,7 @@ public partial class MainViewModel
                     plan = await reviewGain(new(CurrentInputs, Options.RecurseFolders, outputFolder, operation.IsAudioKey, OverwritePolicy));
                 else throw new InvalidOperationException("The audio preview is unavailable.");
                 if (plan == null) return;
+                if (plan.OutputFolder is { } destination && !await IncludeDestinationAsync(folders!, destination)) return;
             }
             else SelectedOperation = operation;
 
@@ -71,7 +72,7 @@ public partial class MainViewModel
             ActivityLog.Complete(result);
             Status = $"{action} {(result.Cancelled ? "cancelled" : "finished")} · {result.Succeeded} copied · {result.Skipped} skipped · {result.Failed} failed";
             StatusOutcome = RunStatusSummary.From(result);
-            if (!result.Cancelled) Progress = TotalProgress = 100;
+            if (!result.Cancelled) RunProgress.MarkComplete();
             ActivityLog.AppendIssues(result.Files);
             ActivityLog.Add(Status);
         }
@@ -87,15 +88,6 @@ public partial class MainViewModel
             if (run != null)
                 LastReport = new(title, DateTimeOffset.Now, false, [new(FolderPath, "Failed", error.Message, [])]) { ReportType = reportType };
         }
-        finally
-        {
-            EndRun(run);
-            try
-            {
-                RecoveryAvailable = recovery.Find().Count > 0;
-                RecoveryMessage = RecoveryAvailable ? "An interrupted run remains. Use Recover to review it." : "";
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
+        finally { await FinishFileRunAsync(run); }
     }
 }

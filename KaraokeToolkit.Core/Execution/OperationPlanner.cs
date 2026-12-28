@@ -16,7 +16,7 @@ namespace KaraokeToolkit.Core.Execution;
 public sealed class OperationPlanner
 {
     /// <summary>Inspects operation scope, proposed destinations and conflicts without publishing changes.</summary>
-    /// <remarks>Reads current inputs; it neither reserves paths nor guarantees that later execution will succeed.</remarks>
+    /// <remarks>Reserves folders only while inspecting them. Later execution checks them again.</remarks>
     public Task<ExecutionResult> PlanAsync(OperationRequest request, CancellationToken token = default)
         => PlanCoreAsync(request, false, token);
 
@@ -27,6 +27,22 @@ public sealed class OperationPlanner
     private static async Task<ExecutionResult> PlanCoreAsync(OperationRequest request, bool recipeStep, CancellationToken token)
     {
         FileToolExecution.ValidateOptions(request);
+        token.ThrowIfCancellationRequested();
+        // Validation and tag previews already own their folders for the whole read.
+        if (request.OperationId is OperationId.TagKaraoke or OperationId.PreviewTags or OperationId.ValidateKaraoke)
+            return await new OperationExecutionService().ExecuteAsync(request with
+            {
+                OperationId = request.OperationId == OperationId.TagKaraoke ? OperationId.PreviewTags : request.OperationId
+            }, null, token);
+        if (request.OperationId is OperationId.NormalizeAudioGain or OperationId.ChangeAudioKey)
+            OperationExecutionService.ValidateAudioRequest(request);
+        using var folders = OperationFolderLease.Acquire(OperationFolderAccess.Folders(request));
+        return await PlanReservedAsync(request, recipeStep, token);
+    }
+
+    // Conversion execution preflights output collisions without reacquiring its own folders.
+    internal static async Task<ExecutionResult> PlanReservedAsync(OperationRequest request, bool recipeStep, CancellationToken token)
+    {
         bool renamePlan = !recipeStep && FileToolExecution.UsesRenamePlan(request);
         if (request.OperationId == OperationId.GroupByTrackId)
             return TrackGroupingExecution.PlanReport(request, token);
@@ -50,7 +66,7 @@ public sealed class OperationPlanner
         if (!string.IsNullOrEmpty(request.OutputFolder) && request.Inputs.Select(Path.GetFullPath).Any(p => Directory.Exists(p) && RunSession.Within(p, request.OutputFolder)))
             throw new ArgumentException("The output folder must be outside selected input folders.");
         if (request.OperationId == OperationId.QuarantineInvalid)
-            return await new OperationExecutionService().QuarantineAsync(request.Inputs, request.Options.RecurseFolders, token: token, dryRun: true);
+            return await OperationExecutionService.QuarantineReservedAsync(request.Inputs, request.Options.RecurseFolders, null, token, dryRun: true);
         var entries = new List<ReportEntry>();
         if (request.OperationId is OperationId.OrganizeFiles or OperationId.OrganizeFolders)
         {
@@ -78,11 +94,6 @@ public sealed class OperationPlanner
             var plan = await FileToolExecution.PlanDiscAsync(FileToolExecution.DiscRequest(request), token);
             entries.AddRange(FileToolExecution.DescribeRenames(plan.Items));
         }
-        else if (request.OperationId is OperationId.TagKaraoke or OperationId.PreviewTags or OperationId.ValidateKaraoke)
-            return await new OperationExecutionService().ExecuteAsync(request with
-            {
-                OperationId = request.OperationId == OperationId.TagKaraoke ? OperationId.PreviewTags : request.OperationId
-            }, token: token);
         else if (request.OperationId == OperationId.RestoreQuarantined)
             foreach (string path in request.Inputs)
                 entries.Add(new(path, "Planned", "Restore quarantined group", new QuarantineService().PlanRestore(path)));

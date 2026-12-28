@@ -1,5 +1,6 @@
 using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
 using SharpCompress.Archives.Zip;
 
@@ -34,7 +35,12 @@ public sealed class ValidationService
         => Task.Run(async () =>
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var media = InputSelection.Media(inputs, recurse).ToArray();
+            (string File, string Root)[] media;
+            try { media = InputSelection.Media(inputs, recurse, token).ToArray(); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return new ValidationResult([], true, watch.Elapsed);
+            }
             progress?.Report(new(0, 0, media.Length, 0, "Validating karaoke files…", watch.Elapsed.ToString(@"hh\:mm\:ss"))
                 { ShowInActivity = false });
             var remaining = media.Select(item => item.File).ToHashSet(InputSelection.Paths);
@@ -42,13 +48,14 @@ public sealed class ValidationService
             bool cancelled = false;
             foreach (var (file, root) in media)
             {
+                if (!remaining.Contains(file))
+                    continue;
+                await OperationPause.WaitAsync(token);
                 if (token.IsCancellationRequested)
                 {
                     cancelled = true;
                     break;
                 }
-                if (!remaining.Contains(file))
-                    continue;
                 string[] group = [file];
                 (string Path, string Fingerprint)[]? hashes = null;
                 try

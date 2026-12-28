@@ -120,6 +120,7 @@ public sealed partial class KaraokeTaggingService(RecoveryStore? recovery = null
             foreach (var item in items)
             {
                 if (session.Data.TagResults.ContainsKey(item.Path)) continue;
+                await OperationPause.WaitAsync(token);
                 if (token.IsCancellationRequested) break;
                 session.Data.TagCurrent = item.Path; session.Data.Workspace = null; session.Save();
                 if (!item.CanApply)

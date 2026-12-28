@@ -385,6 +385,48 @@ public class McpTests
     }
 
     [Fact]
+    public async Task StdioChecksFolderOwnershipAfterPermissionsForPlansRunsAndRecipes()
+    {
+        string input = TestMediaFixture.NewFolder(), output = TestMediaFixture.NewFolder();
+        TestMediaFixture.Seed(input, OperationId.ZipToBin, "keep");
+        var request = new { operationId = "zip-to-audiog", inputs = new[] { input }, outputFolder = output,
+            options = new { autoCreateCueText = false, deleteOldFiles = false } };
+        var recipe = new { name = "ABC", steps = new[] { new { operationId = "ZipToAudioG", overwritePolicy = "Fail" } } };
+        await using var client = await Connect(true);
+        using (OperationFolderLease.Acquire([output]))
+        {
+            var denied = await client.CallToolAsync("run_operation", new Dictionary<string, object?> { ["request"] = request });
+            Assert.True(denied.IsError);
+            Assert.Contains("confirmFileChanges", Message(denied));
+            Assert.DoesNotContain(output, Message(denied));
+            AssertBusy(await client.CallToolAsync("plan_operation", new Dictionary<string, object?> { ["request"] = request }), output);
+            AssertBusy(await client.CallToolAsync("run_operation", new Dictionary<string, object?>
+                { ["request"] = request, ["confirmFileChanges"] = true }), output);
+        }
+        using (OperationFolderLease.Acquire([input]))
+        {
+            AssertBusy(await client.CallToolAsync("run_recipe", new Dictionary<string, object?>
+                { ["recipe"] = recipe, ["inputs"] = new[] { input }, ["confirmFileChanges"] = true }), input);
+            AssertBusy(await client.CallToolAsync("validate_karaoke_files", new Dictionary<string, object?>
+                { ["inputs"] = new[] { Path.Combine(input, "song.zip") } }), input);
+        }
+        Assert.Empty(Directory.GetFileSystemEntries(output));
+        Assert.Single(Directory.GetFileSystemEntries(input));
+        var result = await client.CallToolAsync("run_operation", new Dictionary<string, object?>
+            { ["request"] = request, ["confirmFileChanges"] = true });
+        Assert.False(result.IsError ?? false, Message(result));
+        Assert.True(File.Exists(Path.Combine(output, "song.cdg")));
+
+        static string Message(CallToolResult result) => string.Join(" ", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        static void AssertBusy(CallToolResult result, string folder)
+        {
+            Assert.True(result.IsError);
+            Assert.Contains(folder, Message(result));
+            Assert.Contains("running or paused", Message(result));
+        }
+    }
+
+    [Fact]
     public async Task StdioProcessingKeepsOriginalsAndReturnsStructuredReport()
     {
         await using var client = await Connect(true);

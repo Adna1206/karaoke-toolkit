@@ -1,3 +1,4 @@
+using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
 
 namespace KaraokeToolkit.Core.Conversion;
@@ -25,6 +26,8 @@ internal sealed class ConversionConflictReview(string stagingRoot)
     {
         var pending = reviews.SelectMany(review => review.Conflicts.Select(conflict => (review, conflict))).ToArray();
         if (pending.Length == 0) return true;
+        await OperationPause.WaitAsync(token);
+        if (token.IsCancellationRequested) return false;
         IReadOnlyList<ConflictDecision>? choices;
         try { choices = await resolve(pending.Select(item => item.conflict).ToArray(), token); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }

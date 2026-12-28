@@ -77,6 +77,13 @@ and the result. Cancellation reaches Core; completed groups stay committed.
 Progress notifications use the client's progress token and a nondecreasing 0-100
 scale. This process serializes processing calls to avoid overlapping mutations.
 
+Core also shares [folder reservations](crash-recovery.md#multiple-windows)
+across MCP processes, the desktop and CLI. Overlapping input or output trees
+produce a tool error. Plans and validation hold their folders only while
+inspecting them. A recipe holds its folders across steps. `list_recovery`
+remains available, and `recover` checks the folders saved in the journal.
+Write permissions, confirmation and operation exclusions still apply.
+
 ## Requests and settings
 
 Use `kma-to-mp3g` with `plan_operation` to preview both output paths or with
@@ -111,7 +118,10 @@ use names. ZIP levels accept current levels 0-9 (numbers/strings) or current enu
 names; `Balanced` means 5. Omitted deletion preferences **always keep originals**,
 even when an options object is supplied. Flags/options files from CLI are not used.
 
-Omitted processing values inherit the shared per-user profile. A saved **Ask**
+Omitted processing values inherit the shared per-user profile.
+[Repack ZIP](file-workflow-features.md#repack-zip) uses
+`zip.rename-repack-members` (on by default) to match a single audio/CDG pair
+to the output ZIP name. A saved **Ask**
 overwrite preference uses **Fail** for unattended runs. `set_setting` takes an
 ID and scalar value, for example `recovery.verification` and `XxHash128`. It
 requires `--allow-writes` and `confirmFileChanges: true`. Same-drive moves use

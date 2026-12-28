@@ -18,12 +18,12 @@
         </Border>
         <StackPanel Spacing="10" IsVisible="{Binding IsPattern}">
           <ui:FormField Label="Source pattern" Help="{Binding SourcePattern}">
-              <ComboBox Classes="filenamePattern" ItemsSource="{Binding SourcePatterns}" Text="{Binding SourcePattern, Mode=TwoWay}"
-                        IsEditable="True" Padding="11,5"/>
+              <ComboBox ItemsSource="{Binding SourcePatterns}" Text="{Binding SourcePattern, Mode=TwoWay}"
+                        IsEditable="True"/>
           </ui:FormField>
           <ui:FormField Label="Destination pattern" Help="{Binding DestinationPattern}">
-              <ComboBox Classes="filenamePattern" ItemsSource="{Binding DestinationPatterns}" Text="{Binding DestinationPattern, Mode=TwoWay}"
-                        IsEditable="True" Padding="11,5"/>
+              <ComboBox ItemsSource="{Binding DestinationPatterns}" Text="{Binding DestinationPattern, Mode=TwoWay}"
+                        IsEditable="True"/>
           </ui:FormField>
           <TextBlock Classes="fieldNote" Text="%DISC% · %TRACK% · %ARTIST% · %TITLE%&#10;Match separators. Omit the extension."/>
           <Separator Margin="0,4"/>

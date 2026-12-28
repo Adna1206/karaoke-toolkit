@@ -35,6 +35,7 @@ public interface IOperationExecutor
 public sealed partial class OperationExecutionService(RecoveryStore? recovery = null) : IOperationExecutor
 {
     private readonly RecoveryStore recovery = recovery ?? new();
+    private OperationFolderAccess FolderAccess => new(this.recovery);
 
     /// <summary>Validates unattended policy and dispatches a request to its Core processing engine.</summary>
     /// <remarks>Rejects Ask and unsupported unattended operations. Results contain operation findings and
@@ -42,10 +43,16 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
     public async Task<ExecutionResult> ExecuteAsync(OperationRequest request, IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
     {
         FileToolExecution.ValidateOptions(request);
+        token.ThrowIfCancellationRequested();
+        var operation = OperationCatalog.Get(request.OperationId);
+        if (!operation.CanRunUnattended)
+            throw new NotSupportedException("This operation has no unattended execution contract: " + request.OperationId);
         if (request.OperationId == Action.GroupByTrackId)
             return await ExecuteGroupingAsync(request, null, progress, token);
         if (request.OperationId is Action.NormalizeAudioGain or Action.ChangeAudioKey)
         {
+            ValidateAudioRequest(request);
+            using var audioFolders = await FolderAccess.RequireAsync(request, token);
             var service = new AudioGainService(recovery);
             var analyze = progress == null ? null : new SelectionConversionService.InlineProgress(p =>
                 progress.Report(p with { TotalPercent = p.TotalPercent / 2 }));
@@ -70,8 +77,6 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
             throw new ArgumentException("This operation does not support a file check timing override.");
         if (!request.SaveResumableRun && !OperationCapabilities.SupportsBatchContinuation(request.OperationId))
             throw new ArgumentException("This operation does not support a batch continuation override.");
-        var operation = OperationCatalog.Get(request.OperationId);
-        if (!operation.CanRunUnattended) throw new NotSupportedException("This operation has no unattended execution contract: " + operation.Identifier);
         if (request.OverwritePolicy == OverwritePolicy.Ask || !Enum.IsDefined(request.OverwritePolicy))
             throw new ArgumentException("Headless execution requires overwrite fail, skip or replace.");
         if (!string.IsNullOrEmpty(request.OutputFolder) && !operation.IsConversion)
@@ -81,20 +86,23 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
         var inputs = request.Inputs.Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).Distinct(InputSelection.Paths).ToArray();
         foreach (string path in inputs)
         {
+            token.ThrowIfCancellationRequested();
             RunSession.CheckPlainPath(path);
             if (!File.Exists(path) && !Directory.Exists(path)) throw new FileNotFoundException("Input does not exist: " + path);
             if (operation.RequiresFolders && !Directory.Exists(path)) throw new ArgumentException("This operation requires folder inputs: " + path);
         }
-        token.ThrowIfCancellationRequested();
+        if (!string.IsNullOrEmpty(request.OutputFolder) &&
+            inputs.Any(p => Directory.Exists(p) && RunSession.Within(p, request.OutputFolder)))
+            throw new ArgumentException("The output folder must be outside selected input folders.");
+        using var folders = await FolderAccess.RequireAsync(request with { Inputs = inputs }, token);
         if (operation.Id == Action.QuarantineInvalid)
-            return await QuarantineAsync(inputs, request.Options.RecurseFolders, progress, token);
+            return await QuarantineReservedAsync(inputs, request.Options.RecurseFolders, progress, token, dryRun: false);
         if (!string.IsNullOrEmpty(request.OutputFolder))
         {
-            if (inputs.Any(p => Directory.Exists(p) && RunSession.Within(p, request.OutputFolder)))
-                throw new ArgumentException("The output folder must be outside selected input folders.");
-            if (recovery.Find(request.OutputFolder, true).Count > 0)
+            // Without recursive inputs, also check for unindexed journals below the output.
+            if (!request.Options.RecurseFolders && recovery.FindOverlapping([request.OutputFolder], true, token).Count > 0)
                 throw new IOException("Recover interrupted work in the output folder first.");
-            var plan = await new OperationPlanner().PlanAsync(request, token);
+            var plan = await OperationPlanner.PlanReservedAsync(request, recipeStep: false, token);
             if (plan.HasIssues) throw new IOException("Output plan has collisions. Run with --dry-run to inspect it.");
         }
         if (operation.Id == Action.ValidateKaraoke)
@@ -109,10 +117,6 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
                 tagPlan.Select(p => new ReportEntry(p.Path, p.CanApply ? "Ready" : "Skipped", p.Error ?? "Tags parsed; no files changed.", [])).ToArray())
                 { ReportType = "Tag Preview Report" }, tagPlan.Count, tagPlan.Any(p => !p.CanApply)) { TagPreview = tagPlan };
         }
-        foreach (string folder in inputs.Select(p => Directory.Exists(p) ? p : Path.GetDirectoryName(p)!).Distinct(InputSelection.Paths))
-            if (recovery.Find(folder, request.Options.RecurseFolders || operation.Id is Action.OrganizeFiles or Action.OrganizeFolders or Action.FlattenOneLayer or Action.FlattenAllLayers).Count > 0)
-                throw new IOException("Recover interrupted work before changing files in: " + folder);
-
         ConversionResult result;
         bool renamePlan = FileToolExecution.UsesRenamePlan(request);
         if (operation.IsConversion && !renamePlan)
@@ -204,10 +208,19 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
     /// <remarks>Uses persisted settings and progress rather than rebuilding a request from current preferences.</remarks>
     public async Task<ExecutionResult> ResumeAsync(string journal, IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
     {
-        string full = Path.GetFullPath(journal);
-        string root = Path.GetDirectoryName(Path.GetDirectoryName(full))!;
-        var job = recovery.Find(root).SingleOrDefault(j => InputSelection.Paths.Equals(j.JournalPath, full))
-            ?? throw new ArgumentException("No available recovery job matches that journal. Use recovery-list first.");
+        token.ThrowIfCancellationRequested();
+        using var reservation = await RecoveryReservation.AcquireAsync(journal, token);
+        if (reservation.Current == null)
+            throw new ArgumentException("No available recovery job matches that journal. Use recovery-list first.");
+        return await ResumeReservedAsync(reservation, progress, token);
+    }
+
+    /// <summary>Continue a job already reserved by the desktop chooser or unattended recovery.</summary>
+    public async Task<ExecutionResult> ResumeReservedAsync(RecoveryReservation reservation,
+        IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var job = reservation.Current ?? throw new IOException("The interrupted run is no longer available.");
         if (job.OperationId is Action.ChangeAudioTempo or Action.ChangeVideoTempo)
             throw new NotSupportedException("Resume this tempo change from the desktop application.");
         if (job.Problem != null) throw new IOException(job.Problem);
@@ -229,8 +242,7 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
         return FromConversion("Recovery — " + job.Action, result);
     }
 
-    internal static async Task<AudioGainPlan> PlanAudioGainAsync(AudioGainService service, OperationRequest request,
-        IProgress<ConversionProgress>? progress, CancellationToken token)
+    internal static void ValidateAudioRequest(OperationRequest request)
     {
         bool key = request.OperationId == Action.ChangeAudioKey;
         if (key != (request.AudioKey != null))
@@ -244,6 +256,12 @@ public sealed partial class OperationExecutionService(RecoveryStore? recovery = 
             throw new ArgumentException("Choose overwrite fail, skip or replace for the output copies.");
         if (string.IsNullOrWhiteSpace(request.OutputFolder) || !Path.IsPathFullyQualified(request.OutputFolder) || !Directory.Exists(request.OutputFolder))
             throw new ArgumentException("Choose an existing absolute output folder.");
+    }
+
+    internal static async Task<AudioGainPlan> PlanAudioGainAsync(AudioGainService service, OperationRequest request,
+        IProgress<ConversionProgress>? progress, CancellationToken token)
+    {
+        bool key = request.OperationId == Action.ChangeAudioKey;
         var scan = key ? await service.ScanKeyAsync(request.Inputs, request.Options.RecurseFolders, progress, token) :
             await service.ScanAsync(request.Inputs, request.Options.RecurseFolders, progress, token);
         return key ? service.PlanKey(scan, request.AudioKey!, request.OutputFolder, request.OverwritePolicy) :

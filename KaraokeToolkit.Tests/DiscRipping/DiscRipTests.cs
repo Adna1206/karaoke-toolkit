@@ -5,6 +5,8 @@ using KaraokeToolkit.App.Features.Main;
 using KaraokeToolkit.App.Features.DiscRipping;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.DiscRipping;
+using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.Core.Settings;
 using System.IO.Compression;
 namespace KaraokeToolkit.Tests.DiscRipping;
@@ -200,6 +202,32 @@ public class DiscRipTests
         await model.RefreshCommand.ExecuteAsync(null);
         Assert.False(model.IsBusy); Assert.False(model.CanStart); Assert.Contains(message, model.Status);
     }
+    [Fact]
+    public async Task DiscCaptureChecksBothBusyAndInterruptedOutputBeforeReadingTracks()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        var reader = new FakeReader();
+        var store = new RecoveryStore(TestMediaFixture.NewFolder());
+        var model = new DiscRipViewModel(Options, OverwritePolicy.Fail, reader)
+            { Destination = folder, FolderAccess = new(store) };
+        await model.RefreshCommand.ExecuteAsync(null);
+        using (OperationFolderLease.Acquire([Path.Combine(folder, "Album")]))
+        {
+            await model.StartCommand.ExecuteAsync(null);
+            Assert.Equal(StatusKind.Warning, model.StatusSeverity);
+            Assert.Contains(folder, model.Status);
+            Assert.True(model.CanStart);
+        }
+        using (new RunSession(store, new(Core.Execution.OperationId.ZipToBin, folder, new()), OverwritePolicy.Fail, [])) { }
+        await model.StartCommand.ExecuteAsync(null);
+        Assert.Equal(StatusKind.Warning, model.StatusSeverity);
+        Assert.Contains("interrupted run", model.Status);
+        Assert.True(model.CanStart);
+        Assert.Empty(reader.ReadTracks);
+        Assert.Null(model.Result);
+        using var released = OperationFolderLease.Acquire([folder]);
+    }
+
     [Fact]
     public async Task ViewModelHonorsTrackSelectionAndDisablesCompletedStart()
     {

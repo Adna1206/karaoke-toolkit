@@ -1,6 +1,6 @@
-using KaraokeToolkit.App.Features.Main.Activity;
+using KaraokeToolkit.App.Shared.Processing;
 
-namespace KaraokeToolkit.Tests.App.Main;
+namespace KaraokeToolkit.Tests.App.Shared.Processing;
 
 public class ProgressLogScrollTests
 {

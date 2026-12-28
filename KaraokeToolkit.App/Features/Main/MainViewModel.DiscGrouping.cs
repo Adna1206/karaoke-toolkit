@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Threading.Tasks;
 using KaraokeToolkit.App.Features.DiscGrouping;
 
@@ -13,11 +12,6 @@ public partial class MainViewModel
     {
         try
         {
-            foreach (string input in CurrentInputs)
-                if (await CheckForRecoveryAsync(Directory.Exists(input) ? input : Path.GetDirectoryName(Path.GetFullPath(input))!,
-                    recurse: Options.RecurseFolders))
-                    return;
-
             IsBusy = true;
             if (ConfigureDiscGroupingAsync == null)
                 throw new InvalidOperationException("The Disc ID grouping preview is unavailable.");

@@ -64,16 +64,17 @@ internal static class RecoveryCrashWorker
             return await Benchmarks.AudioBenchmarks.RunAsync(args.Skip(1).ToArray());
         if (args.Length == 0 || args[0] != "--recovery-crash-worker")
             return await RunTestsAsync(args);
-        if (args.Length != 3) return 2;
+        if (args.Length is not (3 or 4)) return 2;
         string folder = args[1];
-        await new ConversionService(new RecoveryStore(args[2])).RunAsync(
-            new(OperationId.ZipToAudioG, folder,
-                new()
-                {
-                    AutoCreateCueText = false,
-                    DeleteOldFiles = false
-                }),
-            progress: new PauseBeforePublication(folder));
+        var storeForRun = new RecoveryStore(args[2]);
+        using var reservation = OperationFolderLease.Acquire(args.Length == 4 ? [folder, args[3]] : [folder]);
+        var options = new ConversionOptions { AutoCreateCueText = false, DeleteOldFiles = false, RecurseFolders = false };
+        var boundary = new PauseBeforePublication(folder);
+        if (args.Length == 4)
+            await new SelectionConversionService(storeForRun).RunAsync(
+                new(OperationId.ZipToAudioG, [folder, args[3]], options, OverwritePolicy.Fail), boundary);
+        else
+            await new ConversionService(storeForRun).RunAsync(new(OperationId.ZipToAudioG, folder, options), progress: boundary);
         return 0;
     }
 

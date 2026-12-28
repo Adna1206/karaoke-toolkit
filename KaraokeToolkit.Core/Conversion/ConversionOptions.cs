@@ -27,6 +27,7 @@ public sealed record ConversionOptions
     public FilenameCleanupOptions? FilenameCleanup { get; init; }
     public TrackIdSeparatorMode TrackIdSeparator { get; init; }
     public bool RenameTrackIdZipMembers { get; init; }
+    public bool RenameRepackMembers { get; init; } = true;
     public ZipAlgorithm ZipAlgorithm { get; init; } = ZipAlgorithm.Deflate;
     public ZipCompression ZipCompression { get; init; } = ZipCompression.Balanced;
     public VideoContainer VideoContainer { get; init; } = VideoContainer.MP4;

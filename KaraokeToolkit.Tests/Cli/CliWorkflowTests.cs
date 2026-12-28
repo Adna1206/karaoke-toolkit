@@ -251,6 +251,12 @@ public class CliWorkflowTests
         Assert.True(File.Exists(bad)); Assert.False(Directory.Exists(Path.Combine(root, "Damaged")));
         Assert.Equal(0, await cli.RunAsync(["quarantine", root, "--quiet"], new StringWriter(), new StringWriter()));
         Assert.False(File.Exists(bad)); string manifest = Assert.Single(Directory.GetFiles(root, "manifest.json", SearchOption.AllDirectories));
+        using (OperationFolderLease.Acquire([Path.Combine(root, "ABC")]))
+        {
+            // The restoration target is the library, beyond the manifest's own Damaged folder.
+            Assert.Equal(1, await cli.RunAsync(["run", "restore-quarantined-files", manifest, "--quiet"], new StringWriter(), new StringWriter()));
+            Assert.False(File.Exists(bad));
+        }
         Assert.Equal(0, await cli.RunAsync(["run", "restore-quarantined-files", manifest, "--dry-run", "--quiet"], new StringWriter(), new StringWriter()));
         Assert.False(File.Exists(bad));
         Assert.Equal(0, await cli.RunAsync(["run", "restore-quarantined-files", manifest, "--quiet"], new StringWriter(), new StringWriter())); Assert.True(File.Exists(bad));
@@ -299,6 +305,12 @@ public class CliWorkflowTests
         Assert.Equal(0, await cli.RunAsync(["disc-list", "--json"], new StringWriter(), new StringWriter()));
         string[] args = ["rip-cdg", "--device", "test-device", "--output", destination, "--disc-name", "TEST", "--tracks", "1", "--format", "Bin", "--no-cue-text", "--quiet"];
         Assert.Equal(2, await cli.RunAsync(args, new StringWriter(), new StringWriter())); Assert.Empty(reader.ReadTracks);
+        using (OperationFolderLease.Acquire([destination]))
+        {
+            Assert.Equal(1, await cli.RunAsync([.. args, "--experimental", "--dry-run"], new StringWriter(), new StringWriter()));
+            Assert.Equal(1, await cli.RunAsync([.. args, "--experimental"], new StringWriter(), new StringWriter()));
+            Assert.Empty(reader.ReadTracks);
+        }
         Assert.Equal(0, await cli.RunAsync([.. args, "--experimental", "--dry-run"], new StringWriter(), new StringWriter())); Assert.Empty(reader.ReadTracks);
         Assert.Equal(0, await cli.RunAsync([.. args, "--experimental"], new StringWriter(), new StringWriter())); Assert.Equal(new[] { 1 }, reader.ReadTracks);
         Assert.True(File.Exists(Path.Combine(destination, "TEST-01.bin")));

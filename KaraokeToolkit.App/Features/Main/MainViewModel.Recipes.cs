@@ -60,7 +60,11 @@ public partial class MainViewModel
     }
 
     public async Task RunRecipeAsync(RecipeDefinition recipe, IEnumerable<string> inputs)
-        => await RunRecipeCoreAsync(recipe, inputs, null);
+    {
+        var launchInputs = inputs.ToArray();
+        using var folders = await ReserveInputsAsync(launchInputs, recurse: true);
+        if (folders != null) await RunRecipeCoreAsync(recipe, launchInputs, null);
+    }
 
     private async Task ResumeRecipeAsync(RecoveryJob job)
         => await RunRecipeCoreAsync(RecipeRunner.ReadRecoveryRecipe(job), [job.Folder], job);
@@ -70,9 +74,6 @@ public partial class MainViewModel
         if (IsBusy) return;
         RecipeOperations.Validate(recipe);
         var launchInputs = inputs.ToArray();
-        if (job == null)
-            foreach (string input in launchInputs)
-                if (await CheckForRecoveryAsync(System.IO.Directory.Exists(input) ? input : System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(input))!)) return;
         settingInputs = true;
         try { FolderPath = launchInputs.FirstOrDefault() ?? ""; selectedInputs = launchInputs; }
         finally { settingInputs = false; }
@@ -104,7 +105,7 @@ public partial class MainViewModel
             if (!result.Cancelled && failed == 0 && result.StopReason.Length > 0) StatusOutcome = RunStatus.Warning;
             Status = result.Cancelled ? "Recipe cancelled. Completed changes remain."
                 : result.StopReason.Length > 0 ? result.StopReason : $"Recipe finished: {result.Steps.Count} steps completed.";
-            if (!result.Cancelled && result.StopReason.Length == 0) Progress = TotalProgress = 100;
+            if (!result.Cancelled && result.StopReason.Length == 0) RunProgress.MarkComplete();
             foreach (var step in result.Steps)
                 ActivityLog.AppendIssues(step.Result.Files, $"Step {step.Number}/{recipe.Steps.Count} ({Label(step.OperationId)}): ");
             ActivityLog.Add(Status);
@@ -116,15 +117,6 @@ public partial class MainViewModel
             run.StopProgress();
             ActivityLog.Add(Status);
         }
-        finally
-        {
-            EndRun(run);
-            try
-            {
-                RecoveryAvailable = recovery.Find().Count > 0;
-                RecoveryMessage = RecoveryAvailable ? "An interrupted workflow remains. Use Recover to review it." : "";
-            }
-            catch { /* Keep the recipe outcome visible. */ }
-        }
+        finally { await FinishFileRunAsync(run); }
     }
 }

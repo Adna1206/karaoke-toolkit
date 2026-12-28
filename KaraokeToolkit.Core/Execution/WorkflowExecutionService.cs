@@ -1,6 +1,7 @@
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.FileOperations;
 using KaraokeToolkit.Core.Recipes;
+using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Reporting;
 using KaraokeToolkit.Core.Validation;
 
@@ -8,6 +9,10 @@ namespace KaraokeToolkit.Core.Execution;
 
 public sealed partial class OperationExecutionService
 {
+    /// <summary>Reserve output for an operation with a device input, including its preview.</summary>
+    public Task<OperationFolderLease> ReserveDiscOutputAsync(string destination, bool dryRun, CancellationToken token) =>
+        FolderAccess.RequireAsync([], [destination], recurse: false, checkRecovery: !dryRun, token);
+
     public static void RequireUnattendedRecipe(RecipeDefinition recipe)
     {
         RecipeOperations.Validate(recipe);
@@ -19,7 +24,9 @@ public sealed partial class OperationExecutionService
         IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
     {
         RequireUnattendedRecipe(recipe);
-        return FromRecipe(recipe.Name, await new RecipeRunner(recovery: recovery).RunAsync(recipe, inputs, progress, token));
+        var selection = RecipeOperations.NormalizeInputs(recipe, inputs);
+        using var folders = await FolderAccess.RequireAsync(selection, null, recurse: true, checkRecovery: true, token);
+        return FromRecipe(recipe.Name, await new RecipeRunner(recovery: recovery).RunAsync(recipe, selection, progress, token));
     }
 
     private static ExecutionResult FromRecipe(string name, RecipeRunResult result) => new(result.ToReport(name),
@@ -30,9 +37,13 @@ public sealed partial class OperationExecutionService
         IProgress<ConversionProgress>? progress = null, CancellationToken token = default, bool dryRun = false)
     {
         var paths = inputs.Select(Path.GetFullPath).ToArray();
-        foreach (string path in paths)
-            if (recovery.Find(Directory.Exists(path) ? path : Path.GetDirectoryName(path)!, true).Count > 0)
-                throw new IOException("Recover interrupted work before quarantining files.");
+        using var folders = await FolderAccess.RequireAsync(paths, null, recurse: true, checkRecovery: !dryRun, token);
+        return await QuarantineReservedAsync(paths, recurse, progress, token, dryRun);
+    }
+
+    internal static async Task<ExecutionResult> QuarantineReservedAsync(IEnumerable<string> paths, bool recurse,
+        IProgress<ConversionProgress>? progress, CancellationToken token, bool dryRun)
+    {
         var validation = await new ValidationService().ScanAsync(paths, recurse, progress, token);
         if (validation.Cancelled) throw new OperationCanceledException(token);
         if (dryRun) return new(new("Quarantine Invalid Karaoke", DateTimeOffset.Now, false,

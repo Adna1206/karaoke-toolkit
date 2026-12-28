@@ -37,7 +37,11 @@ public sealed partial class FolderFlatteningService(RecoveryStore? recovery = nu
                 else
                 {
                     foreach (string entry in item.Entries)
+                    {
+                        OperationPause.Wait(token);
+                        token.ThrowIfCancellationRequested();
                         plan.Add(new() { Items = [WorkflowMoves.Move(entry, Path.Combine(item.Root, Path.GetFileName(entry)), mode, timing)] });
+                    }
                     plan.Add(new() { Items = [new(item.Child, null, "empty", true)] });
                 }
             return WorkflowMoves.RunStandaloneOrRecipe(recovery, roots, scope == FolderFlattenScope.OneLayer ? OperationId.FlattenOneLayer : OperationId.FlattenAllLayers,
@@ -75,6 +79,7 @@ public sealed partial class FolderFlatteningService(RecoveryStore? recovery = nu
         progress?.Report(new(0, 0, approved.Length + cleanup.Count, 0, "Preparing recovery for file moves…", "00:00:00") { IsIndeterminate = true });
         var moves = approved.GroupBy(move => move.Group, Paths).Select(group =>
         {
+            OperationPause.Wait(token);
             token.ThrowIfCancellationRequested();
             return WorkflowMoves.ApprovedGroup(group.Select(move => new WorkflowMove(move.Source, move.Destination, "", move.IsDirectory)), verification, timing);
         }).ToList();

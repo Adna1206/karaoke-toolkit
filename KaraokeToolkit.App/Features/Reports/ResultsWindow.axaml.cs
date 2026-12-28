@@ -2,12 +2,12 @@ using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.App.Features.Main;
 using KaraokeToolkit.App.Features.Reports.Dialogs;
 using KaraokeToolkit.Core.FileOperations;
+using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Reporting;
 using System;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -68,6 +68,7 @@ public partial class ResultsWindow : Window
             }));
             if (file == null)
                 return;
+            using var folder = file.TryGetLocalPath() is { } path ? OperationFolderLease.AcquireForFile(path) : null;
             await using var output = await file.OpenWriteAsync();
             output.SetLength(0);
             await using var writer = new StreamWriter(output, new UTF8Encoding(false));
@@ -75,6 +76,7 @@ public partial class ResultsWindow : Window
             model.MessageSeverity = StatusKind.Success;
             model.Message = "Report saved.";
         }
+        catch (OperationFolderInUseException error) { model.MessageSeverity = StatusKind.Warning; model.Message = error.Message; }
         catch (Exception error) { model.MessageSeverity = StatusKind.Failure; model.Message = "Could not save report: " + error.Message; }
     }
     private async void Move_Click(object? sender, RoutedEventArgs e)
@@ -96,6 +98,9 @@ public partial class ResultsWindow : Window
         model.Message = "Checking fingerprints and moving selected groups...";
         try
         {
+            using var folders = await model.FolderAccess.ReserveForDialogAsync(selection.Select(finding => finding.Root),
+                warning => { model.MessageSeverity = StatusKind.Warning; model.Message = warning; });
+            if (folders == null) return;
             var results = await new QuarantineService().MoveAsync(selection);
             model.Replace(results.Select(r => new ReportEntry(r.Source, r.Succeeded ? "Moved" : "Move failed", r.Message,
                 r.Manifest == null ? r.MovedFiles : r.MovedFiles.Concat([r.Manifest]).ToArray())));

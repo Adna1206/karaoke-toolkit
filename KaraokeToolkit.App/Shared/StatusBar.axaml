@@ -16,6 +16,10 @@
       <Setter Property="Background" Value="#26D69B23"/>
       <Setter Property="BorderBrush" Value="#D69B23"/>
     </Style>
+    <Style Selector="shared|StatusBar:paused Border.statusSurface">
+      <Setter Property="Background" Value="{DynamicResource PausedTrackBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource PausedForegroundBrush}"/>
+    </Style>
     <Style Selector="shared|StatusBar:failure Border.statusSurface">
       <Setter Property="Background" Value="#26DC4545"/>
       <Setter Property="BorderBrush" Value="#DC4545"/>
@@ -28,6 +32,9 @@
     </Style>
     <Style Selector="shared|StatusBar:warning Path.statusIcon">
       <Setter Property="Data" Value="M 8,1.5 L 15,14 L 1,14 Z M 8,6 L 8,9.5 M 8,11.5 L 8,12"/>
+    </Style>
+    <Style Selector="shared|StatusBar:paused Path.statusIcon">
+      <Setter Property="Data" Value="M 15,8 A 7,7 0 1 1 1,8 A 7,7 0 1 1 15,8 Z M 6,5 L 6,11 M 10,5 L 10,11"/>
     </Style>
     <Style Selector="shared|StatusBar:failure Path.statusIcon">
       <Setter Property="Data" Value="M 15,8 A 7,7 0 1 1 1,8 A 7,7 0 1 1 15,8 Z M 5.5,5.5 L 10.5,10.5 M 10.5,5.5 L 5.5,10.5"/>

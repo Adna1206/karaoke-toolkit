@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using KaraokeToolkit.Core.Archives;
 using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.Core.Video;
 
@@ -92,6 +93,7 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
         {
             var row = data.GainRows[i];
             if (data.GainResults.ContainsKey(row.Source)) continue;
+            await OperationPause.WaitAsync(token);
             if (token.IsCancellationRequested) break;
             ConversionFileResult result;
             if (!CanApply(row)) result = Rejected(row);

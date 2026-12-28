@@ -47,6 +47,7 @@ internal static class SharedSettingCatalog
         Define("audio.ogg-bitrate", Bitrates.Ogg, Shared, Shared, s => s.AudioBitrates.Ogg, CodecBitrate),
         Define("audio.wma-bitrate", Bitrates.Wma, Shared, Shared, s => s.AudioBitrates.Wma, CodecBitrate),
         Define("audio.aac-bitrate", Bitrates.Aac, Shared, Shared, s => s.AudioBitrates.Aac, CodecBitrate),
+        Define("zip.rename-repack-members", Defaults.RenameRepackMembers, Shared, Shared, s => s.Options.RenameRepackMembers),
         Define("zip.algorithm", Defaults.ZipAlgorithm, Shared, Shared, s => s.Options.ZipAlgorithm),
         Define("zip.auto-rename", Defaults.AutoRenameZip, DesktopOnly, DesktopOnly, s => s.Options.AutoRenameZip),
         Define("zip.level", (int)Defaults.ZipCompression, Shared, Shared, s => (int)s.Options.ZipCompression,

@@ -1,4 +1,5 @@
 using KaraokeToolkit.App.Shared;
+using KaraokeToolkit.Core.Recovery;
 using KaraokeToolkit.App.Features.Main;
 using KaraokeToolkit.Core.Reporting;
 using KaraokeToolkit.Core.Validation;
@@ -21,6 +22,7 @@ public sealed record ReportRow(ReportEntry Entry, ValidationFinding? Finding)
 public partial class ResultsViewModel(MainViewModel owner) : ViewModelBase, IBusyViewModel
 {
     public CompletionReport Report => owner.LastReport!;
+    internal OperationFolderAccess FolderAccess => owner.FolderAccess;
     public string Title => Report.Operation;
     public string HeaderSummary => Report.Header.ToText() + Summary;
     public string Summary => Report.Entries.Count == 0 ? "No results recorded." : string.Join(" · ", Report.Entries.GroupBy(e => e.Status).Select(g => $"{g.Count()} {g.Key}"));

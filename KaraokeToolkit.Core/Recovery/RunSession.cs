@@ -66,16 +66,31 @@ internal sealed class RunSession : IDisposable
     }
     private readonly FileStream lease;
     private readonly FileStream rootLease;
+    private readonly ConversionBatchLeases? batch;
     private readonly RecoveryStore store;
     private readonly CheckpointLog<Checkpoint>? progressLog;
-    internal static FileStream Lease(string directory) => new(Path.Combine(directory, "run.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+    // Discovery in different windows may read the same idle journal concurrently.
+    // Resume, abandon and live runs still need an exclusive handle.
+    internal static FileStream Lease(string directory, bool inspect = false) =>
+        new(Path.Combine(directory, "run.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite,
+            inspect ? FileShare.ReadWrite : FileShare.None);
+
+    private static FileStream LeaseFolder(string folder)
+    {
+        try { return FileTransaction.AcquireLease(Path.Combine(Path.GetFullPath(folder), ".karaoke-run-lease")); }
+        catch (IOException error)
+        {
+            throw new IOException($"Could not lock the source folder '{folder}'. Check for a running or paused conversion in the desktop, CLI or MCP.", error);
+        }
+    }
 
     internal RunSession(RecoveryStore store, ConversionRequest request, OverwritePolicy policy, string[] sources, bool validateBeforeConversion = false,
         bool continueBatchAfterRecovery = true, Dictionary<string, ConversionInputSnapshot>? batchInputs = null,
-        RecoveryVerificationMode verificationMode = RecoveryVerificationMode.Sha256)
+        RecoveryVerificationMode verificationMode = RecoveryVerificationMode.Sha256, ConversionBatchLeases? batch = null)
     {
         this.store = store;
-        rootLease = FileTransaction.AcquireLease(Path.Combine(Path.GetFullPath(request.Folder), ".karaoke-run-lease"));
+        this.batch = batch;
+        rootLease = LeaseFolder(request.Folder);
         try
         {
             foreach (string existing in Directory.GetDirectories(request.Folder, ".karaoke-job-run-*"))
@@ -119,17 +134,12 @@ internal sealed class RunSession : IDisposable
         catch { progressLog?.Dispose(); lease.Dispose(); rootLease.Dispose(); throw; }
     }
 
-    internal RunSession(RecoveryStore store, string journal)
+    internal RunSession(RecoveryStore store, string journal, ConversionBatchLeases? batch = null)
     {
         this.store = store;
+        this.batch = batch;
         Journal = Path.GetFullPath(journal);
-        var data = Read(Journal);
-        rootLease = FileTransaction.AcquireLease(Path.Combine(data.Request.Folder, ".karaoke-run-lease"));
-        try
-        {
-            lease = Lease(Path.GetDirectoryName(Journal)!);
-        }
-        catch { rootLease.Dispose(); throw; }
+        (lease, rootLease) = batch?.Take(Journal) ?? LeaseExisting(Journal);
         try
         {
             Data = Read(Journal, out int committedLength);
@@ -140,6 +150,22 @@ internal sealed class RunSession : IDisposable
                 progressLog = CheckpointLog<Checkpoint>.Open(LogPath(Journal), committedLength);
         }
         catch { lease.Dispose(); rootLease.Dispose(); throw; }
+    }
+
+    private static (FileStream Journal, FileStream Folder) LeaseExisting(string journal)
+    {
+        // Read validates the journal's location. Callers re-read the checkpoint under both locks.
+        var folder = LeaseFolder(Read(journal).Request.Folder);
+        try { return (Lease(Path.GetDirectoryName(journal)!), folder); }
+        catch { folder.Dispose(); throw; }
+    }
+
+    internal static RunData ReserveForBatch(string journal, ConversionBatchLeases batch)
+    {
+        journal = Path.GetFullPath(journal);
+        var held = LeaseExisting(journal);
+        batch.Hold(journal, held.Journal, held.Folder);
+        return Read(journal);
     }
 
     private static bool IsInactiveRun(string journal)
@@ -333,8 +359,12 @@ internal sealed class RunSession : IDisposable
     public void Dispose()
     {
         progressLog?.Dispose();
-        lease.Dispose();
-        rootLease.Dispose();
+        if (batch != null && !Data.Finished) batch.Hold(Journal, lease, rootLease);
+        else
+        {
+            lease.Dispose();
+            rootLease.Dispose();
+        }
         if (Data.Finished) RecoveryWorkspaceCleanup.Delete(Path.GetDirectoryName(Journal)!, "run.json");
     }
 }

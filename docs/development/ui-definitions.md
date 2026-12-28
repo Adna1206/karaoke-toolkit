@@ -31,13 +31,24 @@ grid. Ordinary labels and controls inherit Fluent typography. Use the shared
 heading, small-text, caption and code styles for their respective roles.
 Use `Shared.StatusBar` for footer messages with an icon. Bind `Message` and
 `Kind` to the current text and severity. The supported kinds are Info,
-Warning, Failure and Success. Messages that exceed the available width
+Warning, Failure, Success and Paused. Paused uses an amber surface and a
+pause icon for pending and acknowledged pauses. Messages that exceed the available width
 scroll horizontally, pausing at each end. New messages start at the beginning.
 Put footer status and progress inside the footer divider. Place the progress
 bar to the right of its message using the shared `StatusProgressGap` and
 `StatusProgressWidth`.
 Use one status bar per window. Publish new feedback into its current message
 and severity instead of adding another bar.
+
+Use `Shared.Processing.OperationButtons` with the shared progress view.
+Keep the icon, visible label and accessible name together. Tooltips explain
+when a pause takes effect and what stopping preserves. Start and Resume
+use the accent color. Pause and Stop use neutral buttons. Show Resume as
+soon as a pause is requested. Apply the themed amber fill and track to both
+progress bars only when Core acknowledges the pause.
+The [Windows progress guidelines](https://learn.microsoft.com/en-us/windows/win32/uxguide/progress-bars)
+use Stop for work that keeps completed changes. Reserve Cancel for dismissing
+a preview or dialog without applying edits.
 
 Use a 16-DIP monochrome icon beside the label on main menu commands. Reuse
 the same geometry at 22 DIP next to the corresponding window heading.

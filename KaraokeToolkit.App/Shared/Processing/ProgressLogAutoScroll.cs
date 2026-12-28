@@ -8,7 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
-namespace KaraokeToolkit.App.Features.Main.Activity;
+namespace KaraokeToolkit.App.Shared.Processing;
 
 /// <summary>Follows new progress entries until the user scrolls away from the bottom.</summary>
 internal sealed class ProgressLogAutoScroll : IDisposable
@@ -16,7 +16,7 @@ internal sealed class ProgressLogAutoScroll : IDisposable
     private readonly ListBox list;
     private readonly LogScrollState state = new();
     private ScrollViewer? viewer;
-    private MainViewModel? model;
+    private OperationProgress? model;
     private bool queued;
     private bool disposed;
 
@@ -38,7 +38,7 @@ internal sealed class ProgressLogAutoScroll : IDisposable
     private void BindModel()
     {
         if (model != null) model.ActivityLog.EntriesChanged -= OnEntriesChanged;
-        model = list.DataContext as MainViewModel;
+        model = list.DataContext as OperationProgress;
         if (model != null) model.ActivityLog.EntriesChanged += OnEntriesChanged;
         state.Reset();
         ScheduleScroll();
@@ -66,7 +66,7 @@ internal sealed class ProgressLogAutoScroll : IDisposable
         // Do not interpret that growing gap as a request to stop following.
         bool layoutChanged = e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0;
         state.Observe(viewer.Offset.Y, MaximumOffset, layoutChanged);
-        if (layoutChanged && model?.IsBusy == true) ScheduleScroll();
+        if (layoutChanged && model?.IsActive == true) ScheduleScroll();
     }
 
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)

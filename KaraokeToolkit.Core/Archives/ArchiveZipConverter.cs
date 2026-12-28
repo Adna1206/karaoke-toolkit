@@ -24,7 +24,8 @@ public static class ArchiveZipConverter
 
     internal static async Task ConvertAsync(string source, string destination, ConversionOptions options, CancellationToken token,
         bool repackZip = false, RecoveryVerificationMode verification = RecoveryVerificationMode.Sha256,
-        IReadOnlyList<ZipMemberReplacement>? replacements = null, IReadOnlyDictionary<string, string>? renamedMembers = null)
+        IReadOnlyList<ZipMemberReplacement>? replacements = null, IReadOnlyDictionary<string, string>? renamedMembers = null,
+        bool normalizeMemberPaths = false)
     {
         token.ThrowIfCancellationRequested();
         if ((replacements != null || renamedMembers != null) && !repackZip)
@@ -57,8 +58,9 @@ public static class ArchiveZipConverter
                 if (!string.IsNullOrEmpty(entry.LinkTarget)) throw new NotSupportedException("Archive links are not supported.");
                 string rawName = string.IsNullOrEmpty(entry.Key) ? Path.GetFileNameWithoutExtension(source) : entry.Key;
                 // TAR commonly prefixes relative names with ./ and may contain a root directory entry.
-                if (renamedMembers == null && entry.IsDirectory && rawName.Replace('\\', '/').TrimEnd('/') == ".") continue;
-                string originalName = renamedMembers == null ? SafeName(rawName, entry.IsDirectory) : ZipFilenameRename.EntryName(entry);
+                bool normalize = renamedMembers == null || normalizeMemberPaths;
+                if (normalize && entry.IsDirectory && rawName.Replace('\\', '/').TrimEnd('/') == ".") continue;
+                string originalName = normalize ? SafeName(rawName, entry.IsDirectory) : ZipFilenameRename.EntryName(entry);
                 string name = originalName;
                 ZipMemberReplacement? replacement = null;
                 if (!entry.IsDirectory) pendingReplacements?.Remove(originalName, out replacement);

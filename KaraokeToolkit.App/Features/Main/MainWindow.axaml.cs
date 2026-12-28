@@ -2,6 +2,7 @@ using KaraokeToolkit.App.Shared;
 using KaraokeToolkit.App.Features.AlphabeticalGrouping;
 using KaraokeToolkit.App.Features.DiscGrouping;
 using KaraokeToolkit.App.Features.Flattening;
+using KaraokeToolkit.App.Features.ZipRepack;
 using KaraokeToolkit.App.Features.Settings;
 using KaraokeToolkit.App.Features.Main.Dialogs;
 using KaraokeToolkit.App.Features.Reports;
@@ -48,7 +49,9 @@ public partial class MainWindow : Window
         model.RipDiscAsync = async () =>
         {
             var dialog = new DiscRipWindow();
-            var rip = new DiscRipViewModel(model.Options, model.OverwritePolicy, resolveConflicts: (conflicts, token) => OutputConflictReviewWindow.ShowAsync(dialog, conflicts, token));
+            var rip = new DiscRipViewModel(model.Options, model.OverwritePolicy,
+                resolveConflicts: (conflicts, token) => OutputConflictReviewWindow.ShowAsync(dialog, conflicts, token))
+                { FolderAccess = model.FolderAccess };
             dialog.DataContext = rip;
             await ModalDialog.ShowAsync(dialog, this);
             return rip.Result;
@@ -100,6 +103,11 @@ public partial class MainWindow : Window
             var preview = new FilenameRenamePreviewView(viewModel, ConfirmPreviewBackAsync);
             return ShowPreviewAsync(preview, preview.ReviewAsync, preview.CancelPreview);
         };
+        model.ConfigureZipRepackAsync = viewModel =>
+        {
+            var preview = new ZipRepackPreviewView(viewModel, ConfirmPreviewBackAsync);
+            return ShowPreviewAsync(preview, preview.ReviewAsync, preview.CancelPreview);
+        };
         model.ConfigureFlatteningAsync = viewModel =>
         {
             var preview = new FlattenPreviewView(viewModel, ConfirmPreviewBackAsync);
@@ -107,7 +115,8 @@ public partial class MainWindow : Window
         };
         model.ResolveConflictAsync = (conflict, token) => OutputConflictDialog.ShowAsync(this, conflict, token);
         model.ResolveConflictsAsync = (conflicts, token) => OutputConflictReviewWindow.ShowAsync(this, conflicts, token);
-        model.ConfirmRecoveryAsync = job => InterruptedRunDialog.ShowAsync(this, job);
+        model.ShowFolderInUseAsync = folder => FolderInUseDialog.ShowAsync(this, folder);
+        model.ChooseRecoveryAsync = jobs => InterruptedRunDialog.ShowAsync(this, jobs);
         await model.CheckForRecoveryOnStartupAsync();
         // Recovery briefly disables editing; focus once the home list is ready.
         if (!model.ShowProgress)
@@ -154,7 +163,7 @@ public partial class MainWindow : Window
             : hasEdits ? DiscardPreviewEditsDialog.ShowAsync(this) : Task.FromResult(true);
 
     private Action? GetNavigationCancellation() =>
-        cancelPreview ?? (DataContext is MainViewModel { CanCancelActiveRun: true } model
+        cancelPreview ?? (DataContext is MainViewModel model && model.CancelCommand.CanExecute(null)
             ? () => model.CancelCommand.Execute(null) : null);
 
     private Task? GetNavigationOperation()
@@ -269,9 +278,11 @@ public partial class MainWindow : Window
                 return;
             if (!await RestoreQuarantinedFilesDialog.ShowAsync(this, path))
                 return;
+            using var folders = await model.ReserveRestoreAsync(path);
+            if (folders == null) return;
             model.IsBusy = true;
             model.Status = "Checking fingerprints and restoring files…";
-            model.IsRunProgressIndeterminate = true;
+            model.RunProgress.IsIndeterminate = true;
             await new QuarantineService().RestoreAsync(path);
             if (model.LastReport is not null)
                 new ResultsViewModel(model).Replace(model.LastReport.Entries.Where(r => r.Outputs.Contains(path)).Select(r => r with { Status = "Restored", Message = "Files restored to their original paths. Scan again before further action.", Outputs = [] }).ToArray());
@@ -281,7 +292,7 @@ public partial class MainWindow : Window
         catch (Exception error) { model.StatusOutcome = RunStatus.Failure; model.Status = "Restore stopped: " + error.Message; }
         finally
         {
-            model.IsRunProgressIndeterminate = false;
+            model.RunProgress.IsIndeterminate = false;
             model.IsBusy = false;
         }
     }

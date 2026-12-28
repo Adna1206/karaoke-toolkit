@@ -122,6 +122,7 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] public partial int VideoBitrateKbps { get; set; }
     [ObservableProperty] public partial bool VideoAudioMatchSourceBitrate { get; set; }
     [ObservableProperty] public partial int VideoAudioBitrateKbps { get; set; }
+    [ObservableProperty] public partial bool RenameRepackMembers { get; set; }
     public IReadOnlyList<string> ZipAlgorithms => Definitions.Algorithm.Choices;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDeflate))]
@@ -258,6 +259,7 @@ public partial class SettingsViewModel : ViewModelBase
         RenameBins = options.RenameBins;
         NamingFormat = options.NamingFormat;
         CompressionLevel = (int)options.ZipCompression;
+        RenameRepackMembers = options.RenameRepackMembers;
         Algorithm = (int)options.ZipAlgorithm;
         Encoder = (int)options.AudioEncoder;
         Bitrate = UsesBitrate(options.AudioEncoder) ? audioBitrates.For(options.AudioEncoder) : options.AudioBitrate;
@@ -283,6 +285,7 @@ public partial class SettingsViewModel : ViewModelBase
         RenameBins = RenameBins,
         NamingFormat = NamingFormat,
         ZipCompression = (ZipCompression)CompressionLevel,
+        RenameRepackMembers = RenameRepackMembers,
         ZipAlgorithm = (ZipAlgorithm)Algorithm,
         AudioEncoder = (AudioEncoder)Encoder,
         AudioBitrate = Bitrate,
