@@ -1,0 +1,26 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shared="using:KaraokeToolkit.App.Shared"
+        x:Class="KaraokeToolkit.App.Features.Main.Dialogs.SelectedInputsWindow"
+        Title="Selected inputs" Width="680" Height="440" MinWidth="460" MinHeight="300" WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="{x:Static shared:WindowSpacing.ContentInset}" RowSpacing="12">
+    <TextBlock Classes="heading1" Text="Selected inputs"/>
+    <TextBlock Grid.Row="1" Text="Remove files or folders from this selection. Files on disk stay unchanged." TextWrapping="Wrap"/>
+    <ListBox Grid.Row="2" x:Name="Paths" SelectionMode="Multiple" AutomationProperties.Name="Selected input paths"
+             SelectionChanged="Paths_SelectionChanged">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <Border Grid.Row="3" Classes="windowFooter dialog">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
+        <Button x:Name="RemoveButton" IsEnabled="False" Content="{x:Static shared:ButtonAction.Remove}"
+                HorizontalAlignment="Left" Click="Remove_Click"/>
+        <Button Grid.Column="1" Content="{x:Static shared:ButtonAction.Cancel}" IsCancel="True" Click="Cancel_Click"/>
+        <Button Grid.Column="2" x:Name="ApplyButton" Content="{x:Static shared:ButtonAction.ApplyChanges}"
+                IsEnabled="False" Classes="accent" Click="Apply_Click"/>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

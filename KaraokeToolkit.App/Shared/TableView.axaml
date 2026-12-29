@@ -19,8 +19,11 @@
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
+    <Style Selector="Border.tableRow">
+      <!-- List rows already reserve 3 DIPs for the selection indicator. -->
+      <Setter Property="Padding" Value="9,6,12,6"/>
+    </Style>
     <Style Selector="Border.tableHeader, Border.tableRow">
-      <Setter Property="Padding" Value="12,6"/>
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
       <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
     </Style>
@@ -40,22 +43,24 @@
           BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
     <Grid RowDefinitions="Auto,*">
       <Border Classes="tableHeader">
-        <DockPanel>
-          <Panel DockPanel.Dock="Left" Width="44">
-            <Panel.IsVisible>
-              <MultiBinding Converter="{x:Static converters:BoolConverters.Or}">
-                <Binding Path="#Table.ReserveSelectionSpace"/>
-                <Binding Path="!!#Table.Selection"/>
-              </MultiBinding>
-            </Panel.IsVisible>
-            <CheckBox Classes="approval" Width="32" HorizontalAlignment="Left"
-                      IsVisible="{Binding !!#Table.Selection}" IsEnabled="{Binding #Table.Selection.HasChoices}"
-                      IsThreeState="True" IsChecked="{Binding #Table.Selection.AllIncluded, Mode=OneWay}"
-                      Command="{Binding #Table.Selection.ToggleAllCommand}" AutomationProperties.Name="Select all items"
-                      ToolTip.Tip="Select or clear all ready items"/>
-          </Panel>
-          <ContentPresenter Content="{Binding #Table.Header}" VerticalAlignment="Center"/>
-        </DockPanel>
+        <Border x:Name="HeaderColumns" HorizontalAlignment="Left" Padding="12,6">
+          <DockPanel>
+            <Panel DockPanel.Dock="Left" Width="44">
+              <Panel.IsVisible>
+                <MultiBinding Converter="{x:Static converters:BoolConverters.Or}">
+                  <Binding Path="#Table.ReserveSelectionSpace"/>
+                  <Binding Path="!!#Table.Selection"/>
+                </MultiBinding>
+              </Panel.IsVisible>
+              <CheckBox Classes="approval" Width="32" HorizontalAlignment="Left"
+                        IsVisible="{Binding !!#Table.Selection}" IsEnabled="{Binding #Table.Selection.HasChoices}"
+                        IsThreeState="True" IsChecked="{Binding #Table.Selection.AllIncluded, Mode=OneWay}"
+                        Command="{Binding #Table.Selection.ToggleAllCommand}" AutomationProperties.Name="Select all items"
+                        ToolTip.Tip="Select or clear all ready items"/>
+            </Panel>
+            <ContentPresenter Content="{Binding #Table.Header}" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Border>
       </Border>
       <ContentPresenter Grid.Row="1" Content="{Binding #Table.Rows}"/>
     </Grid>

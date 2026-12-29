@@ -11,7 +11,7 @@
         </StackPanel>
         <TabControl Grid.Row="1" x:Name="OptionsTabs" Classes="sidebar preferences" TabStripPlacement="Left" AutomationProperties.Name="Settings pages">
             <TabItem Header="General" Tag="APPLICATION">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
                         <HeaderedContentControl Classes="settingsSection" Header="Appearance">
                             <StackPanel>
@@ -52,7 +52,7 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="File processing" Tag="PROCESSING">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
                         <HeaderedContentControl Classes="settingsSection" Header="Input">
                             <StackPanel>
@@ -77,7 +77,7 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="Output naming">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
                         <HeaderedContentControl Classes="settingsSection" Header="Automatic generation">
                             <StackPanel>
@@ -100,7 +100,7 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="Audio">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
                         <HeaderedContentControl Classes="settingsSection" Header="Encoding">
                             <StackPanel>
@@ -116,7 +116,7 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="Video">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
                         <HeaderedContentControl Classes="settingsSection" Header="Format and resolution">
                             <StackPanel>
@@ -157,7 +157,7 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="ZIP archives">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
                         <HeaderedContentControl Classes="settingsSection" Header="Compression">
                             <StackPanel>
@@ -178,7 +178,7 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="CD+G ripping">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
                         <HeaderedContentControl Classes="settingsSection" Header="Experimental features">
                             <StackPanel>
@@ -201,7 +201,7 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="Recovery" Tag="SYSTEM">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
                         <HeaderedContentControl Classes="settingsSection" Header="Interrupted runs">
                             <StackPanel>

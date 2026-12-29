@@ -8,7 +8,7 @@
      <PathIcon Classes="headingGlyph" Data="{x:Static shared:DialogArtwork.Recipe}"/>
      <TextBlock Text="Recipe Builder (Experimental)" Classes="heading1"/>
    </StackPanel>
-   <TextBlock Text="Review each step’s settings before running. Completed changes cannot be undone as a whole recipe." TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.75"/>
+   <TextBlock Text="Review each step’s settings before running. Completed changes cannot be undone as a whole recipe." TextWrapping="Wrap" Classes="detail"/>
   </StackPanel>
   <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
    <TextBox x:Name="RecipeNameField" Text="{Binding Name}" MaxLength="200" PlaceholderText="Name your recipe" AutomationProperties.Name="Recipe name">
@@ -35,16 +35,16 @@
    </Grid>
    <ListBox Grid.Row="1" ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}" AutomationProperties.Name="Recipe steps">
     <ListBox.ItemTemplate><DataTemplate x:DataType="vm:RecipeStepItem">
-     <StackPanel Margin="4,6" Spacing="3"><TextBlock Text="{Binding DisplayLabel}" FontWeight="SemiBold"/><TextBlock Text="{Binding Summary}" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/></StackPanel>
+     <StackPanel Margin="4,6" Spacing="3"><TextBlock Text="{Binding DisplayLabel}" Classes="strong"/><TextBlock Text="{Binding Summary}" Classes="detail"/></StackPanel>
     </DataTemplate></ListBox.ItemTemplate>
    </ListBox>
    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" IsEnabled="{Binding HasSelectedStep}">
     <Button Content="{x:Static shared:ButtonAction.StepSettings}" Click="Settings_Click"/><Button Content="{x:Static shared:ButtonAction.MoveUp}" Command="{Binding MoveUpCommand}"/>
-    <Button Content="{x:Static shared:ButtonAction.MoveDown}" Command="{Binding MoveDownCommand}"/><Button Content="{x:Static shared:ButtonAction.RemoveStep}" Command="{Binding RemoveStepCommand}"/>
+    <Button Content="{x:Static shared:ButtonAction.MoveDown}" Command="{Binding MoveDownCommand}"/><Button Content="{x:Static shared:ButtonAction.Remove}" Command="{Binding RemoveStepCommand}"/>
    </StackPanel>
-   <TextBlock Grid.Row="3" Text="{Binding StepDescription}" TextWrapping="Wrap" MaxHeight="55" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
+   <TextBlock Grid.Row="3" Text="{Binding StepDescription}" TextWrapping="Wrap" MaxHeight="55" Classes="detail"/>
   </Grid>
-  <TextBlock Grid.Row="3" Text="Run saved recipes from Recipes (Experimental) on the home screen." TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
+  <TextBlock Grid.Row="3" Text="Run saved recipes from Quick access → Recipes on the home screen." TextWrapping="Wrap" Classes="detail"/>
   <Border Grid.Row="4" Classes="windowFooter dialog">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
      <shared:StatusBar Message="{Binding Error}" Kind="{Binding StatusSeverity}" VerticalAlignment="Center"/>

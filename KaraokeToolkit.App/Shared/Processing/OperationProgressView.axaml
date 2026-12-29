@@ -16,7 +16,7 @@
   <TextBlock Grid.Row="1" Text="{Binding Source}" TextTrimming="CharacterEllipsis" />
   <processing:ActivityLogView Grid.Row="2"/>
   <StackPanel Grid.Row="3" Spacing="9" Classes.paused="{Binding IsPaused}">
-   <TextBlock Text="Current Progress" FontWeight="SemiBold" />
+   <TextBlock Text="Current Progress" Classes="strong" />
    <Grid ColumnDefinitions="110,*,45" ColumnSpacing="10">
     <TextBlock Text="Item Progress:"/>
     <ProgressBar Grid.Column="1" Classes="processing runProgress" Value="{Binding ItemPercent}" AutomationProperties.Name="Item progress"/>

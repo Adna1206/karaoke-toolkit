@@ -15,6 +15,45 @@ public class HomeRecipeTests
     };
 
     [Fact]
+    public void QuickAccessFollowsTheFirstVisibleCategory()
+    {
+        var main = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml"));
+        Assert.DoesNotContain(main.VisibleSections, section => section.GroupHeading == "QUICK ACCESS");
+        new RecipeStore(main.RecipeDirectory).Save(Recipe("ValidateKaraoke"));
+        main.ReloadRecipes();
+        var recipes = main.VisibleSections[0];
+        Assert.Same(OperationSection.Recipes, recipes.Section);
+        Assert.Equal("QUICK ACCESS", recipes.GroupHeading);
+        var choice = Assert.Single(main.RecipeChoices);
+        choice.ToggleFavouriteCommand.Execute(null);
+        Assert.Same(OperationSection.Favourites, main.VisibleSections[0].Section);
+        Assert.Equal("QUICK ACCESS", main.VisibleSections[0].GroupHeading);
+        Assert.Same(recipes, main.VisibleSections[1]);
+        Assert.Null(recipes.GroupHeading);
+        choice.ToggleFavouriteCommand.Execute(null);
+        Assert.Equal("QUICK ACCESS", recipes.GroupHeading);
+    }
+
+    [Fact]
+    public void SearchFollowsRecipeEditsAndRemoval()
+    {
+        var main = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml"));
+        var recipe = Recipe("ValidateKaraoke");
+        var store = new RecipeStore(main.RecipeDirectory);
+        store.Save(recipe);
+        main.ReloadRecipes();
+        main.OperationSearch = "workflow";
+        Assert.Equal(recipe.Id, Assert.Single(main.VisibleOperations).Recipe!.Id);
+        store.Save(recipe with { Name = "Updated workflow" });
+        main.ReloadRecipes();
+        Assert.Equal("Updated workflow", main.SelectedOperation!.Label);
+        store.Delete(recipe.Id);
+        main.ReloadRecipes();
+        Assert.True(main.NoSearchResults);
+        Assert.Null(main.SelectedOperation);
+    }
+
+    [Fact]
     public async Task SavedRecipeAppearsOnHomeAndStartUsesItsOwnSettings()
     {
         string directory = TestMediaFixture.NewFolder();

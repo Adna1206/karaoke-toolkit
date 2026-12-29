@@ -15,16 +15,6 @@
   For a partially successful batch, reverse only completed changes. Defer
   redo, longer history, and undo for conversions, tagging, and whole recipes.
 
-- [ ] **Benchmark file-operation startup on a production library** — compare
-  **Before the batch starts** and **When each item starts** using the same
-  inputs and verification mode. Measure time to the first item and total runtime
-  for track grouping moves and copies, alphabetical grouping, flattening, and
-  pattern-based renaming. Both check timings and append-only checkpoints are
-  implemented. The initial synthetic benchmarks are recorded in the
-  [test guide](development/test-structure.md#same-volume-move-benchmark). See
-  [recovery settings](user/crash-recovery.md#recovery-settings) for how the two
-  timings detect changes to files waiting to be processed.
-
 - [ ] **Reorder Favourites** — let users drag operations and recipes into their
   preferred order or use keyboard-accessible **Move up** and **Move down**
   actions. Save the order across launches. Offer **Reset order** in the list's
@@ -38,10 +28,6 @@
   file associations. Verify with multiple ZIPs, including paths with spaces.
   See [Windows Explorer integration](user/file-workflow-features.md#windows-explorer).
 
-- [ ] **Check Audio+G tempo changes in karaoke players** — review representative
-  exports with dense lyric wipes, including the default 20 ms tolerance and
-  opt-in catch-up. See [CDG timing](user/audio-gain.md#cdg-timing).
-
 - [ ] **Stem extraction** — separate a song locally into vocal and instrumental
   WAV files for lyric timing and backing tracks. Preserve the original audio
   and show progress with cancellation. Offer one model as an optional in-app
@@ -49,24 +35,10 @@
   installed model offline. Evaluate model redistribution terms, CPU runtime,
   separation quality and output timing before choosing a model.
 
-- [ ] **Tag to Name** — rename karaoke files using their existing metadata
-  tags, such as artist and title.
-
 - [ ] **Linux and Apple Silicon dependency sources** — finish collecting the
   required sources, recipes and patches for the pinned FFmpeg runtime packages
   before distributing binaries for those platforms. See
   [distribution licensing](distribution/distribution-licensing.md#remaining-ffmpeg-work).
-
-- [ ] **Smaller Windows FFmpeg build (optional)** — compare a custom LGPL build
-  configured for Toolkit's required codecs, filters and formats with the pinned
-  Conda-forge LGPL runtime. Measure package size and verify conversion workflows
-  before considering a replacement. See the
-  [Windows replacement build scope](distribution/distribution-licensing.md#windows-replacement-build-scope).
-
-- [ ] **Verify in-app Velopack updates** — test downloading and applying a newer
-  GitHub release from an installed build. Check that updates are blocked during
-  file operations and that settings, recipes and recovery data survive restart.
-  See [updates](distribution/updates.md).
 
 - [ ] **Programmatic tool calling and long-running MCP jobs** — test client-side
   composition of existing typed tools and compare it with a single `run_recipe`
@@ -104,13 +76,3 @@
   CD+G lyrics and highlight timing to draw modern fonts, backgrounds and animations.
   This requires a separate renderer and accuracy checks; the current optional graphics
   smoothing only interpolates the original pixels and does not reconstruct lyrics.
-
-- [ ] **Extend desktop processing previews** — show selected source groups,
-  planned outputs, existing-file conflicts and originals scheduled for deletion
-  for more conversion and file-management workflows. Reuse the shared layout
-  used by alphabetical grouping, track grouping, filename renaming and the
-  Audio Tools. Use [CLI dry runs](user/cli.md#recipes-previews-and-quarantine)
-  as a reference for conversion output planning.
-
-- [ ] **Direct repacking** — consider an option to skip the desktop
-  [Repack ZIP](user/file-workflow-features.md#repack-zip) preview and use saved settings.

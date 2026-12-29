@@ -56,7 +56,6 @@ public class AppearanceTests
     [InlineData(ApplicationBackdrop.Automatic)]
     [InlineData(ApplicationBackdrop.Solid)]
     [InlineData(ApplicationBackdrop.Mica)]
-    [InlineData(ApplicationBackdrop.Acrylic)]
     public void ApplyPersistsBothPreferencesAndNotifiesOnlyAfterSaving(ApplicationBackdrop backdrop)
     {
         string path = Path.Combine(TestMediaFixture.NewFolder(), "settings.xml");
@@ -108,30 +107,52 @@ public class AppearanceTests
     [InlineData(ApplicationBackdrop.Automatic)]
     [InlineData(ApplicationBackdrop.Solid)]
     [InlineData(ApplicationBackdrop.Mica)]
-    [InlineData(ApplicationBackdrop.Acrylic)]
     public void UnsupportedPlatformsAlwaysUseSolid(ApplicationBackdrop backdrop)
     {
         Assert.Equal([WindowTransparencyLevel.None], WindowAppearance.Levels(backdrop, windows: false, windows11: false));
-        Assert.Equal(WindowTransparencyLevel.None, WindowAppearance.Levels(backdrop, windows: true, windows11: true).Last());
     }
 
     [Fact]
-    public void AutomaticPrioritizesMicaThenAcrylic()
+    public void AutomaticAndMicaFallBackDirectlyToSolid()
     {
-        Assert.Equal([WindowTransparencyLevel.Mica, WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None],
+        Assert.Equal([WindowTransparencyLevel.Mica, WindowTransparencyLevel.None],
             WindowAppearance.Levels(ApplicationBackdrop.Automatic, windows: true, windows11: true));
         Assert.Equal([WindowTransparencyLevel.None], WindowAppearance.Levels(ApplicationBackdrop.Automatic, windows: true, windows11: false));
         Assert.Equal([WindowTransparencyLevel.Mica, WindowTransparencyLevel.None],
             WindowAppearance.Levels(ApplicationBackdrop.Mica, windows: true, windows11: true));
+        Assert.Equal([WindowTransparencyLevel.None], WindowAppearance.Levels(ApplicationBackdrop.Solid, windows: true, windows11: true));
+    }
+
+    [Fact]
+    public void BackdropChoicesMatchThePersistedNamesAndSelectionIndices()
+    {
+        var choices = new SettingsViewModel(new()).Backdrops;
+        Assert.Equal(["Automatic", "Solid", "Mica"], choices);
+        Assert.Equal(Enum.GetNames<ApplicationBackdrop>(), choices);
     }
 
     [Theory]
-    [InlineData(ApplicationTheme.System, true)]
-    [InlineData(ApplicationTheme.Light, false)]
-    [InlineData(ApplicationTheme.Dark, false)]
-    public void AcrylicDefaultsToDarkOnlyForSystemTheme(ApplicationTheme preference, bool expected)
+    [InlineData(ApplicationBackdrop.Automatic, true)]
+    [InlineData(ApplicationBackdrop.Mica, true)]
+    [InlineData(ApplicationBackdrop.Solid, false)]
+    public void WindowsAndMenusRespectBothTransparencyPreferences(ApplicationBackdrop backdrop, bool expected)
     {
-        Assert.Equal(expected, WindowAppearance.UsesAcrylicDarkDefault(WindowTransparencyLevel.AcrylicBlur, preference));
-        Assert.False(WindowAppearance.UsesAcrylicDarkDefault(WindowTransparencyLevel.Mica, preference));
+        Assert.Equal(expected, WindowAppearance.AllowsEffects(backdrop, systemEnabled: true));
+        Assert.False(WindowAppearance.AllowsEffects(backdrop, systemEnabled: false));
+    }
+
+    [Fact]
+    public void RemovedBackdropDefaultsToAutomaticWithoutChangingTheme()
+    {
+        string path = Path.Combine(TestMediaFixture.NewFolder(), "settings.xml");
+        var store = new ApplicationSettingsStore(path);
+        store.Save(new(), theme: ApplicationTheme.Light, backdrop: ApplicationBackdrop.Mica);
+        var document = System.Xml.Linq.XDocument.Load(path);
+        document.Descendants("Backdrop").Single().Value = "Acrylic";
+        document.Save(path);
+
+        Assert.Equal(ApplicationBackdrop.Automatic, store.LoadBackdrop());
+        Assert.Equal(ApplicationTheme.Light, store.LoadTheme());
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.Save(new(), backdrop: (ApplicationBackdrop)3));
     }
 }

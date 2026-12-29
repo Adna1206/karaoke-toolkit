@@ -1,14 +1,32 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Styles.Resources>
+        <x:Double x:Key="CaptionTextSize">12</x:Double>
         <x:Double x:Key="SmallTextSize">12</x:Double>
-        <FontFamily x:Key="CaptionFontFamily">Segoe UI</FontFamily>
-        <x:Double x:Key="CaptionFontSize">12</x:Double>
+        <x:Double x:Key="BodyTextSize">14</x:Double>
+        <FontFamily x:Key="AppFontFamily">Segoe UI, $Default</FontFamily>
         <FontFamily x:Key="CodeFontFamily">Consolas, Menlo, monospace</FontFamily>
     </Styles.Resources>
 
-    <Style Selector="TextBlock.heading1, TextBlock.heading2, TextBlock.heading3">
+    <Style Selector="Window">
+        <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}"/>
+        <Setter Property="FontSize" Value="{DynamicResource BodyTextSize}"/>
+    </Style>
+    <Style Selector="MenuItem, TextBlock.windowCaption">
+        <Setter Property="TextBlock.FontFamily" Value="{DynamicResource AppFontFamily}"/>
+        <Setter Property="TextBlock.FontSize" Value="{DynamicResource CaptionTextSize}"/>
+        <Setter Property="TextBlock.FontWeight" Value="Normal"/>
+    </Style>
+    <Style Selector="TextBlock.heading1, TextBlock.heading2, TextBlock.heading3, TextBlock.strong, TextBlock.groupLabel">
         <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.groupLabel, TextBlock.detail, TextBlock.fieldNote">
+        <Setter Property="FontSize" Value="{DynamicResource SmallTextSize}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.groupLabel">
+        <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumHighBrush}"/>
+        <Setter Property="LetterSpacing" Value="0.5"/>
     </Style>
     <Style Selector="TextBlock.heading1">
         <Setter Property="FontSize" Value="24"/>

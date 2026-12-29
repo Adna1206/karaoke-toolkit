@@ -1,0 +1,36 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Fluent list and tree rows reserve their indicator space even when unselected.
+         Navigation templates draw their own rounded indicator inside PageLabel. -->
+    <Style Selector="ListBox:not(.sidebar):not(.operations) > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter,
+                     TreeViewItem:selected /template/ Border#PART_LayoutRoot,
+                     TreeViewItem:not(:selected) /template/ Border#PART_LayoutRoot">
+        <Setter Property="Border.BorderThickness" Value="3,0,0,0"/>
+        <Setter Property="Border.BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox:not(.sidebar):not(.operations) > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                     TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+        <Setter Property="Border.BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected, TreeViewItem:selected,
+                     ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="TextBlock.Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+    </Style>
+    <Style Selector="TabControl.sidebar > TabItem:pointerover /template/ Border#PageLabel,
+                     ListBoxItem:pointerover /template/ Border#PageLabel,
+                     ListBox:not(.sidebar):not(.operations) > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     TreeViewItem:pointerover /template/ Border#PART_LayoutRoot">
+        <Setter Property="Border.Background" Value="{DynamicResource RowHoverBrush}"/>
+    </Style>
+    <Style Selector="TabControl.sidebar > TabItem:selected /template/ Border#PageLabel,
+                     ListBoxItem:selected /template/ Border#PageLabel,
+                     ListBox:not(.sidebar):not(.operations) > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                     TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+        <Setter Property="Border.Background" Value="{DynamicResource RowSelectedBrush}"/>
+    </Style>
+    <Style Selector="TabControl.sidebar > TabItem:pressed /template/ Border#PageLabel,
+                     ListBoxItem:pressed /template/ Border#PageLabel,
+                     ListBox:not(.sidebar):not(.operations) > ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                     TreeViewItem:pressed /template/ Border#PART_LayoutRoot">
+        <Setter Property="Border.Background" Value="{DynamicResource RowPressedBrush}"/>
+    </Style>
+</Styles>

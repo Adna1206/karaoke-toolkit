@@ -29,8 +29,7 @@ vertical inset in dialogs and the main footer, and the 10-DIP gap between
 footer buttons.
 Use the shared `windowFooter` border style for the divider above bottom
 actions. Add the `dialog` class when the footer sits inside an inset dialog
-grid. Ordinary labels and controls inherit Fluent typography. Use the shared
-heading, small-text, caption and code styles for their respective roles.
+grid. Use the shared [typography and selection](#typography-and-selection) styles.
 Use `Shared.StatusBar` for footer messages with an icon. Bind `Message` and
 `Kind` to the current text and severity. Info is neutral. Processing and
 Success share a green surface with a play symbol and check mark respectively.
@@ -54,6 +53,65 @@ after focused controls have had a chance to handle the key. Escape uses the
 normal window close path, including any close guards.
 Use `Shared.PromptDialog` for short app-owned prompts. Native pickers use the
 platform's layout and a task-specific title.
+
+## Typography and selection
+
+Use `Shared/Typography.axaml` for text roles. Windows and captions share
+`AppFontFamily`, which prefers Segoe UI and falls back to the application's
+default font (Inter). Keep command examples in `CodeFontFamily`.
+
+| Role | Style | Size in DIPs |
+| --- | --- | --- |
+| Page, section and subsection titles | `heading1`, `heading2`, `heading3` | 24, 20, 16 semibold |
+| Labels, controls, sidebar items and form dropdowns | `BodyTextSize` | 14 regular |
+| Operation titles and other emphasised labels | `strong` | 14 semibold |
+| Sidebar group headings | `groupLabel` | 12 semibold |
+| Secondary descriptions and wrapping guidance | `detail`, `fieldNote` | 12 regular |
+| Status text | `SmallTextSize` | 12 regular |
+| Window captions, menu bar labels, submenu and context menu commands | `CaptionTextSize` | 12 regular |
+
+Inherit the body size from the window. Use `windowCaption` for custom title
+text. Check layouts at minimum window sizes and adjust row spacing or allow
+guidance to wrap before increasing window dimensions.
+
+Use the theme-aware secondary foreground once. Avoid applying additional
+opacity to descriptions. Keep status colours independent of secondary text.
+
+Define light-theme neutrals in `App.axaml`. Fluent's light `BaseHigh` sets
+the primary foreground. Use translucent brushes for secondary text, panels,
+rows and neutral buttons so the same colours work over Mica and Solid.
+Override button fills directly to keep the shared Fluent border colours intact.
+Leave accent and status colours independent of these fills.
+
+`Shared/Controls/RowSelection.axaml` shares neutral hover, pressed and selected
+fills across sidebar pages, operation rows, ordinary lists and preview trees.
+Use the accent for the 3-DIP selection ribbon. Keep table approval checkboxes
+independent of row selection. When upgrading Fluent, check the list content
+presenter and tree layout root in both themes.
+
+At startup, give the selected category programmatic focus so arrow keys work
+immediately. Use directional focus for keyboard transfers between lists.
+Keep the framework focus adorner available for keyboard navigation.
+
+## Popup backgrounds
+
+Use Fluent menu items, combo boxes, context menus and menu flyouts. On Windows,
+`Shared/Controls/PopupAppearance.cs` requests background Acrylic for their
+native popup hosts when the applied backdrop is Automatic or Mica and Windows
+allows transparency. Solid keeps windows and menus opaque. Applying the
+preference updates open menus too. The menu bar follows its window.
+Leave closed controls and tooltips on their normal Fluent styles.
+
+Only apply the shared `acrylicPopup` style while the host reports
+`AcrylicBlur`. The light and dark `PopupAcrylicTintBrush` resources in
+`App.axaml` tint the blurred background at 70% and 60% opacity respectively.
+Keep the opaque Fluent surface when
+blur is unavailable, including in overlay popups. A transparent host lets
+rounded corners show through and does not indicate blur support.
+
+When updating Fluent, verify the root content for each popup type in both
+themes. Menu and combo templates currently supply a border, while context
+menus and menu flyouts use their own presenter backgrounds.
 
 ## Button icons and processing colours
 
@@ -87,15 +145,29 @@ handler and controls when the button is enabled.
 Use `Shared.Processing.OperationButtons` with the shared progress view.
 Follow the [Windows progress guidelines](https://learn.microsoft.com/en-us/windows/win32/uxguide/progress-bars)
 when choosing Stop or Cancel. Explain what stopping preserves in the tooltip.
-Use the `processing` class for progress bars and buttons that start or
-resume work. The green palette follows the light or dark theme. Use neutral
+Use the accent for the home screen's Start button. It can open a preview or
+start work. Use the green `processing` class for progress bars, preview
+confirmation and Resume. The palette follows the light or dark theme. Use neutral
 buttons for Back, Cancel, Refresh, Pause and Stop so the action that starts
 or resumes processing stands out. Use red for destructive confirmations and
-the chosen accent for ordinary selections. Show Resume immediately on a pause request.
+the chosen accent for selection ribbons. Show Resume immediately on a pause request.
 Both main bars turn amber only after the worker pauses. They return to
 green on resume and use neutral fills for stopped, warning or failed runs.
 
 ## Shared form fields
+
+Focused editable fields keep a neutral frame. The bottom ribbon mirrors the
+Home sidebar indicator with a 3-DIP thickness, 6-DIP inset at each end and
+2-DIP corner radius. Keep the Fluent editing template, including its read-only and error
+states. When upgrading Fluent, verify the two border layers in
+`Shared/Controls/Fields.axaml` on ordinary, numeric and editable combo fields.
+Check that the caret and surrounding controls stay put when focus changes.
+
+For decorative leading icons, use `Path.fieldIcon` in `TextBox.InnerLeftContent`.
+Search and source path share a 15-DIP icon box and 10-DIP left inset.
+Use `Button.clearField` in `TextBox.InnerRightContent` for a 24-DIP clear
+target with a 4-DIP right inset. Use the shared Clear vector, give the button
+an accessible name and return focus to the editor after clearing.
 
 Use `KaraokeToolkit.App.Shared.Controls` for settings, recipe steps and preview
 forms. The field owns spacing, wrapping, help and the editor's accessible name.
@@ -133,9 +205,28 @@ class for its field cards. Use text headers for the direct `TabItem` children.
 Each header doubles as the page title. Set `Tag` on the first page of each
 group to show the group label. After the first page, a group label includes
 a theme-aware divider with 12 logical pixels of space above and below.
-The headings add no keyboard stops. Keep the direct-child selectors so nested
+Use `Border.sidebarDivider` beside the navigation column on Home and Settings.
+It sits outside the scroll viewer with a 16-DIP inset at each end.
+Keep headings and dividers out of hit testing. Set
+`TemplatedControl.IsTemplateFocusTarget` on the selectable row so keyboard
+focus excludes the heading. Keep the direct-child selectors so nested
 controls such as the accent picker retain their own tab templates. Give each
 page its own vertical scroll viewer to keep the sidebar and title available.
+
+For dynamic lists, use `ListBox.sidebar` with the group heading bound to
+the first row's `Tag`. The home screen uses `OperationSection` for label,
+icon and group heading. Show Quick access once above the first visible
+category of Favourites and Recipes. Hide it when both categories are empty.
+`ListBox.operations` shares the navigation row template and selection
+indicator. Both lists inherit the app's 8-DIP item radius. Separate operations
+with spacing alone. Keep the rounded row's 4-DIP side margins in all states.
+The [shared scroll inset](#vertical-scrolling) adds room for the scrollbar.
+Use the translucent `WorkspacePanelBrush` for the operation
+list and drop area over either the window material or its solid fallback.
+Keep text fields on the Fluent theme and apply placeholder
+contrast only once. Search filters existing desktop choices by
+name and short description. Keep full descriptions available for hover
+and accessibility help.
 
 | Group | Pages |
 | --- | --- |
@@ -210,23 +301,43 @@ The App store adds its XML entries inside Core's atomic save transaction, retain
 compatibility with existing settings files. The catalogues do not introduce
 another copy of defaults.
 Colour theme (System/Light/Dark), accent colour (System/Custom) and window
-backdrop (Automatic/Solid/Mica/Acrylic) are independent desktop preferences.
+backdrop (Automatic/Solid/Mica) are independent desktop preferences.
 Under **Settings → General → Appearance**, choose **Custom** and open the
 colour swatch to preview a new accent in both light and dark themes.
 Apply or OK saves it. Cancel or closing the window restores the last applied
 accent. Reset selects System for the accent. Processing, pause and error
 colours remain independent of the accent.
-On Windows 11, Automatic tries Mica, then Acrylic, then Solid. Automatic uses
-Solid elsewhere. Acrylic uses Dark with the System theme preference, and an
-explicit Light choice overrides it. Other materials use the saved theme.
-Explicit effects fall back to
-Solid when unavailable; other platforms currently use Solid. All open and newly
+Automatic requests Mica on Windows 11 and uses Solid elsewhere. Explicit Mica
+requests the material on Windows. Both fall back directly to Solid when
+Mica is unavailable. All backdrops respect the selected colour theme.
+Apply `MicaTintBrush` only when the window actually receives Mica. Its
+half-opacity white layer softens wallpaper colour in light mode. Dark Mica
+stays transparent. Check the composited window as well as brush values when
+comparing these surfaces with Solid.
+The same dropdown controls [popup backgrounds](#popup-backgrounds).
+Solid opts out of window and menu effects. Windows transparency preferences
+take precedence when opening a window or menu or applying the backdrop.
+Unrecognised saved backdrop names default to Automatic. All open and newly
 opened windows use the applied preference, including dialogs. The actual OS
 transparency level controls whether the background is transparent, with a themed
 opaque fallback for suppressed effects. Reset stages System and Automatic.
 Core validators remain authoritative; tests verify that displayed choices include
 the defaults and are accepted by those validators. Input metadata controls the
 source picker scope, not the detailed format validation performed by Core.
+
+## Vertical scrolling
+
+`Shared/Controls/Scrolling.axaml` handles Fluent lists and trees automatically.
+Use `Classes="scrollInset"` on standalone vertical scroll viewers for pages,
+sidebars and preview settings. Use `PromptDialog.ScrollDetails` for long dialog
+messages. Leave text editors, dropdowns and horizontal status scrolling to
+their own templates.
+
+Keep normal content margins. The viewport adds 4 DIPs for a thin vertical
+overlay and 16 DIPs when expanded, with a 100 ms transition matching Fluent.
+Fitting content in Auto mode, hidden or disabled bars and scrollbars with
+their own layout column need no extra space. `TableView` follows the animated
+viewport width for its header columns so they stay aligned with the rows.
 
 ## Activity and preview tables
 

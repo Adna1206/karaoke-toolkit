@@ -4,6 +4,16 @@
  x:Class="KaraokeToolkit.App.Features.Main.MainWindow" x:DataType="vm:MainViewModel"
  Classes="mainWindow" Icon="/Assets/karaoke-toolkit.ico" Title="{x:Static core:ApplicationInfo.Name}" Width="1000" Height="700" MinWidth="900" MinHeight="620">
  <Window.Styles>
+  <!-- Fluent already renders the placeholder at half opacity. -->
+  <Style Selector="TextBox">
+   <Setter Property="PlaceholderForeground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+  </Style>
+  <Style Selector="Rectangle#SourceDropTarget">
+   <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+   <Style Selector="^.dragOver">
+    <Setter Property="Stroke" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
+   </Style>
+  </Style>
   <Style Selector="Grid.neutralProgress ProgressBar.runProgress">
    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
    <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
@@ -12,13 +22,9 @@
    <Setter Property="Margin" Value="2,4"/>
    <Setter Property="CornerRadius" Value="4"/>
   </Style>
-  <Style Selector="Menu#MainMenu.titleBar > MenuItem">
-   <Setter Property="FontFamily" Value="{DynamicResource CaptionFontFamily}"/>
-   <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}"/>
-   <Setter Property="FontWeight" Value="Normal"/>
-  </Style>
  </Window.Styles>
  <Window.Resources>
+  <StreamGeometry x:Key="FolderOutline">M1,4 H9 L12,7 H23 V21 H1 Z</StreamGeometry>
   <ControlTheme x:Key="MainWindowDecorations" TargetType="chrome:WindowDrawnDecorations"
                 BasedOn="{StaticResource BlendedWindowDecorations}">
    <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleTextPanel">
@@ -34,8 +40,7 @@
    <StackPanel x:Name="TitleBarIdentity" IsVisible="False" Orientation="Horizontal" Spacing="8"
                Margin="24,0,12,0" Background="Transparent">
     <Image Source="/Assets/karaoke-toolkit.png" Width="20" Height="20" VerticalAlignment="Center"/>
-    <TextBlock Text="{x:Static core:ApplicationInfo.Name}" VerticalAlignment="Center"
-               FontFamily="{DynamicResource CaptionFontFamily}" FontSize="{DynamicResource CaptionFontSize}" FontWeight="Normal"/>
+    <TextBlock Text="{x:Static core:ApplicationInfo.Name}" Classes="windowCaption" VerticalAlignment="Center"/>
    </StackPanel>
    <Menu x:Name="MainMenu" Grid.ColumnSpan="3">
     <MenuItem Header="_File">
@@ -81,33 +86,52 @@
     <Image DockPanel.Dock="Left" Source="/Assets/karaoke-toolkit.png" Width="40" Height="40" Margin="0,0,12,0"/>
     <StackPanel VerticalAlignment="Center" Spacing="2">
      <TextBlock Text="{x:Static core:ApplicationInfo.Name}" Classes="heading1"/>
-     <TextBlock Text="Convert, validate and organise your karaoke collection." FontSize="{DynamicResource SmallTextSize}" Opacity="0.65"/>
+     <TextBlock Text="Convert, validate and organise your karaoke collection." Classes="detail"/>
     </StackPanel>
    </DockPanel>
   </Border>
   <Grid Grid.Row="2" x:Name="OperationWorkspace" RowDefinitions="*,Auto">
-  <vm:OperationPickerView Margin="24,20" x:Name="OperationPicker"
+  <vm:OperationPickerView x:Name="OperationPicker"
                           IsVisible="{Binding !ShowProgress, FallbackValue=True}">
    <vm:OperationPickerView.SourcePanel>
-    <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0" Padding="0,14,0,0">
-     <Grid>
-      <StackPanel Spacing="8" IsVisible="{Binding NeedsSource}">
-       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <TextBlock Text="{Binding SourceLabel}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-        <Button Grid.Column="1" Content="{x:Static shared:ButtonAction.Clear}" Command="{Binding ClearInputsCommand}" Padding="10,4"
-                AutomationProperties.Name="Clear selected files and folders"/>
-       </Grid>
-       <TextBox Text="{Binding FolderPath}" IsEnabled="{Binding CanChooseSource}" PlaceholderText="Choose a source or type a path…"
-                AutomationProperties.Name="{Binding SourceLabel}"/>
-       <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
-        <Button Content="{x:Static shared:ButtonAction.AddFolders}" Click="BrowseFolder_Click" IsEnabled="{Binding CanChooseSource}"/>
-        <Button Grid.Column="1" Content="{x:Static shared:ButtonAction.AddFiles}" Click="BrowseFiles_Click" IsEnabled="{Binding CanChooseFiles}"/>
-       </Grid>
-       <TextBlock Text="{Binding SourceSummary}" TextWrapping="Wrap" MaxHeight="36" FontSize="{DynamicResource SmallTextSize}" Opacity="0.65" ToolTip.Tip="{Binding SourceSummary}"/>
-      </StackPanel>
-      <TextBlock Text="{Binding SourceInstruction}" IsVisible="{Binding !NeedsSource}" TextWrapping="Wrap"/>
-     </Grid>
-    </Border>
+    <Grid>
+     <StackPanel Spacing="8" IsVisible="{Binding NeedsSource}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+       <TextBlock Text="{Binding SourceLabel}" Classes="heading3" VerticalAlignment="Center"/>
+       <Button Grid.Column="1" Content="{x:Static shared:ButtonAction.Clear}" Command="{Binding ClearInputsCommand}" Padding="10,4"
+               AutomationProperties.Name="Clear selected files and folders"/>
+      </Grid>
+      <Grid>
+       <Rectangle x:Name="SourceDropTarget" RadiusX="6" RadiusY="6"
+                  StrokeThickness="1" StrokeDashArray="5,4" Fill="{DynamicResource WorkspacePanelBrush}"/>
+       <StackPanel Margin="18,12" Spacing="8">
+        <Grid ColumnDefinitions="Auto,Auto,Auto" HorizontalAlignment="Center" ColumnSpacing="12">
+         <Path Data="{StaticResource FolderOutline}" Width="21" Height="17" Stretch="Uniform"
+               Stroke="{DynamicResource SystemControlForegroundBaseHighBrush}" StrokeThickness="1.5" VerticalAlignment="Center"/>
+         <TextBlock Grid.Column="1" Text="{Binding SourceSummary}" ToolTip.Tip="{Binding SourceSummary}" MaxWidth="420"
+                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Classes="strong"/>
+         <Button Grid.Column="2" Click="ViewInputs_Click" IsVisible="{Binding HasInputs}" IsEnabled="{Binding CanChooseSource}"
+                 AutomationProperties.Name="View selected files and folders" Background="Transparent" BorderThickness="0"
+                 MinHeight="0" Padding="4,1">
+          <TextBlock Text="View…" TextDecorations="Underline"/>
+         </Button>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+         <Button Content="{x:Static shared:ButtonAction.AddFolders}" Click="BrowseFolder_Click" IsEnabled="{Binding CanChooseSource}"/>
+         <Button Content="{x:Static shared:ButtonAction.AddFiles}" Click="BrowseFiles_Click" IsEnabled="{Binding CanChooseFiles}"/>
+        </StackPanel>
+       </StackPanel>
+      </Grid>
+      <TextBox Text="{Binding SourcePath, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanChooseSource}"
+               PlaceholderText="{Binding PathHint}"
+               AutomationProperties.Name="{Binding SourceLabel}">
+       <TextBox.InnerLeftContent>
+        <Path Classes="fieldIcon" Data="{StaticResource FolderOutline}"/>
+       </TextBox.InnerLeftContent>
+      </TextBox>
+     </StackPanel>
+     <TextBlock Text="{Binding SourceInstruction}" IsVisible="{Binding !NeedsSource}" TextWrapping="Wrap"/>
+    </Grid>
    </vm:OperationPickerView.SourcePanel>
   </vm:OperationPickerView>
   <Grid Margin="24,16" IsVisible="{Binding ShowProgress, FallbackValue=False}" Classes.neutralProgress="{Binding ShowNeutralProgress}">

@@ -40,17 +40,17 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     private readonly SharedSettingsStore? sharedProfile;
     public IReadOnlyList<OperationSectionViewModel> OperationSections { get; }
     public IReadOnlyList<OperationSectionViewModel> VisibleSections => OperationSections.Where(section => section.IsVisible).ToArray();
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(VisibleOperations)), NotifyPropertyChangedFor(nameof(SelectedSectionTitle))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedSectionTitle))]
     public partial OperationSectionViewModel? SelectedSection { get; set; }
-    public IReadOnlyList<ActionChoice> VisibleOperations => SelectedSection?.Operations ?? [];
-    public string SelectedSectionTitle => SelectedSection?.Header ?? "Choose an operation";
+    public IReadOnlyList<ActionChoice> VisibleOperations => searchResults ?? SelectedSection?.Operations ?? [];
+    public string SelectedSectionTitle => IsSearching ? "Search results" : SelectedSection?.Header ?? "Choose an operation";
     public bool NeedsSource => SelectedOperation?.Definition.AllowsMultipleSources == true;
-    public bool CanClearInputs => CanEdit && !string.IsNullOrWhiteSpace(FolderPath);
+    public bool CanClearInputs => CanEdit && HasInputs;
     public string SourceInstruction => SelectedOperation?.Definition.Inputs switch
     {
         OperationInputKind.SingleDisc => "Click Start to choose a drive, tracks and output folder.",
         OperationInputKind.SingleManifest => "Click Start to choose a damaged batch manifest to restore.",
-        _ => ""
+        _ => "Select an operation to choose its inputs."
     };
     public IReadOnlyList<ActionChoice> FavouriteOperations => Operations.Concat(RecipeChoices).Where(operation => operation.Available && operation.IsFavourite &&
         (!operation.IsRip || Options.ExperimentalDiscRipping)).ToArray();
@@ -58,8 +58,25 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     private string[] selectedInputs = [];
     private bool settingInputs;
     private IReadOnlyList<ConversionRetry> retryRequests = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SourceSummary))]
-    public partial string InputSummary { get; set; } = "Drop files or folders here, or use Add Folders / Add Files.";
+    public bool HasInputs => !string.IsNullOrWhiteSpace(FolderPath);
+    public string InputSummary { get; private set; } = "";
+    public string SourcePath
+    {
+        get => selectedInputs.Length > 1 ? "" : FolderPath;
+        set
+        {
+            // A paste can match the first path even though the multi-selection editor is blank.
+            if (selectedInputs.Length > 1 && value == FolderPath)
+                UseInputs([value]);
+            else
+                FolderPath = value;
+        }
+    }
+    public string PathHint => selectedInputs.Length > 1
+        ? "Enter or paste a path to replace the selected inputs…"
+        : SelectedOperation?.Definition.Inputs == OperationInputKind.Folders
+            ? "Enter or paste a folder path…"
+            : "Enter or paste a file or folder path…";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasReport)), NotifyPropertyChangedFor(nameof(CanViewReport))]
     public partial CompletionReport? LastReport
     {
@@ -94,24 +111,23 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             : SelectedOperation is { IsOrganizer: true } or { IsFlatten: true } or { IsTrackGrouping: true } or { IsDiscGrouping: true } or { IsAudioAdjustment: true }
             ? paths.Select(p => Path.TrimEndingDirectorySeparator(SharedStorage.FullPath(p))).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).ToArray()
             : InputSelection.Normalize(paths, allowKma: suggestOperation || SelectedOperation?.Action == Action.KmaToMp3G);
-        if (normalized.Length == 0 || normalized.Any(p => !File.Exists(p) && !Directory.Exists(p)))
-            throw new ArgumentException("Select existing files or folders.");
+        if (normalized.Length == 0) throw new ArgumentException("Select existing files or folders.");
+        int folders = 0;
+        foreach (var path in normalized)
+        {
+            if (File.Exists(path)) continue;
+            if (!Directory.Exists(path)) throw new ArgumentException("Select existing files or folders.");
+            folders++;
+        }
         if ((!suggestOperation || SelectedOperation?.Definition.Inputs == OperationInputKind.Folders) &&
             GetSourceError(normalized) is { } error)
             throw new ArgumentException(error);
-        settingInputs = true;
-        try
-        {
-            FolderPath = normalized[0];
-            selectedInputs = normalized;
-        }
-        finally { settingInputs = false; }
-        InputSummary = normalized.Length == 1 ? "Selected: " + normalized[0] : normalized.Length + " selected inputs: " + string.Join("; ", normalized.Select(Path.GetFileName));
-        var extensions = normalized.Where(File.Exists).Select(p => Path.GetExtension(p).ToLowerInvariant()).Distinct().ToArray();
-        if (suggestOperation && SelectedOperation is not { IsOrganizer: true } and not { IsFlatten: true } and not { IsRecipe: true } and
+        UseInputs(normalized, folders);
+        if (suggestOperation && folders == 0 && SelectedOperation is not { IsOrganizer: true } and not { IsFlatten: true } and not { IsRecipe: true } and
             not { IsTagging: true } and not { IsTrackGrouping: true } and not { IsDiscGrouping: true } and
-            not { IsFilenameRename: true } and not { IsAudioAdjustment: true } && normalized.All(File.Exists))
+            not { IsFilenameRename: true } and not { IsAudioAdjustment: true })
         {
+            var extensions = normalized.Select(p => Path.GetExtension(p).ToLowerInvariant()).Distinct().ToArray();
             if (extensions.All(e => e == ".zip") && SelectedOperation?.Action != Action.RepackZip)
                 SelectedOperation = Operations.First(x => x.Action == Action.ZipToAudioG);
             else if (extensions.All(e => e == ".bin"))
@@ -123,9 +139,41 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             else if (extensions.All(e => e is not (".zip" or ".bin")))
                 SelectedOperation = Operations.First(x => x.Action == Action.AudioGToZip);
         }
-        ValidateCommand.NotifyCanExecuteChanged();
+    }
+
+    private void UseInputs(string[] paths, int? folderCount = null)
+    {
+        selectedInputs = paths;
+        settingInputs = true;
+        try { FolderPath = paths.FirstOrDefault() ?? ""; }
+        finally { settingInputs = false; }
+        int folders = folderCount ?? paths.Count(Directory.Exists);
+        int files = paths.Length - folders;
+        string folderLabel = folders == 1 ? "1 folder" : $"{folders:N0} folders";
+        string fileLabel = files == 1 ? "1 file" : $"{files:N0} files";
+        InputSummary = paths.Length == 0 ? "" :
+            (folders == 0 ? fileLabel : files == 0 ? folderLabel : $"{folderLabel} and {fileLabel}") + " selected";
+        NotifyInputsChanged();
+    }
+
+    internal void RemoveInputs(IEnumerable<string> removed)
+    {
+        if (IsBusy || !HasInputs) return;
+        var remaining = CurrentInputs.Except(removed, StringComparer.Ordinal).ToArray();
+        if (remaining.Length != CurrentInputs.Length) UseInputs(remaining);
+    }
+
+    private void NotifyInputsChanged()
+    {
+        OnPropertyChanged(nameof(HasInputs));
+        OnPropertyChanged(nameof(InputSummary));
+        OnPropertyChanged(nameof(SourcePath));
+        OnPropertyChanged(nameof(PathHint));
+        OnPropertyChanged(nameof(SourceSummary));
+        OnPropertyChanged(nameof(FooterStatusMessage));
         OnPropertyChanged(nameof(CanClearInputs));
         ClearInputsCommand.NotifyCanExecuteChanged();
+        ValidateCommand.NotifyCanExecuteChanged();
         StartCommand.NotifyCanExecuteChanged();
     }
     public void AddInputs(IEnumerable<string> paths)
@@ -153,15 +201,20 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     }
 
     [RelayCommand(CanExecute = nameof(CanClearInputs))]
-    private void ClearInputs()
-    {
-        selectedInputs = [];
-        FolderPath = "";
-        InputSummary = "Drop files or folders here, or use Add Folders / Add Files.";
-    }
+    private void ClearInputs() => UseInputs([]);
 
     partial void OnSelectedSectionChanged(OperationSectionViewModel? value)
     {
+        if (value != null && IsSearching)
+        {
+            // Choosing a category explicitly supersedes the pre-search selection.
+            previousSection = value;
+            previousOperationId = SelectedOperation?.Id;
+            OperationSearch = "";
+            return;
+        }
+        // A ListBox ignores a selection that isn't in its current items yet.
+        OnPropertyChanged(nameof(VisibleOperations));
         if (value != null && !value.Operations.Contains(SelectedOperation))
             SelectedOperation = value.Operations.FirstOrDefault();
     }
@@ -170,16 +223,29 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     {
         // Keep favourite navigation when it contains the selection; external input routing
         // and recovery can otherwise select an operation from a different category.
-        if (value != null && SelectedSection?.Operations.Contains(value) != true)
+        if (value != null && IsSearching && !VisibleOperations.Contains(value))
+        {
+            previousSection = null;
+            previousOperationId = value.Id;
+            OperationSearch = "";
+        }
+        if (value != null && !IsSearching && SelectedSection?.Operations.Contains(value) != true)
             SelectedSection = OperationSections.FirstOrDefault(section => section.Section == value.Section && section.IsVisible);
         OnPropertyChanged(nameof(NeedsSource));
         OnPropertyChanged(nameof(SourceInstruction));
         OnPropertyChanged(nameof(SourceLabel));
+        OnPropertyChanged(nameof(PathHint));
+        OnPropertyChanged(nameof(FooterStatusMessage));
     }
 
     private void RefreshNavigation()
     {
         OnPropertyChanged(nameof(VisibleSections));
+        if (IsSearching)
+        {
+            UpdateSearchResults();
+            return;
+        }
         OnPropertyChanged(nameof(VisibleOperations));
         if (SelectedSection?.IsVisible != true)
             SelectedSection = OperationSections.FirstOrDefault(section => section.IsVisible && section.Section == SelectedOperation?.Section)
@@ -192,15 +258,14 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         if (!settingInputs)
         {
             selectedInputs = [];
-            InputSummary = string.IsNullOrWhiteSpace(value) ? "Drop files or folders here, or use Add Folders / Add Files." : "Typed input: " + value;
+            InputSummary = HasInputs ? "1 source selected" : "";
+            NotifyInputsChanged();
         }
-        ValidateCommand.NotifyCanExecuteChanged();
-        OnPropertyChanged(nameof(CanClearInputs));
-        ClearInputsCommand.NotifyCanExecuteChanged();
     }
     partial void OnIsBusyChanged(bool value)
     {
         if (value) StatusOutcome = RunStatus.Neutral;
+        OnPropertyChanged(nameof(FooterStatusMessage));
         RunDiscRipCommand.NotifyCanExecuteChanged();
         ValidateCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanRetry));
@@ -254,7 +319,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     public int OptionsTabIndex { get; private set; }
     public IReadOnlyList<ActionChoice> Operations { get; } = OperationDefinitions.Desktop.Select(definition => new ActionChoice(definition)).ToArray();
     public RunActivity ActivityLog => RunProgress.ActivityLog;
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [ObservableProperty]
     public partial string FolderPath { get; set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ActionDescription)), NotifyPropertyChangedFor(nameof(CanChooseSource)), NotifyPropertyChangedFor(nameof(CanChooseFiles)), NotifyPropertyChangedFor(nameof(SourceSummary)), NotifyCanExecuteChangedFor(nameof(StartCommand))]
     public partial ActionChoice? SelectedOperation
@@ -265,8 +330,8 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
     public string SourceLabel => SelectedOperation?.Definition.Inputs == OperationInputKind.Folders ? "Source folders" : "Source files or folders";
     public string SourceSummary => string.IsNullOrWhiteSpace(FolderPath)
         ? SelectedOperation?.Definition.Inputs == OperationInputKind.Folders
-            ? "Select one or more folders, or type a folder path."
-            : "Select one or more files or folders, or type a path."
+            ? "Drop folders here"
+            : "Drop files and folders here"
         : GetSourceError(CurrentInputs) ?? InputSummary;
 
     private string? GetSourceError(IEnumerable<string> inputs)
@@ -304,14 +369,16 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         get; set;
     }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FooterStatusMessage))]
-    public partial string Status { get; set; } = "Choose an operation and its inputs, then click Start.";
+    public partial string Status { get; set; } = HomePrompt;
+    private const string HomePrompt = "Choose an operation and its inputs, then click Start.";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FooterStatusKind), nameof(ShowNeutralProgress))]
     public partial RunStatus StatusOutcome { get; set; }
     public bool ShowNeutralProgress => RunProgress.IsActive ? CancelRequested : StatusOutcome != RunStatus.Success;
     public bool IsPaused => RunProgress.IsPaused;
     public bool ShowOperationButtons => !ShowProgress || RunProgress.IsActive;
     public bool ShowFooterProgress => ShowRecoveryCheckProgress || RunProgress.ShowPreparation;
-    public string FooterStatusMessage => ShowRecoveryCheckProgress ? "Checking for interrupted runs…" : RunProgress.PauseMessage ?? Status;
+    public string FooterStatusMessage => ShowRecoveryCheckProgress ? "Checking for interrupted runs…" :
+        RunProgress.PauseMessage ?? (Status == HomePrompt && CanStart ? $"Ready — {SelectedOperation!.Label}" : Status);
     public StatusKind FooterStatusKind => ShowRecoveryCheckProgress ? StatusKind.Info :
         RunProgress.CanResume ? StatusKind.Paused : StatusOutcome switch
     {
@@ -327,7 +394,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         if (!value)
         {
             StatusOutcome = RunStatus.Neutral;
-            Status = "Choose an operation and its inputs, then click Start.";
+            Status = HomePrompt;
         }
     }
     public string RunTitle => RunProgress.Title;

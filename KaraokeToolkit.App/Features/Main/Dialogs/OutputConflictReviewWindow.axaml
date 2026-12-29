@@ -28,7 +28,7 @@
             <CheckBox Content="Replace" IsChecked="{Binding Replace}" VerticalAlignment="Top"
                       AutomationProperties.Name="{Binding ReplaceLabel}"/>
             <StackPanel Grid.Column="1" Spacing="4">
-              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" ToolTip.Tip="{Binding Source}"/>
+              <TextBlock Text="{Binding Name}" Classes="strong" TextWrapping="Wrap" ToolTip.Tip="{Binding Source}"/>
               <TextBlock Text="{Binding ExistingOutputs}" TextWrapping="Wrap" Opacity="0.8"/>
             </StackPanel>
           </Grid>

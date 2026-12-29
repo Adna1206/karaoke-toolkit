@@ -33,7 +33,7 @@ public partial class MainViewModel
             {
                 string summary = $"{recipe.Steps.Count} {(recipe.Steps.Count == 1 ? "step" : "steps")}: " + string.Join(" → ", recipe.Steps.Select(step => OperationDefinitions.All.Single(operation => operation.Id == step.OperationId).Label));
                 var first = RecipeOperations.Get(recipe.Steps[0].OperationId);
-                var definition = new OperationDefinition("Recipe:" + recipe.Id.ToString("D"), null, recipe.Name, summary,
+                var definition = new OperationDefinition("Recipe:" + recipe.Id.ToString("D"), null, recipe.Name, "Experimental · " + summary,
                     summary + ". Uses this recipe's saved settings. Experimental: completed changes remain if a later step fails.",
                     OperationSection.Recipes, first.Inputs == RecipeInputKind.Folders ? OperationInputKind.Folders : OperationInputKind.FilesAndFolders, true);
                 var choice = new ActionChoice(definition, recipe) { IsFavourite = favouriteIds.Contains(definition.Id) };
@@ -46,7 +46,7 @@ public partial class MainViewModel
             }).ToArray();
             OnPropertyChanged(nameof(RecipeChoices));
             OnPropertyChanged(nameof(FavouriteOperations));
-            if (selectedId != null)
+            if (selectedId != null && !IsSearching)
                 SelectedOperation = RecipeChoices.FirstOrDefault(choice => choice.Recipe!.Id == selectedId)
                     ?? Operations.First(operation => operation.Available);
             RefreshNavigation();
@@ -74,10 +74,7 @@ public partial class MainViewModel
         if (IsBusy) return;
         RecipeOperations.Validate(recipe);
         var launchInputs = inputs.ToArray();
-        settingInputs = true;
-        try { FolderPath = launchInputs.FirstOrDefault() ?? ""; selectedInputs = launchInputs; }
-        finally { settingInputs = false; }
-        InputSummary = string.Join("; ", launchInputs);
+        UseInputs(launchInputs);
         var run = BeginRun((job == null ? "Recipe — " : "Recovery — ") + recipe.Name,
             job == null ? "Starting recipe…" : "Checking interrupted recipe…", isIndeterminate: job != null);
         IsRecoveryMode = job != null;

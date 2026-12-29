@@ -1,5 +1,11 @@
+using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Data;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using KaraokeToolkit.App.Shared.Previews;
 
 namespace KaraokeToolkit.App.Shared;
@@ -21,5 +27,22 @@ public sealed partial class TableView : UserControl
     public PreviewSelection? Selection { get => GetValue(SelectionProperty); set => SetValue(SelectionProperty, value); }
     public bool ReserveSelectionSpace { get => GetValue(ReserveSelectionSpaceProperty); set => SetValue(ReserveSelectionSpaceProperty, value); }
 
+    private IDisposable? headerWidth;
+
     public TableView() => InitializeComponent();
+
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        // Match both the animated overlay inset and the permanent column when auto-hide is off.
+        if (Rows?.GetVisualDescendants().OfType<ScrollContentPresenter>().FirstOrDefault() is { } viewport)
+            headerWidth = HeaderColumns.Bind(WidthProperty, new Binding("Bounds.Width") { Source = viewport });
+    }
+
+    protected override void OnUnloaded(RoutedEventArgs e)
+    {
+        headerWidth?.Dispose();
+        headerWidth = null;
+        base.OnUnloaded(e);
+    }
 }

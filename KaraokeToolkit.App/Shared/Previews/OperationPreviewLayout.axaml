@@ -9,7 +9,7 @@
         <ColumnDefinition Width="{Binding #Layout.SettingsWidth}"/>
         <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
         <ContentPresenter Margin="0,0,8,0" Content="{Binding #Layout.SettingsContent}"/>
       </ScrollViewer>
       <Grid Grid.Column="1">

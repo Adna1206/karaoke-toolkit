@@ -25,11 +25,7 @@ internal static class OutputConflictDialog
                 Children =
                 {
                     PromptDialog.Message("Skip keeps the existing output and its source. Replace overwrites this output group."),
-                    new ScrollViewer
-                    {
-                        MaxHeight = 220,
-                        Content = PromptDialog.Message(string.Join("\n", conflict.ExistingFiles))
-                    }
+                    PromptDialog.ScrollDetails(PromptDialog.Message(string.Join("\n", conflict.ExistingFiles)))
                 }
             };
             var dialog = PromptDialog.Create("Replace existing files?", body, 570, DialogArtwork.Warning, true,

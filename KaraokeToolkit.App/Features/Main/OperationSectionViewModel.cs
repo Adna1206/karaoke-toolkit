@@ -11,6 +11,9 @@ public class OperationSectionViewModel : ObservableObject
     private readonly MainViewModel owner;
     public OperationSection Section { get; }
     public string Header => Section.Header;
+    public string? GroupHeading => Section == OperationSection.Recipes && owner.FavouriteOperations.Count == 0
+        ? OperationSection.Favourites.GroupHeading : Section.GroupHeading;
+    public Avalonia.Media.Geometry Icon => Avalonia.Media.Geometry.Parse(Section.Icon);
     private readonly IReadOnlyList<ActionChoice> operations;
     public IReadOnlyList<ActionChoice> Operations => Section == OperationSection.Favourites ? owner.FavouriteOperations
         : Section == OperationSection.Recipes ? owner.RecipeChoices
@@ -25,6 +28,8 @@ public class OperationSectionViewModel : ObservableObject
 
     private void OnOwnerChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainViewModel.FavouriteOperations) && Section == OperationSection.Recipes)
+            OnPropertyChanged(nameof(GroupHeading));
         if (e.PropertyName == nameof(MainViewModel.FavouriteOperations) && Section == OperationSection.Favourites)
         {
             OnPropertyChanged(nameof(Operations));

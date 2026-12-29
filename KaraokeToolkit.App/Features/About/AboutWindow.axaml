@@ -14,23 +14,23 @@
     </Grid>
     <TabControl Grid.Row="1">
       <TabItem Header="About">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="0,20,0,0" Spacing="18">
             <TextBlock Text="Convert, validate and organise your karaoke collection." Classes="heading2" TextWrapping="Wrap"/>
             <TextBlock Text="Inspired by MP3+G Toolz." TextWrapping="Wrap"/>
             <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0" Padding="0,18,0,0">
               <StackPanel Spacing="5">
-                <TextBlock Text="Created by" Opacity="0.65" FontSize="{DynamicResource SmallTextSize}"/>
+                <TextBlock Text="Created by" Classes="detail"/>
                 <TextBlock Text="André Almeida (ADNA)" Classes="heading3" TextWrapping="Wrap"/>
                 <TextBlock Text="Copyright © 2026 · GPL-3.0-or-later" TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}"/>
-                <TextBlock Text="Provided without warranty. See Application licence for terms." TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
+                <TextBlock Text="Provided without warranty. See Application licence for terms." TextWrapping="Wrap" Classes="detail"/>
               </StackPanel>
             </Border>
             <StackPanel Spacing="8">
-              <TextBlock Text="Built with" FontWeight="SemiBold"/>
+              <TextBlock Text="Built with" Classes="strong"/>
               <TextBlock Text="Avalonia · Community Toolkit · Inter&#10;FFMpegCore · SharpCompress · TagLibSharp · SkiaSharp · HarfBuzzSharp" TextWrapping="Wrap" Opacity="0.8"/>
-              <TextBlock Text="FFmpeg provides audio and video processing. cdrdao provides disc reading." TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
-              <TextBlock Text="Velopack provides installation and update support." TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.8"/>
+              <TextBlock Text="FFmpeg provides audio and video processing. cdrdao provides disc reading." TextWrapping="Wrap" Classes="detail"/>
+              <TextBlock Text="Velopack provides installation and update support." TextWrapping="Wrap" Classes="detail"/>
             </StackPanel>
           </StackPanel>
         </ScrollViewer>

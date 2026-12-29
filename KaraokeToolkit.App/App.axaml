@@ -21,6 +21,15 @@
             <SolidColorBrush x:Key="AccentContentBrush" Color="White"/>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="MicaTintBrush" Color="#80FFFFFF"/>
+                    <SolidColorBrush x:Key="PopupAcrylicTintBrush" Color="#B3F2F2F2"/>
+                    <SolidColorBrush x:Key="WorkspacePanelBrush" Color="#05000000"/>
+                    <SolidColorBrush x:Key="RowHoverBrush" Color="#08000000"/>
+                    <SolidColorBrush x:Key="RowPressedBrush" Color="#19000000"/>
+                    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#A3000000"/>
+                    <SolidColorBrush x:Key="RowSelectedBrush" Color="#10000000"/>
+                    <SolidColorBrush x:Key="ButtonBackground" Color="#1A000000"/>
+                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#14000000"/>
                     <SolidColorBrush x:Key="ProcessingBrush" Color="#107747"/>
                     <SolidColorBrush x:Key="ProcessingTrackBrush" Color="#DDEDE4"/>
                     <SolidColorBrush x:Key="ProcessingTextBrush" Color="White"/>
@@ -30,6 +39,13 @@
                     <SolidColorBrush x:Key="PausedTrackBrush" Color="#FFF0D2"/>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="MicaTintBrush" Color="Transparent"/>
+                    <SolidColorBrush x:Key="PopupAcrylicTintBrush" Color="#992B2B2B"/>
+                    <SolidColorBrush x:Key="WorkspacePanelBrush" Color="#12FFFFFF"/>
+                    <SolidColorBrush x:Key="RowHoverBrush" Color="#0FFFFFFF"/>
+                    <SolidColorBrush x:Key="RowPressedBrush" Color="#29FFFFFF"/>
+                    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#B3FFFFFF"/>
+                    <SolidColorBrush x:Key="RowSelectedBrush" Color="#1FFFFFFF"/>
                     <SolidColorBrush x:Key="ProcessingBrush" Color="#60D89C"/>
                     <SolidColorBrush x:Key="ProcessingTrackBrush" Color="#203D31"/>
                     <SolidColorBrush x:Key="ProcessingTextBrush" Color="#08291B"/>
@@ -50,8 +66,8 @@
                     </Setter>
                 </Style>
                 <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleTextPanel TextBlock">
-                    <Setter Property="FontFamily" Value="{DynamicResource CaptionFontFamily}"/>
-                    <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}"/>
+                    <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}"/>
+                    <Setter Property="FontSize" Value="{DynamicResource CaptionTextSize}"/>
                     <Setter Property="Margin" Value="36,0,0,0"/>
                 </Style>
                 <Style Selector="^:not(:fullscreen) /template/ Button#PART_FullScreenButton">
@@ -64,7 +80,7 @@
     <Application.Styles>
         <FluentTheme>
             <FluentTheme.Palettes>
-                <ColorPaletteResources x:Key="Light"/>
+                <ColorPaletteResources x:Key="Light" BaseHigh="#1A1A1A"/>
                 <ColorPaletteResources x:Key="Dark"/>
             </FluentTheme.Palettes>
         </FluentTheme>
@@ -72,6 +88,11 @@
         <StyleInclude Source="avares://KaraokeToolkit.App/Shared/Typography.axaml"/>
         <StyleInclude Source="avares://KaraokeToolkit.App/Shared/Controls/Fields.axaml"/>
         <StyleInclude Source="avares://KaraokeToolkit.App/Shared/Controls/Sidebar.axaml"/>
+        <StyleInclude Source="avares://KaraokeToolkit.App/Shared/Controls/Scrolling.axaml"/>
+        <StyleInclude Source="avares://KaraokeToolkit.App/Shared/Controls/RowSelection.axaml"/>
+        <Style Selector="Border.acrylicPopup, ContextMenu.acrylicPopup, MenuFlyoutPresenter.acrylicPopup">
+            <Setter Property="Border.Background" Value="{DynamicResource PopupAcrylicTintBrush}"/>
+        </Style>
         <!-- Keep fractional offsets when the icon and its inner Viewbox are centred. -->
         <Style Selector="PathIcon">
             <Setter Property="VerticalAlignment" Value="Center"/>

@@ -15,7 +15,7 @@
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Karaoke Toolkit</Product>
-    <Copyright>Copyright © 2026 André Almeida (ADNA)</Copyright>
+    <Copyright>Copyright © 2027 André Almeida (ADNA)</Copyright>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
   </PropertyGroup>
 </Project>
