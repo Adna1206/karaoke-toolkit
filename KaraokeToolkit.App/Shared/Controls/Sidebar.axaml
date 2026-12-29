@@ -1,4 +1,33 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Styles.Resources>
+        <ControlTheme x:Key="NavigationRow" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Template">
+                <ControlTemplate TargetType="ListBoxItem">
+                    <StackPanel>
+                        <ContentControl Classes="sidebarHeading" Content="{TemplateBinding Tag}"
+                                        IsVisible="{Binding !!Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <Border Name="PageLabel" CornerRadius="{TemplateBinding CornerRadius}"
+                                TemplatedControl.IsTemplateFocusTarget="True">
+                            <Grid>
+                                <Border HorizontalAlignment="Left" Width="3" CornerRadius="2" Margin="0,6"
+                                        Background="{DynamicResource SystemControlHighlightAccentBrush}" IsVisible="{TemplateBinding IsSelected}"/>
+                                <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalContentAlignment="Stretch"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </Styles.Resources>
+    <Style Selector="Border.sidebarDivider">
+        <Setter Property="Width" Value="1"/>
+        <Setter Property="Margin" Value="0,16"/>
+        <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
     <Style Selector="TabControl.sidebar">
         <Setter Property="ItemsPanel">
             <ItemsPanelTemplate>
@@ -7,11 +36,12 @@
         </Setter>
         <Setter Property="Template">
             <ControlTemplate TargetType="TabControl">
-                <Grid ColumnDefinitions="170,*" ColumnSpacing="18">
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <Grid ColumnDefinitions="170,Auto,*">
+                    <ScrollViewer Classes="scrollInset" HorizontalScrollBarVisibility="Disabled">
                         <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" Margin="0,0,10,0"/>
                     </ScrollViewer>
-                    <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="14">
+                    <Border Grid.Column="1" Classes="sidebarDivider"/>
+                    <Grid Grid.Column="2" Margin="17,0,0,0" RowDefinitions="Auto,*" RowSpacing="14">
                         <TextBlock Classes="heading2" Text="{Binding ((TabItem)SelectedItem).Header, RelativeSource={RelativeSource TemplatedParent}}"/>
                         <ContentPresenter Grid.Row="1" Name="PART_SelectedContentHost"
                                           Content="{TemplateBinding SelectedContent}" HorizontalContentAlignment="Stretch"
@@ -21,41 +51,59 @@
             </ControlTemplate>
         </Setter>
     </Style>
+    <!-- Tab headings and dynamically populated list headings share the same inset and type. -->
+    <Style Selector="ContentControl.sidebarHeading">
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="Margin" Value="12,0,12,4"/>
+        <Setter Property="Template">
+            <ControlTemplate TargetType="ContentControl">
+                <StackPanel>
+                    <Border Name="GroupDivider" Height="1" Margin="0,12"
+                            Background="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
+                    <TextBlock Text="{TemplateBinding Content}" Classes="groupLabel" TextWrapping="Wrap"/>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
     <Style Selector="TabControl.sidebar > TabItem">
         <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="FontSize" Value="{DynamicResource BodyTextSize}"/>
         <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
         <Setter Property="Template">
             <ControlTemplate TargetType="TabItem">
                 <StackPanel>
-                    <StackPanel IsVisible="{Binding !!Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                IsHitTestVisible="False" Margin="12,0,12,4">
-                        <Border Name="GroupDivider" Height="1" Margin="0,12"
-                                Background="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
-                        <TextBlock Text="{TemplateBinding Tag}" FontSize="{DynamicResource SmallTextSize}"
-                                   FontWeight="SemiBold" LetterSpacing="0.5" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumHighBrush}"/>
-                    </StackPanel>
-                    <Border Name="PageLabel" CornerRadius="6" Margin="0,1">
+                    <ContentControl Classes="sidebarHeading" Content="{TemplateBinding Tag}"
+                                    IsVisible="{Binding !!Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                    <Border Name="PageLabel" CornerRadius="6" Margin="0,1" TemplatedControl.IsTemplateFocusTarget="True">
                         <Grid>
                             <Border Name="Indicator" HorizontalAlignment="Left" Width="3" Height="18" CornerRadius="2"
                                     Background="{DynamicResource SystemControlHighlightAccentBrush}" IsVisible="{TemplateBinding IsSelected}"/>
-                            <TextBlock Text="{TemplateBinding Header}" FontSize="14" FontWeight="Normal" Margin="12,5" TextWrapping="Wrap"/>
+                            <TextBlock Text="{TemplateBinding Header}" FontWeight="Normal" Margin="12,3" TextWrapping="Wrap"/>
                         </Grid>
                     </Border>
                 </StackPanel>
             </ControlTemplate>
         </Setter>
     </Style>
-    <Style Selector="TabControl.sidebar > TabItem /template/ Border#PageLabel">
+    <Style Selector="ListBox.sidebar">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ListBox.sidebar, ListBox.operations">
+        <Setter Property="ItemContainerTheme" Value="{StaticResource NavigationRow}"/>
+    </Style>
+    <Style Selector="ListBox.operations > ListBoxItem /template/ Border#PageLabel">
+        <Setter Property="Margin" Value="4,2"/>
+    </Style>
+    <Style Selector="TabControl.sidebar > TabItem /template/ Border#PageLabel,
+                     ListBox.sidebar > ListBoxItem /template/ Border#PageLabel,
+                     ListBox.operations > ListBoxItem /template/ Border#PageLabel">
         <Setter Property="Background" Value="Transparent"/>
     </Style>
-    <Style Selector="TabControl.sidebar > TabItem:pointerover /template/ Border#PageLabel">
-        <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
-    </Style>
-    <Style Selector="TabControl.sidebar > TabItem:selected /template/ Border#PageLabel">
-        <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListMediumBrush}"/>
-    </Style>
-    <Style Selector="TabControl.sidebar > TabItem:nth-child(1) /template/ Border#GroupDivider">
+    <Style Selector="TabControl.sidebar > TabItem:nth-child(1) /template/ ContentControl.sidebarHeading /template/ Border#GroupDivider,
+                     ListBox.sidebar > ListBoxItem:nth-child(1) /template/ ContentControl.sidebarHeading /template/ Border#GroupDivider">
         <Setter Property="IsVisible" Value="False"/>
     </Style>
 </Styles>

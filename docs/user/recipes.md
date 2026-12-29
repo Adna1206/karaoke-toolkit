@@ -33,9 +33,10 @@ paths are chosen on the home screen and are not embedded in exported recipes.
 
 ## Running saved recipes
 
-After closing the builder, saved recipes populate **Recipes (Experimental)** in
-the home Tools/category list. The category appears only when recipes exist.
-Select a recipe to see its step count and workflow summary, choose inputs, then
+After closing the builder, saved recipes appear under **Quick access → Recipes**
+on the home screen. The category appears only when recipes exist. Each row
+shows the experimental status, step count and workflow summary.
+Select a recipe, choose inputs, then
 click **Start**. Recipes can be starred and launched from Favourites too. Saved
 recipes are loaded on startup and refreshed when the builder closes, including
 renames, deletions and changes to the first step. The builder is an editor; it

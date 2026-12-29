@@ -40,6 +40,7 @@ public partial class MainWindow : Window
         if (OperatingSystem.IsWindows()) ConfigureWindowsTitleBar();
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => SourceDropTarget.Classes.Remove("dragOver"), RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Bubble, handledEventsToo: true);
         navigation = new(this, "Exit", GetNavigationCancellation, GetNavigationOperation);
     }
@@ -121,8 +122,9 @@ public partial class MainWindow : Window
         // Recovery briefly disables editing; focus once the home list is ready.
         if (!model.ShowProgress)
         {
-            model.SelectedSection = model.VisibleSections.FirstOrDefault();
-            OperationPicker.FocusFirstCategory();
+            // Saving a recipe shouldn't make it the default operation on startup.
+            model.SelectedSection = model.VisibleSections.FirstOrDefault(section => section.Section != Metadata.OperationSection.Recipes);
+            OperationPicker.FocusSelectedCategory();
         }
         if (model.CheckForUpdatesOnStartup)
         {
@@ -188,13 +190,20 @@ public partial class MainWindow : Window
         Grid.SetColumn(MainMenu, 1);
         TitleBarIdentity.IsVisible = true;
         MainHeader.IsVisible = false;
-        MainMenu.Classes.Add("titleBar");
         MainMenu.VerticalAlignment = VerticalAlignment.Center;
         MainMenu.Background = Brushes.Transparent;
         WindowDecorationProperties.SetElementRole(MainMenu, WindowDecorationsElementRole.User);
         WindowDecorationProperties.SetElementRole(TitleBarIdentity, WindowDecorationsElementRole.TitleBar);
         WindowDecorationProperties.SetElementRole(TitleBarDragArea, WindowDecorationsElementRole.TitleBar);
         TitleBarDragArea.IsVisible = true;
+    }
+
+    private async void ViewInputs_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel { CanChooseSource: true, HasInputs: true } model) return;
+        var dialog = new SelectedInputsWindow(model.CurrentInputs);
+        if (await ModalDialog.ShowAsync<string[]?>(dialog, this) is { } removed)
+            model.RemoveInputs(removed);
     }
 
     private async void BrowseFolder_Click(object? sender, RoutedEventArgs e)
@@ -218,10 +227,12 @@ public partial class MainWindow : Window
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         e.DragEffects = DataContext is MainViewModel { CanChooseSource: true } && e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+        SourceDropTarget.Classes.Set("dragOver", e.DragEffects == DragDropEffects.Copy);
         e.Handled = true;
     }
     private void OnDrop(object? sender, DragEventArgs e)
     {
+        SourceDropTarget.Classes.Remove("dragOver");
         e.Handled = true;
         if (DataContext is not MainViewModel { CanChooseSource: true } model)
             return;

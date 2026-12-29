@@ -7,7 +7,7 @@
     <TextBlock Text="Recipe Step Settings" Classes="heading1"/>
   </StackPanel>
   <TabControl Grid.Row="1">
-   <TabItem Header="Processing"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
+   <TabItem Header="Processing"><ScrollViewer Classes="scrollInset"><StackPanel Margin="0,14" Spacing="10">
     <Border IsVisible="{Binding HasCleanupSettings}">
       <rename:CleanupSettingsView DataContext="{Binding Cleanup}"/>
     </Border>
@@ -32,7 +32,7 @@
         <TextBox Text="{Binding NamingFormat}"/>
     </ui:FormField>
    </StackPanel></ScrollViewer></TabItem>
-   <TabItem Header="Tagging" IsVisible="{Binding HasTaggingSettings}"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
+   <TabItem Header="Tagging" IsVisible="{Binding HasTaggingSettings}"><ScrollViewer Classes="scrollInset"><StackPanel Margin="0,14" Spacing="10">
     <ui:FormField Label="Filename pattern" Help="Use %DISC%, %TRACK%, %ARTIST% and %TITLE% with your own separators. DISC is stored as Album; TRACK allows zero.">
         <TextBox Text="{Binding TaggingPattern}"/>
     </ui:FormField>
@@ -42,7 +42,7 @@
     <ui:CheckField Label="Clear comments" IsChecked="{Binding ClearTagComments}"/>
     <ui:CheckField Label="Clear other descriptive tags" Help="Remove descriptive fields outside Album, Track, Artist and Title while preserving media and technical metadata." IsChecked="{Binding ClearOtherTags}"/>
    </StackPanel></ScrollViewer></TabItem>
-   <TabItem Header="ZIP" IsVisible="{Binding HasZipSettings}"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
+   <TabItem Header="ZIP" IsVisible="{Binding HasZipSettings}"><ScrollViewer Classes="scrollInset"><StackPanel Margin="0,14" Spacing="10">
     <ui:CheckField IsVisible="{Binding IsRepack}" Definition="{Binding Definitions.RenameRepackMembers}" IsChecked="{Binding RenameRepackMembers}"/>
     <ui:FormField Definition="{Binding Definitions.Algorithm}">
         <ComboBox ItemsSource="{Binding ZipAlgorithms}" SelectedIndex="{Binding Algorithm}"/>
@@ -51,7 +51,7 @@
         <ComboBox ItemsSource="{Binding CompressionLevels}" SelectedIndex="{Binding CompressionLevel}"/>
     </ui:FormField>
    </StackPanel></ScrollViewer></TabItem>
-   <TabItem Header="Audio" IsVisible="{Binding HasAudioSettings}"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
+   <TabItem Header="Audio" IsVisible="{Binding HasAudioSettings}"><ScrollViewer Classes="scrollInset"><StackPanel Margin="0,14" Spacing="10">
     <ui:FormField Definition="{Binding Definitions.Encoder}">
         <ComboBox ItemsSource="{Binding Encoders}" SelectedIndex="{Binding Encoder}" IsEnabled="{Binding CanChooseEncoder}"/>
     </ui:FormField>
@@ -59,7 +59,7 @@
         <ComboBox ItemsSource="{Binding Bitrates}" SelectedItem="{Binding Bitrate}" IsEnabled="{Binding UsesAudioBitrate}"/>
     </ui:FormField>
    </StackPanel></ScrollViewer></TabItem>
-   <TabItem Header="Video" IsVisible="{Binding HasVideoSettings}"><ScrollViewer><StackPanel Margin="0,14" Spacing="10">
+   <TabItem Header="Video" IsVisible="{Binding HasVideoSettings}"><ScrollViewer Classes="scrollInset"><StackPanel Margin="0,14" Spacing="10">
     <ui:FormField Definition="{Binding Definitions.VideoContainer}">
         <ComboBox ItemsSource="{Binding VideoContainers}" SelectedIndex="{Binding VideoContainer}"/>
     </ui:FormField>

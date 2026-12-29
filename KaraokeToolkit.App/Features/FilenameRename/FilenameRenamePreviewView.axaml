@@ -75,9 +75,9 @@
                       <Run Text="{Binding Highlight.Prefix}"/><Run Text="{Binding Highlight.Changed}" FontWeight="SemiBold"/><Run Text="{Binding Highlight.Suffix}"/>
                     </TextBlock>
                     <TextBlock Grid.Row="1" Grid.Column="1" Margin="12,3,0,0" Text="{Binding CurrentZipNames}" IsVisible="{Binding HasZipChanges}"
-                               FontSize="{DynamicResource SmallTextSize}" Opacity="0.8" TextWrapping="Wrap"/>
+                               Classes="detail" TextWrapping="Wrap"/>
                     <TextBlock Grid.Row="1" Grid.Column="2" Margin="12,3,0,0" Text="{Binding NewZipNames}" IsVisible="{Binding HasZipChanges}"
-                               FontSize="{DynamicResource SmallTextSize}" Opacity="0.8" TextWrapping="Wrap"/>
+                               Classes="detail" TextWrapping="Wrap"/>
                   </Grid>
                 </Border>
               </DataTemplate>

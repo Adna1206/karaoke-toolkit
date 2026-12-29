@@ -151,12 +151,12 @@ public static class OperationDefinitions
 
     public static IReadOnlyList<OperationSection> Sections { get; } = Array.AsReadOnly<OperationSection>([
         OperationSection.Favourites,
+        OperationSection.Recipes,
         OperationSection.KaraokeConversion,
         OperationSection.Archives,
-        OperationSection.NamesAndTags,
         OperationSection.AudioTools,
+        OperationSection.NamesAndTags,
         OperationSection.Organization,
-        OperationSection.ValidationAndReports,
-        OperationSection.Recipes
+        OperationSection.ValidationAndReports
     ]);
 }

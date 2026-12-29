@@ -1,58 +1,86 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:KaraokeToolkit.App.Features.Main" x:Name="Picker"
+             xmlns:vm="using:KaraokeToolkit.App.Features.Main" xmlns:shared="using:KaraokeToolkit.App.Shared" x:Name="Picker"
              x:Class="KaraokeToolkit.App.Features.Main.OperationPickerView" x:DataType="vm:MainViewModel">
  <UserControl.Styles>
-  <Style Selector="ListBox.operations ListBoxItem">
-   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  <Style Selector="ListBox.sidebar > ListBoxItem" x:DataType="vm:OperationSectionViewModel">
+   <Setter Property="Tag" Value="{Binding GroupHeading}"/>
+   <Setter Property="AutomationProperties.Name" Value="{Binding Header}"/>
+  </Style>
+  <Style Selector="ListBox.operations > ListBoxItem" x:DataType="vm:ActionChoice">
+   <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+   <Setter Property="AutomationProperties.HelpText" Value="{Binding Description}"/>
   </Style>
   <Style Selector="Button.favourite">
    <Setter Property="Foreground" Value="#D69B23"/>
   </Style>
  </UserControl.Styles>
- <UserControl.Resources>
-  <Thickness x:Key="ToolLabelMargin">4,6</Thickness>
-  <DataTemplate x:Key="OperationTemplate" x:DataType="vm:ActionChoice">
-   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" Background="Transparent"
-               Margin="{StaticResource ToolLabelMargin}"
-               ToolTip.Tip="{Binding Description}" />
-    <Button Grid.Column="1" Command="{Binding ToggleFavouriteCommand}"
-            Classes.favourite="{Binding IsFavourite}" ToolTip.Tip="{Binding FavouriteHint}"
-            AutomationProperties.Name="{Binding FavouriteAccessibleName}"
-            Width="32" Height="28" Margin="0,0,4,0" Padding="0" Background="Transparent" BorderThickness="0"
-            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Center">
-     <Grid Width="18" Height="18">
-      <Path Data="M12,2 L15,8.5 L22,9.5 L17,14.5 L18,22 L12,18.5 L6,22 L7,14.5 L2,9.5 L9,8.5 Z"
-            Stretch="Uniform" StrokeThickness="1.5" Fill="Transparent"
-            Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-      <Path Data="M12,2 L15,8.5 L22,9.5 L17,14.5 L18,22 L12,18.5 L6,22 L7,14.5 L2,9.5 L9,8.5 Z"
-            Stretch="Uniform" StrokeThickness="1.5" IsVisible="{Binding IsFavourite}"
-            Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-            Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-     </Grid>
-    </Button>
+ <Grid ColumnDefinitions="213,Auto,*">
+   <ListBox Classes="sidebar" Margin="10,16,10,12" x:Name="CategoryList" ItemsSource="{Binding VisibleSections}"
+            SelectedItem="{Binding SelectedSection, Mode=OneWay}" SelectionChanged="Category_SelectionChanged"
+            IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Operation categories">
+    <ListBox.ItemTemplate>
+     <DataTemplate x:DataType="vm:OperationSectionViewModel">
+      <Grid ColumnDefinitions="20,*" ColumnSpacing="8" Margin="12,7,4,7">
+       <Path Data="{Binding Icon}" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center"
+             Stroke="{DynamicResource SystemControlForegroundBaseHighBrush}" StrokeThickness="1.5" StrokeJoin="Round"/>
+       <TextBlock Grid.Column="1" Text="{Binding Header}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </Grid>
+     </DataTemplate>
+    </ListBox.ItemTemplate>
+   </ListBox>
+  <Border Grid.Column="1" Classes="sidebarDivider"/>
+  <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto" RowSpacing="14" Margin="20,16,24,14">
+   <Grid ColumnDefinitions="*,240" ColumnSpacing="10">
+    <TextBlock Text="{Binding SelectedSectionTitle}" Classes="heading1" VerticalAlignment="Center"/>
+    <TextBox x:Name="SearchBox" Grid.Column="1" Text="{Binding OperationSearch, UpdateSourceTrigger=PropertyChanged}"
+             PlaceholderText="Find an operation…" AutomationProperties.Name="Find an operation" KeyDown="Search_KeyDown"
+             IsEnabled="{Binding CanEdit}">
+     <TextBox.InnerLeftContent>
+      <Path Classes="fieldIcon" Data="M13,13 L19,19 M2,8 A6,6 0 1 0 14,8 A6,6 0 1 0 2,8"/>
+     </TextBox.InnerLeftContent>
+     <TextBox.InnerRightContent>
+      <Button Classes="clearField" IsVisible="{Binding IsSearching}" Command="{Binding ClearSearchCommand}"
+              Click="ClearSearch_Click" AutomationProperties.Name="Clear search" ToolTip.Tip="Clear search (Esc)">
+       <PathIcon Data="{Binding Icon, Source={x:Static shared:ButtonAction.Clear}}" Width="10" Height="10"/>
+      </Button>
+     </TextBox.InnerRightContent>
+    </TextBox>
    </Grid>
-  </DataTemplate>
- </UserControl.Resources>
- <Grid ColumnDefinitions="190,*" ColumnSpacing="24"
-       RowDefinitions="Auto,*" RowSpacing="12">
-  <TextBlock Text="Tools" Classes="heading2" Margin="8,0"/>
-  <TextBlock Grid.Column="1" Text="{Binding SelectedSectionTitle}" Classes="heading2"/>
-  <ListBox Grid.Row="1" x:Name="CategoryList" ItemsSource="{Binding VisibleSections}" SelectedItem="{Binding SelectedSection, Mode=OneWay}" SelectionChanged="Category_SelectionChanged"
-           IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Operation categories">
-   <ListBox.ItemTemplate><DataTemplate x:DataType="vm:OperationSectionViewModel">
-    <TextBlock Text="{Binding Header}" TextWrapping="Wrap" Margin="{StaticResource ToolLabelMargin}"/>
-   </DataTemplate></ListBox.ItemTemplate>
-  </ListBox>
-  <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="*,Auto,Auto" RowSpacing="14">
-   <ListBox x:Name="OperationList" Classes="operations" ItemsSource="{Binding VisibleOperations}"
-            SelectedItem="{Binding SelectedOperation, Mode=OneWay}" SelectionChanged="Operation_SelectionChanged"
-            ItemTemplate="{StaticResource OperationTemplate}" IsEnabled="{Binding CanEdit}"
-            AutomationProperties.Name="Operations"/>
-   <Border Grid.Row="1" Padding="0,4,0,0">
-    <ScrollViewer MaxHeight="85" HorizontalScrollBarVisibility="Disabled">
-     <TextBlock Text="{Binding ActionDescription}" TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.75"/>
-    </ScrollViewer>
+   <Border Grid.Row="1" CornerRadius="7" BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+           Background="{DynamicResource WorkspacePanelBrush}" ClipToBounds="True">
+    <Grid>
+     <ListBox x:Name="OperationList" Classes="operations" ItemsSource="{Binding VisibleOperations}" Background="Transparent"
+              SelectedItem="{Binding SelectedOperation, Mode=OneWay}" SelectionChanged="Operation_SelectionChanged"
+              IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Operations">
+      <ListBox.ItemTemplate>
+       <DataTemplate x:DataType="vm:ActionChoice">
+         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="12,5,6,5">
+          <StackPanel Spacing="1" ToolTip.Tip="{Binding Description}" Background="Transparent">
+           <TextBlock Text="{Binding Label}" Classes="strong" TextTrimming="CharacterEllipsis"/>
+           <TextBlock Text="{Binding ShortDescription}" Classes="fieldNote" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+          <Button Grid.Column="1" Command="{Binding ToggleFavouriteCommand}"
+                  Classes.favourite="{Binding IsFavourite}" ToolTip.Tip="{Binding FavouriteHint}"
+                  AutomationProperties.Name="{Binding FavouriteAccessibleName}"
+                  Width="32" Height="28" Margin="0,0,4,0" Padding="0" Background="Transparent" BorderThickness="0"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Center">
+           <Grid Width="18" Height="18">
+            <Path Data="M12,2 L15,8.5 L22,9.5 L17,14.5 L18,22 L12,18.5 L6,22 L7,14.5 L2,9.5 L9,8.5 Z"
+                  Stretch="Uniform" StrokeThickness="1.5" Fill="Transparent"
+                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            <Path Data="M12,2 L15,8.5 L22,9.5 L17,14.5 L18,22 L12,18.5 L6,22 L7,14.5 L2,9.5 L9,8.5 Z"
+                  Stretch="Uniform" StrokeThickness="1.5" IsVisible="{Binding IsFavourite}"
+                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+           </Grid>
+          </Button>
+         </Grid>
+       </DataTemplate>
+      </ListBox.ItemTemplate>
+     </ListBox>
+     <TextBlock IsVisible="{Binding NoSearchResults}" Text="No matching operations. Try a different search."
+                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Grid>
    </Border>
    <ContentPresenter Grid.Row="2" Content="{Binding #Picker.SourcePanel}"/>
   </Grid>

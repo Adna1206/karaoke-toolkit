@@ -60,10 +60,9 @@ It checks the owning view model's `IsBusy`, prompts asynchronously, and
 waits for the operation to settle before leaving. Supply the existing
 cancellation action where the workflow supports it.
 
-`Shared/Typography.axaml` defines the `heading1`, `heading2`, and `heading3`
-classes for page, section, and subsection headings. It also defines the size
-for small text and the font family and size for Windows captions. Content
-inherits the app's Fluent/Inter typography.
+`Shared/Typography.axaml` defines the app font, sizes and text roles.
+`Shared/Controls/RowSelection.axaml` supplies neutral feedback for navigation,
+list and tree rows. See [typography and selection](ui-definitions.md#typography-and-selection).
 
 `Shared/ModalDialog` wraps modal windows and native file/folder pickers. It adds
 a translucent smoke layer to the blocked owner's Avalonia overlay layer and
@@ -74,16 +73,18 @@ share one layer until the last closes. Actual input blocking remains the dialog
 or native picker's responsibility. Templates without an overlay layer retain
 normal modality without dimming.
 
-OperationPickerView owns the category sidebar, operation list, descriptions
-and arrow-key navigation. MainWindow supplies the source panel and owns the
-file and folder picker dialogs.
+OperationPickerView owns the category sidebar, search field, operation list,
+descriptions and arrow-key navigation. MainViewModel.Search filters the home
+catalogue. Publish the new rows before selecting an operation so the list can
+highlight it. MainWindow supplies the source panel and opens the input pickers.
+SelectedInputsWindow returns removals only when the user applies the edits.
 
 The main window uses a conventional File / Tools / Help menu, compact branding,
 a category sidebar and one operation list. Favourite operations share the same
 instances as the normal categories. Selecting a category selects an operation
 within it; external input routing and recovery keep navigation synchronized.
 On Windows, the main window extends its client area into the title bar and
-places the menu beside the app icon and name. The Tools pane starts below the
+places the menu beside the app icon and name. The operation picker starts below the
 title bar. Avalonia supplies the caption buttons and the remaining space supports
 dragging. Other platforms keep the standard menu row and header.
 On Windows, secondary windows and dialogs share the transparent caption theme

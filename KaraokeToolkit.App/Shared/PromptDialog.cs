@@ -49,13 +49,7 @@ internal static class PromptDialog
     {
         var body = new StackPanel { Spacing = 10, Children = { Message(message) } };
         if (!string.IsNullOrEmpty(details))
-        {
-            body.Children.Add(new ScrollViewer
-            {
-                MaxHeight = 220,
-                Content = Message(details)
-            });
-        }
+            body.Children.Add(ScrollDetails(Message(details)));
 
         var cancel = new Button { Content = ButtonAction.Cancel };
         var confirm = new Button { Content = action, Classes = { destructive ? "destructive" : "accent" } };
@@ -65,6 +59,9 @@ internal static class PromptDialog
         dialog.Opened += (_, _) => cancel.Focus();
         return await ModalDialog.ShowAsync<bool?>(dialog, owner) == true;
     }
+
+    public static ScrollViewer ScrollDetails(Control content, double maxHeight = 220) =>
+        new() { Classes = { "scrollInset" }, Content = content, MaxHeight = maxHeight };
 
     public static TextBlock Message(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
 }

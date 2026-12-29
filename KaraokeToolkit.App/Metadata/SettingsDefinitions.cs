@@ -37,9 +37,9 @@ public sealed class SettingsDefinitions
         "Use the system accent or pick a custom colour for selections and controls. Status colours stay the same.",
         SettingCategory.General, Array.AsReadOnly<string>(["System", "Custom"]));
     public ChoiceSettingDefinition<string> Backdrop { get; } = new(
-        "Backdrop", "Window backdrop", "Unavailable effects fall back to Solid.",
-        "On Windows 11, Automatic tries Mica, Acrylic, then Solid. Elsewhere it uses Solid. Acrylic uses Dark with System Default. Choose Light to override it.",
-        SettingCategory.General, Array.AsReadOnly<string>(["Automatic", "Solid", "Mica", "Acrylic"]));
+        "Backdrop", "Window backdrop", "Choose Solid to turn off transparency effects for windows and menus.",
+        "Automatic uses Mica for windows on Windows 11 and Solid elsewhere. Automatic and Mica allow Acrylic for menus and dropdowns. Unavailable effects fall back to Solid.",
+        SettingCategory.General, Array.AsReadOnly<string>(["Automatic", "Solid", "Mica"]));
     public SettingDefinition CheckForUpdatesOnStartup { get; } = new(
         "CheckForUpdatesOnStartup", "Check for updates on startup", "Check for updates on startup",
         "Look for a new release when Karaoke Toolkit opens. You choose when to install it.",

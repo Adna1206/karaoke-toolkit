@@ -43,16 +43,16 @@
                     <StackPanel Grid.Column="1" Spacing="6">
                       <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis"/>
                       <Grid ColumnDefinitions="*,70,*,*" RowDefinitions="Auto,Auto" RowSpacing="4" ColumnSpacing="8">
-                        <TextBlock Text="Album / disc" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
-                        <TextBlock Grid.Column="1" Text="Track" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
-                        <TextBlock Grid.Column="2" Text="Artist" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
-                        <TextBlock Grid.Column="3" Text="Title" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7"/>
+                        <TextBlock Text="Album / disc" Classes="detail"/>
+                        <TextBlock Grid.Column="1" Text="Track" Classes="detail"/>
+                        <TextBlock Grid.Column="2" Text="Artist" Classes="detail"/>
+                        <TextBlock Grid.Column="3" Text="Title" Classes="detail"/>
                         <TextBox Grid.Row="1" Text="{Binding Album}" AutomationProperties.Name="Album / disc" ToolTip.Tip="Album (karaoke disc identifier)"/>
                         <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Track}" AutomationProperties.Name="Track" ToolTip.Tip="Numeric track"/>
                         <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Artist}" AutomationProperties.Name="Artist"/>
                         <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding Title}" AutomationProperties.Name="Title"/>
                       </Grid>
-                      <TextBlock Text="{Binding Existing}" FontSize="{DynamicResource SmallTextSize}" Opacity="0.65" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Existing}" Classes="detail" TextWrapping="Wrap"/>
                     </StackPanel>
                   </Grid>
                 </Border>

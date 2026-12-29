@@ -1,5 +1,6 @@
 using KaraokeToolkit.App.Features.Settings;
 using KaraokeToolkit.App.Features.Main;
+using KaraokeToolkit.App.Shared.Controls;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -11,6 +12,7 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         WindowAppearance.Initialize();
+        PopupAppearance.Initialize(() => WindowAppearance.EffectsEnabled);
     }
 
     public override void OnFrameworkInitializationCompleted()

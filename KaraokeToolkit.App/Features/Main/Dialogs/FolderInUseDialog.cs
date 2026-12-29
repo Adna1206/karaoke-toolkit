@@ -18,7 +18,7 @@ internal static class FolderInUseDialog
             Children =
             {
                 PromptDialog.Message("Another operation is using this folder or one of its subfolders."),
-                new ScrollViewer { Content = path, MaxHeight = 130 },
+                PromptDialog.ScrollDetails(path, 130),
                 PromptDialog.Message("Finish or stop the other operation, or choose a different folder. Paused runs still hold their folders.")
             }
         };

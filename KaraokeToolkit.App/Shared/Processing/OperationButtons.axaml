@@ -8,7 +8,7 @@
  </UserControl.Styles>
  <StackPanel Orientation="Horizontal" Spacing="{x:Static shared:WindowSpacing.FooterButtonGap}">
   <Button Content="{x:Static shared:ButtonAction.Start}" Command="{Binding #Root.StartCommand}"
-          IsVisible="{Binding !#Root.Progress.IsActive}" Classes="processing"
+          IsVisible="{Binding !#Root.Progress.IsActive}" Classes="accent"
           ToolTip.Tip="Start the selected operation or open its preview."/>
   <Button Content="{Binding #Root.Progress.PauseAction}" Command="{Binding #Root.Progress.TogglePauseCommand}"
           Classes.processing="{Binding #Root.Progress.CanResume}" IsVisible="{Binding #Root.Progress.ShowPauseButton, FallbackValue=False}"

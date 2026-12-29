@@ -17,11 +17,11 @@
   <ListBox Grid.Row="3" x:Name="ResultsList" ItemsSource="{Binding Rows}" SelectionMode="Multiple" IsEnabled="{Binding CanEdit}">
    <ListBox.ItemTemplate><DataTemplate x:DataType="vm:ReportRow">
     <Grid ColumnDefinitions="105,*" Margin="4,8" ColumnSpacing="12">
-     <TextBlock Text="{Binding Status}" FontWeight="SemiBold"/>
+     <TextBlock Text="{Binding Status}" Classes="strong"/>
      <StackPanel Grid.Column="1" Spacing="4">
-      <TextBlock Text="{Binding Source}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+      <TextBlock Text="{Binding Source}" TextWrapping="Wrap" Classes="strong"/>
       <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
-      <TextBlock Text="{Binding Outputs}" TextWrapping="Wrap" Opacity="0.65" FontSize="{DynamicResource SmallTextSize}"/>
+      <TextBlock Text="{Binding Outputs}" TextWrapping="Wrap" Classes="detail"/>
      </StackPanel>
     </Grid>
    </DataTemplate></ListBox.ItemTemplate>

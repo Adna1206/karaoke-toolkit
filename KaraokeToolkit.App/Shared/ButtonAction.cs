@@ -74,7 +74,7 @@ public sealed record ButtonAction(string Label, string Path, double IconSize = 1
     public static ButtonAction StepSettings { get; } = new("Step Settings…", DialogArtwork.Settings);
     public static ButtonAction MoveUp { get; } = new("Move Up", "M 0,8 L 8,0 16,8 14.6,9.4 9,3.8 V 16 H 7 V 3.8 L 1.4,9.4 Z");
     public static ButtonAction MoveDown { get; } = new("Move Down", "M 0,8 L 8,16 16,8 14.6,6.6 9,12.2 V 0 H 7 V 12.2 L 1.4,6.6 Z");
-    public static ButtonAction RemoveStep { get; } = new("Remove", "M 0,0 H 12 V 2 H 0 Z", 12);
+    public static ButtonAction Remove { get; } = new("Remove", "M 0,0 H 12 V 2 H 0 Z", 12);
     public static ButtonAction Update { get; } = new("Update", DialogArtwork.Update, 16);
     public static ButtonAction RestartToUpdate { get; } = new("Restart to update",
         "M 16,0 V 7 H 9 L 11.9,4.1 A 5.5,5.5 0 1 0 13.5,9 H 15.5 A 7.5,7.5 0 1 1 13.3,2.7 Z", 16);

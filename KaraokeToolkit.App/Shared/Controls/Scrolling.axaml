@@ -1,0 +1,21 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:KaraokeToolkit.App.Shared.Controls">
+    <!-- Inset the viewport once, leaving the scrollbar and the content's own spacing intact. -->
+    <Style Selector="ListBox /template/ ScrollViewer /template/ ScrollContentPresenter,
+                     TreeView /template/ ScrollViewer /template/ ScrollContentPresenter,
+                     ScrollViewer.scrollInset /template/ ScrollContentPresenter">
+        <Setter Property="Margin">
+            <MultiBinding Converter="{x:Static ui:ScrollInset.RightMargin}">
+                <Binding Path="ScrollBarMaximum.Y" RelativeSource="{RelativeSource AncestorType=ScrollViewer}"/>
+                <Binding Path="IsExpanded" RelativeSource="{RelativeSource AncestorType=ScrollViewer}"/>
+                <Binding Path="AllowAutoHide" RelativeSource="{RelativeSource AncestorType=ScrollViewer}"/>
+                <Binding Path="VerticalScrollBarVisibility" RelativeSource="{RelativeSource AncestorType=ScrollViewer}"/>
+            </MultiBinding>
+        </Setter>
+        <Setter Property="Transitions">
+            <Transitions>
+                <ThicknessTransition Property="Margin" Duration="0:0:0.1"/>
+            </Transitions>
+        </Setter>
+    </Style>
+</Styles>

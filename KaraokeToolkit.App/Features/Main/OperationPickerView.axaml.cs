@@ -20,15 +20,34 @@ public partial class OperationPickerView : UserControl
     public OperationPickerView()
     {
         InitializeComponent();
+        AddHandler(KeyDownEvent, FindOperation, RoutingStrategies.Tunnel);
         CategoryList.AddHandler(KeyDownEvent, CategoryList_KeyDown, RoutingStrategies.Tunnel);
         OperationList.AddHandler(KeyDownEvent, OperationList_KeyDown, RoutingStrategies.Tunnel);
     }
 
-    internal void FocusFirstCategory()
+    private void FindOperation(object? sender, KeyEventArgs e)
     {
-        CategoryList.SelectedIndex = 0;
-        FocusSelection(CategoryList);
+        if (e.Key != Key.F || e.KeyModifiers != KeyModifiers.Control || !SearchBox.IsEnabled) return;
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+        e.Handled = true;
     }
+
+    private void ClearSearch_Click(object? sender, RoutedEventArgs e) => SearchBox.Focus();
+
+    private void Search_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && DataContext is MainViewModel { IsSearching: true } model)
+        {
+            model.ClearSearchCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key is Key.Enter or Key.Down)
+            e.Handled = FocusSelection(OperationList);
+    }
+
+    // Keep the arrow keys ready without showing a keyboard navigation outline at startup.
+    internal void FocusSelectedCategory() => FocusSelection(CategoryList, NavigationMethod.Unspecified);
 
     private void Category_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
@@ -49,7 +68,7 @@ public partial class OperationPickerView : UserControl
             e.Handled = FocusSelection(CategoryList);
     }
 
-    private static bool FocusSelection(ListBox list)
+    private static bool FocusSelection(ListBox list, NavigationMethod method = NavigationMethod.Directional)
     {
         list.UpdateLayout();
         if (!list.IsEnabled || list.ItemCount == 0) return false;
@@ -60,15 +79,15 @@ public partial class OperationPickerView : UserControl
         list.UpdateLayout();
         list.ScrollIntoView(selectedItem);
         list.UpdateLayout();
-        if (list.ContainerFromIndex(list.SelectedIndex)?.Focus(NavigationMethod.Directional) != true)
+        if (list.ContainerFromIndex(list.SelectedIndex)?.Focus(method) != true)
         {
             // Focus can return false even when a container exists. Keep keyboard
             // focus in the destination while waiting for its layout to complete.
-            list.Focus(NavigationMethod.Directional);
+            list.Focus(method);
             Dispatcher.UIThread.Post(() =>
             {
                 if (list.IsEnabled && list.IsKeyboardFocusWithin)
-                    list.ContainerFromIndex(list.SelectedIndex)?.Focus(NavigationMethod.Directional);
+                    list.ContainerFromIndex(list.SelectedIndex)?.Focus(method);
             }, DispatcherPriority.Loaded);
         }
         return true;

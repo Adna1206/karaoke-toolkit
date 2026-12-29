@@ -49,11 +49,8 @@ internal static class InterruptedRunDialog
             };
             body.Children.Add(list);
         }
-        body.Children.Add(new ScrollViewer
-        {
-            MaxHeight = 180,
-            Content = new StackPanel { Spacing = 8, Children = { detail, explanation } }
-        });
+        body.Children.Add(PromptDialog.ScrollDetails(
+            new StackPanel { Spacing = 8, Children = { detail, explanation } }, 180));
         UpdateSelection();
         var dialog = PromptDialog.Create(jobs.Count == 1 ? "Interrupted run found" : $"{jobs.Count} interrupted runs",
             body, jobs.Count == 1 ? 610 : 700, DialogArtwork.Recovery, false, later, abandon, recover);

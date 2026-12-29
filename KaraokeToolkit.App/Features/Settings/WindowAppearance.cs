@@ -7,6 +7,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using KaraokeToolkit.App.Shared.Controls;
 
 namespace KaraokeToolkit.App.Features.Settings;
 
@@ -14,7 +15,27 @@ namespace KaraokeToolkit.App.Features.Settings;
 internal static class WindowAppearance
 {
     private static ApplicationBackdrop current;
-    private static ApplicationTheme theme;
+
+    internal static bool EffectsEnabled => AllowsEffects(current, SystemAllowsTransparency());
+
+    internal static bool AllowsEffects(ApplicationBackdrop backdrop, bool systemEnabled) =>
+        systemEnabled && backdrop is ApplicationBackdrop.Automatic or ApplicationBackdrop.Mica;
+
+    private static bool SystemAllowsTransparency()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        try
+        {
+            // A compositor can report support for blur even when the user has opted out.
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("EnableTransparency") is not 0;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
+        {
+            return false;
+        }
+    }
 
     public static void Initialize()
     {
@@ -44,7 +65,6 @@ internal static class WindowAppearance
 
     public static void SetTheme(ApplicationTheme preference)
     {
-        theme = preference;
         if (Application.Current is not { } app) return;
         app.RequestedThemeVariant = preference switch
         {
@@ -52,43 +72,30 @@ internal static class WindowAppearance
             ApplicationTheme.Dark => ThemeVariant.Dark,
             _ => ThemeVariant.Default
         };
-        if (app.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            foreach (var window in desktop.Windows) UpdateMaterial(window);
     }
 
     internal static IReadOnlyList<WindowTransparencyLevel> Levels(ApplicationBackdrop backdrop, bool windows, bool windows11) =>
         !windows ? [WindowTransparencyLevel.None] : backdrop switch
         {
-            ApplicationBackdrop.Automatic when windows11 => [WindowTransparencyLevel.Mica, WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None],
+            ApplicationBackdrop.Automatic when windows11 => [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None],
             ApplicationBackdrop.Mica => [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None],
-            ApplicationBackdrop.Acrylic => [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None],
             _ => [WindowTransparencyLevel.None]
         };
 
     private static void Apply(Window window)
     {
-        window.TransparencyLevelHint = Levels(current, OperatingSystem.IsWindows(), OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
-        UpdateMaterial(window);
+        bool enabled = EffectsEnabled;
+        window.TransparencyLevelHint = Levels(enabled ? current : ApplicationBackdrop.Solid,
+            OperatingSystem.IsWindows(), OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
+        UpdateBackground(window);
+        PopupAppearance.Refresh(window.OpenedPopups, enabled);
     }
 
     private static void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (sender is Window window && e.Property == TopLevel.ActualTransparencyLevelProperty)
-            UpdateMaterial(window);
+            UpdateBackground(window);
     }
-
-    private static void UpdateMaterial(Window window)
-    {
-        // Follow the material the OS actually selected, including Automatic's Acrylic fallback.
-        if (UsesAcrylicDarkDefault(window.ActualTransparencyLevel, theme))
-            window.RequestedThemeVariant = ThemeVariant.Dark;
-        else
-            window.ClearValue(Window.RequestedThemeVariantProperty);
-        UpdateBackground(window);
-    }
-
-    internal static bool UsesAcrylicDarkDefault(WindowTransparencyLevel material, ApplicationTheme preference) =>
-        material == WindowTransparencyLevel.AcrylicBlur && preference == ApplicationTheme.System;
 
     private static void UpdateBackground(Window window)
     {
@@ -97,6 +104,9 @@ internal static class WindowAppearance
             window.ActualThemeVariant == ThemeVariant.Dark ? Color.Parse("#202020") : Color.Parse("#F3F3F3"));
         if (window.ActualTransparencyLevel == WindowTransparencyLevel.None)
             window.ClearValue(Window.BackgroundProperty);
+        else if (window.ActualTransparencyLevel == WindowTransparencyLevel.Mica &&
+                 window.TryFindResource("MicaTintBrush", window.ActualThemeVariant, out var tint) && tint is IBrush brush)
+            window.Background = brush;
         else window.Background = Brushes.Transparent;
     }
 }

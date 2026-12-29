@@ -1,15 +1,23 @@
 # File workflow features
 
-The home sidebar lists Karaoke Conversion, Archive Tools, Names & Tags,
-Audio Tools, Organization, and Validation & Reports. Recipes appears when
-saved recipes exist. Category selection lasts for the current session.
+On the home screen, **Processing** groups Karaoke Conversion, Archive Tools and
+Audio Tools. **Library** groups Names & Tags, Organization and Validation & Reports.
+**Quick access → Recipes** appears when you have saved recipes. Recipe execution
+is experimental. Category selection lasts for the current session.
+
+Use **Find an operation** (Ctrl+F) to search names and short descriptions
+across categories, including saved recipes. Each result appears once, even
+when starred. Press Down or Enter to focus the results. Clear the search
+with the × button or press Escape in the search field to restore your previous
+selection. Choosing a category also ends the search. Hover over a description
+for more detail. Check the selected operation before pressing **Start**.
 
 - **Names & Tags** includes filename cleanup, pattern renaming, Track ID separators and tagging.
 - **Audio Tools** includes gain normalization, key changes, and tempo changes
   for Audio+G and video. [Audio Tools guide](audio-gain.md)
 - **Organization** includes Track ID grouping, Disc ID grouping, alphabetical grouping and flattening.
 
-Each operation has a star button to add or remove it from Favourites. This section
+Each operation has a star button to add or remove it from **Quick access → Favourites**. This section
 appears at the top only when it has visible operations. Favourites use the same
 operation instances and execution flow as their original sections, in the usual
 operation order. Choices are saved immediately using stable operation identifiers.
@@ -18,11 +26,15 @@ Open [experimental disc ripping](disc-ripping.md) from the **Tools** menu.
 ## Input
 
 Drop folders or karaoke files onto the main window, select folders with **Add Folders…**,
-or select individual files with **Add Files…**. Picker/drop actions accumulate inputs;
-**Clear** resets them. Multiple selections are supported. Typing
-into the source box replaces the prior selection. Homogeneous ZIP, BIN, KMA or audio/CDG
-file selections choose a matching default conversion action; opening input never
-starts a conversion automatically.
+or select individual files with **Add Files…**. These actions add to the
+selection and keep the chosen operation. **View…** lists the paths. Select one
+or more rows and choose **Remove**, then **Apply Changes**. Cancel or Escape
+discards the edits. **Clear** empties the selection immediately. Neither action
+deletes files. Typing or pasting a path replaces the selection.
+
+Opening a homogeneous ZIP, BIN, KMA or audio/CDG selection from Explorer can
+choose a matching default conversion. Opening input never starts a conversion
+automatically.
 
 Selecting an audio file includes its matching CDG source group. Selecting both members
 does not convert the pair twice. Other files in that folder are not converted. An
