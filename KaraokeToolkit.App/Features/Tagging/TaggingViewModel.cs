@@ -100,10 +100,12 @@ public partial class TaggingViewModel(IReadOnlyList<string> inputs, bool recurse
         try
         {
             if (!refresh) await Task.Delay(PreviewWork<IReadOnlyList<TaggingPlanItem>>.EditDelay, cancellation);
-            var scan = work.ReadAsync(scanToken => service.ReadInputsAsync(inputs, recurse, scanToken, (completed, total) =>
+            var scan = work.ReadAsync(PreviewProgress, (scanToken, rows) => service.ReadInputsAsync(inputs, recurse, scanToken, (completed, total) =>
             {
                 if (!scanToken.IsCancellationRequested) reportProgress?.Invoke("Reading media tags", completed, total);
-            }), cancellation);
+            }, item => rows.Add(item.Path, item.Error ?? (item.Existing is { } tags
+                ? $"Current: {tags.Album ?? "—"} / {tags.Track?.ToString() ?? "—"} / {tags.Artist ?? "—"} / {tags.Title ?? "—"}"
+                : "No tags"))), cancellation);
             if (!scan.IsCompleted) Status = "Scanning inputs for media…";
             var sources = await scan;
             var result = await Task.Run(() =>

@@ -11,7 +11,7 @@ public sealed partial class DiscGroupingService
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
     public static DiscGroupingPlan Plan(DiscGroupingRequest request, FilenameRenameService.InputSnapshot snapshot,
-        CancellationToken token = default)
+        CancellationToken token = default, Action<FilenameRenameItem>? onPlanned = null)
     {
         var pattern = new KaraokeFilenamePattern(request.FilenamePattern ?? KaraokeFilenamePattern.DiscIdTrackArtistTitle);
         var destinations = new Dictionary<string, Dictionary<string, int>>(InputSelection.Paths);
@@ -20,7 +20,10 @@ public sealed partial class DiscGroupingService
         foreach (var group in folder.Groups)
         {
             token.ThrowIfCancellationRequested();
-            items.AddRange(PlanGroup(folder.Path, group));
+            var planned = PlanGroup(folder.Path, group);
+            items.AddRange(planned);
+            if (onPlanned != null)
+                foreach (var item in planned) onPlanned(item);
         }
 
         var duplicates = items.Where(item => item.Destination != null)

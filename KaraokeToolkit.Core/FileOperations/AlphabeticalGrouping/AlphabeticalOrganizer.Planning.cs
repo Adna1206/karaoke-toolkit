@@ -30,7 +30,7 @@ public sealed partial class AlphabeticalOrganizer
         }
 
         public AlphabeticalGroupingPlan Plan(AlphabeticalOrganizeScope scope, bool ignoreLeadingThe, string? trackIdSeparator = null,
-            CancellationToken token = default)
+            CancellationToken token = default, Action<string, string>? onTarget = null)
         {
             var sources = scope switch
             {
@@ -40,11 +40,11 @@ public sealed partial class AlphabeticalOrganizer
             };
             bool groupFiles = scope == AlphabeticalOrganizeScope.Files;
             var groups = Groups(sources, groupFiles && ignoreLeadingThe, groupFiles ? trackIdSeparator : null, token);
-            return BuildPlan(groups, token);
+            return BuildPlan(groups, token, onTarget);
         }
     }
 
-    public Task<InputSnapshot> ReadInputsAsync(IReadOnlyList<string> inputs, CancellationToken token) => Task.Run(() =>
+    public Task<InputSnapshot> ReadInputsAsync(IReadOnlyList<string> inputs, CancellationToken token, Action<string, int>? onFolder = null) => Task.Run(() =>
     {
         var listings = new Dictionary<string, FileSystemInfo[]>(Paths);
         var checkedRecoveryRoots = new HashSet<string>(Paths);
@@ -71,7 +71,10 @@ public sealed partial class AlphabeticalOrganizer
         FileSystemInfo[] ReadDirectory(string folder)
         {
             if (!listings.TryGetValue(folder, out var entries))
+            {
                 listings[folder] = entries = ReadEntries(folder, token);
+                onFolder?.Invoke(folder, entries.Length);
+            }
             return entries;
         }
     }, token);
@@ -118,17 +121,24 @@ public sealed partial class AlphabeticalOrganizer
                 Visit(root);
             }
         }
+        var selectedStems = new Dictionary<string, HashSet<string>>(Paths);
         foreach (string file in selected.Where(File.Exists))
         {
             string parent = Path.GetDirectoryName(file)!;
             if (roots.Contains(parent) || IsBucket(Path.GetFileName(parent))) continue;
             Add(parent, file);
-            // Keep an explicitly selected audio/graphics track together with its matching mate.
-            if (KaraokeCompanions.IsMember(file))
-                foreach (string mate in readDirectory(parent).OfType<FileInfo>().Select(entry => entry.FullName).Where(p =>
-                    KaraokeCompanions.IsMember(p) &&
-                    Path.GetFileNameWithoutExtension(p).Equals(Path.GetFileNameWithoutExtension(file), StringComparison.OrdinalIgnoreCase)))
-                    Add(parent, mate);
+            if (!KaraokeCompanions.IsMember(file)) continue;
+            if (!selectedStems.TryGetValue(parent, out var stems))
+                selectedStems[parent] = stems = new(StringComparer.OrdinalIgnoreCase);
+            stems.Add(Path.GetFileNameWithoutExtension(file));
+        }
+        // Look for companions of explicitly selected files in one pass per directory.
+        foreach (var (parent, stems) in selectedStems)
+        foreach (var mate in readDirectory(parent).OfType<FileInfo>())
+        {
+            token.ThrowIfCancellationRequested();
+            if (KaraokeCompanions.IsMember(mate.FullName) && stems.Contains(Path.GetFileNameWithoutExtension(mate.Name)))
+                Add(parent, mate.FullName);
         }
 
         return work;
@@ -170,14 +180,18 @@ public sealed partial class AlphabeticalOrganizer
                 }).ToArray())).ToArray();
     }
 
-    private static AlphabeticalGroupingPlan BuildPlan((string Source, string Target)[][] groups, CancellationToken token)
+    private static AlphabeticalGroupingPlan BuildPlan((string Source, string Target)[][] groups, CancellationToken token,
+        Action<string, string>? onTarget = null)
     {
         var duplicates = groups.SelectMany(group => group).CountBy(move => move.Target, Paths)
             .Where(entry => entry.Value > 1).Select(entry => entry.Key).ToHashSet(Paths);
         var foundIssues = groups.Select(group =>
         {
             token.ThrowIfCancellationRequested();
-            return FindIssue(group, duplicates);
+            string? issue = FindIssue(group, duplicates);
+            if (onTarget != null)
+                foreach (var move in group) onTarget(move.Source, issue ?? move.Target);
+            return issue;
         }).ToArray();
         return new(groups.SelectMany((group, index) => group.Select(move =>
             new AlphabeticalGroupingItem(move.Source, move.Target, foundIssues[index]))).ToArray());

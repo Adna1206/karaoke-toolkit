@@ -86,12 +86,13 @@ public static partial class TrackGroupingPlanner
         Plan(inputs, outputFolder, options, token, report, null);
 
     public static TrackGroupingPlan Plan(InputScan scan, string outputFolder, TrackGroupingOptions options,
-        CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report, bool skipOccupiedGroups = false) =>
-        Plan(scan.Inputs, outputFolder, options, token, report, scan, skipOccupiedGroups);
+        CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report, bool skipOccupiedGroups = false,
+        Action<string, string>? onTarget = null) =>
+        Plan(scan.Inputs, outputFolder, options, token, report, scan, skipOccupiedGroups, onTarget);
 
     private static TrackGroupingPlan Plan(IReadOnlyList<string> inputs, string outputFolder, TrackGroupingOptions options,
         CancellationToken token, Action<TrackGroupingPlanningStage, int, int>? report, InputScan? scan,
-        bool skipOccupiedGroups = false)
+        bool skipOccupiedGroups = false, Action<string, string>? onTarget = null)
     {
         Validate(options);
         var selected = inputs.Select(FullPath).Distinct(Paths).Order(Paths).ToArray();
@@ -250,6 +251,7 @@ public static partial class TrackGroupingPlanner
             if (!leafIntervals.TryAdd(destinationParent, candidate.Group) && leafIntervals[destinationParent] != candidate.Group)
                 issues.Add(new(candidate.Source, "Distinct intervals generate the same group folder.", true));
             string target = Path.Combine(destinationParent, Path.GetFileName(candidate.Source));
+            onTarget?.Invoke(candidate.Source, target);
             if (Paths.Equals(candidate.Source, target))
             {
                 issues.Add(new(candidate.Source, "The item is already in its destination group.", false));
@@ -491,7 +493,7 @@ public static partial class TrackGroupingPlanner
         private string? destination;
         private string? destinationError;
 
-        public static InputScan Read(IReadOnlyList<string> inputs, string? output, CancellationToken token)
+        public static InputScan Read(IReadOnlyList<string> inputs, string? output, CancellationToken token, Action<string, int>? onFolder = null)
         {
             var scan = new InputScan(inputs.Select(FullPath).Distinct(Paths).Order(Paths).ToArray());
             foreach (string input in scan.Inputs)
@@ -502,8 +504,8 @@ public static partial class TrackGroupingPlanner
                 if (!isDirectory && !File.Exists(input))
                     throw new FileNotFoundException("Selected input is missing: " + input, input);
                 scan.paths[input] = new(input, isDirectory, null);
-                if (isDirectory) scan.ReadTree(input, token);
-                else if (IsCompanion(input)) scan.ReadDirectory(Path.GetDirectoryName(input)!, token);
+                if (isDirectory) scan.ReadTree(input, token, onFolder);
+                else if (IsCompanion(input)) scan.ReadDirectory(Path.GetDirectoryName(input)!, token, onFolder);
             }
             if (output != null)
             {
@@ -514,7 +516,7 @@ public static partial class TrackGroupingPlanner
                     if (Directory.Exists(scan.destination))
                     {
                         scan.paths[scan.destination] = new(scan.destination, true, null);
-                        scan.ReadTree(scan.destination, token);
+                        scan.ReadTree(scan.destination, token, onFolder);
                     }
                     else if (File.Exists(scan.destination))
                         scan.paths[scan.destination] = new(scan.destination, false, null);
@@ -560,7 +562,7 @@ public static partial class TrackGroupingPlanner
             return directories[folder];
         }
 
-        private void ReadTree(string root, CancellationToken token)
+        private void ReadTree(string root, CancellationToken token, Action<string, int>? onFolder)
         {
             var pending = new Stack<string>();
             pending.Push(root);
@@ -568,7 +570,7 @@ public static partial class TrackGroupingPlanner
             {
                 token.ThrowIfCancellationRequested();
                 if (!walked.Add(folder)) continue;
-                ReadDirectory(folder, token);
+                ReadDirectory(folder, token, onFolder);
                 if (!directories.TryGetValue(folder, out var children)) continue;
                 foreach (var child in children)
                     if (child.IsDirectory && child.Error == null)
@@ -576,7 +578,7 @@ public static partial class TrackGroupingPlanner
             }
         }
 
-        private void ReadDirectory(string folder, CancellationToken token)
+        private void ReadDirectory(string folder, CancellationToken token, Action<string, int>? onFolder)
         {
             if (directories.ContainsKey(folder) || readErrors.ContainsKey(folder)) return;
             try
@@ -596,6 +598,7 @@ public static partial class TrackGroupingPlanner
                     children.Add(child);
                 }
                 directories.Add(folder, children.ToArray());
+                onFolder?.Invoke(folder, children.Count);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

@@ -10,7 +10,7 @@ namespace KaraokeToolkit.Core.Audio.Adjustment;
 public sealed partial class AudioGainService
 {
     public async Task<AudioGainScan> ScanTempoAsync(IReadOnlyList<string> inputs, bool recurse,
-        IProgress<ConversionProgress>? progress = null, CancellationToken token = default)
+        IProgress<ConversionProgress>? progress = null, CancellationToken token = default, IProgress<AudioScanUpdate>? preview = null)
     {
         var (selection, sources) = CollectInputs(inputs, recurse, path => IsZip(path) || IsTempoMember(path) || VideoTempoMedia.IsSupportedPath(path), token);
         var items = FindTempoTracks(sources, token).OrderBy(item => item.Source, InputSelection.Paths).ToArray();
@@ -20,6 +20,7 @@ public sealed partial class AudioGainService
         {
             token.ThrowIfCancellationRequested();
             var item = items[i];
+            preview?.Report(new(i, item.Source));
             if (item.Error == null)
             {
                 try
@@ -30,6 +31,10 @@ public sealed partial class AudioGainService
                 }
                 catch (Exception error) when (IsItemError(error)) { items[i] = item with { Error = error.Message }; }
             }
+            var result = items[i];
+            preview?.Report(new(i, item.Source, true,
+                result.VideoDuration ?? (result.Measurement is { } m ? TimeSpan.FromMicroseconds(m.DurationUs) : null),
+                Error: result.Error, Format: result.AudioFormat));
             Report(progress, clock, items.Length, i + 1, $"Read {i + 1} of {items.Length} tracks.");
         }
         return new(selection, items) { SelectedFiles = sources };

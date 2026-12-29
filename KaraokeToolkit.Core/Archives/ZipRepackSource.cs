@@ -18,6 +18,7 @@ public sealed class ZipRepackSource
     }
 
     public string Source { get; }
+    public int EntryCount => contents.Entries.Count;
     private const string NoPairMessage = "Names kept. Renaming requires exactly one audio file and one CDG.";
 
     public static async Task<ZipRepackSource> ReadAsync(string source, CancellationToken token)

@@ -26,13 +26,13 @@ internal sealed class PreviewWork<TSnapshot>
         return current;
     }
 
-    internal Task<TSnapshot> ReadAsync(Func<CancellationToken, Task<TSnapshot>> read, CancellationToken token)
+    internal Task<TSnapshot> ReadAsync(PreviewProgress progress, Func<CancellationToken, PreviewRows, Task<TSnapshot>> read, CancellationToken token)
     {
         if (scan == null || scan.IsFaulted || scan.IsCanceled)
         {
             ResetScan();
             scanCancellation = new();
-            scan = read(scanCancellation.Token);
+            scan = read(scanCancellation.Token, progress.StartRows(reusable: true));
             // The scan can outlive an edit waiting for it. Observe failures even if that edit goes away.
             _ = ObserveAsync(scan);
         }

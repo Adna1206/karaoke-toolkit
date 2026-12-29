@@ -146,13 +146,16 @@ public sealed partial class FilenameRenameViewModel(IReadOnlyList<string> inputs
         try
         {
             if (!refresh) await Task.Delay(PreviewWork<FilenameRenameService.InputSnapshot>.EditDelay, cancellation);
-            var scan = work.ReadAsync(scanToken => Task.Run(() => FilenameRenameService.ReadInputs(inputs, scanToken), scanToken), cancellation);
+            var scan = work.ReadAsync(PreviewProgress, (scanToken, loading) => Task.Run(() => FilenameRenameService.ReadInputs(inputs, scanToken, loading.Folder), scanToken), cancellation);
             if (!scan.IsCompleted) Status = "Scanning inputs…";
             var snapshot = await scan;
+            cancellation.ThrowIfCancellationRequested();
             Status = "Planning filenames…";
+            var proposals = PreviewProgress.StartRows();
             var result = await Task.Run(() =>
             {
-                var plan = FilenameRenameService.Plan(request, snapshot, cancellation);
+                var plan = FilenameRenameService.Plan(request, snapshot, cancellation, item =>
+                    proposals.Add(item.Source, item.Issue ?? $"Proposed: {Path.GetFileName(item.Destination)}"));
                 var changes = new List<FilenameRenamePreviewRow>();
                 var skipped = new List<FilenameRenamePreviewRow>();
                 foreach (var item in plan.Items)

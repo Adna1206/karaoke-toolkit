@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -105,21 +104,12 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
         StatusSeverity = StatusKind.Info;
         scan = null;
         Plan = null;
-        var loading = new ObservableCollection<GainPreviewRow>();
-        Rows = loading;
+        Rows = [];
         Issues = [];
         Selection.SetChoices([]);
         var report = PreviewProgress.Begin(message => Status = message);
-        var progress = new Progress<ConversionProgress>(item => report("Measuring audio", item.Completed, item.Found));
-        var preview = new Progress<AudioScanUpdate>(item =>
-        {
-            if (Rows != loading || token.IsCancellationRequested) return;
-            var row = new AudioGainRow(item.Source, null, null, item.Lufs, item.PeakDbtp, null, null, null,
-                AudioGainStatus.Skipped, item.Error ?? (item.Completed ? "Measured" : "Measuring…"))
-                { SourceDuration = item.Duration };
-            if (item.Index == loading.Count) loading.Add(new(row, !IsLoudness));
-            else if (item.Completed && item.Index < loading.Count) loading[item.Index] = new(row, !IsLoudness);
-        });
+        var progress = new ScanProgress<ConversionProgress>(item => report("Measuring audio", item.Completed, item.Found));
+        var preview = PreviewProgress.StartRows();
         try
         {
             scan = await Task.Run(() => IsKeyChange ? service.ScanKeyAsync(inputs, recurse, progress, token, preview) :
@@ -135,11 +125,7 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
         }
         finally
         {
-            if (Rows == loading)
-            {
-                scan = null;
-                Rows = [];
-            }
+            if (token.IsCancellationRequested) scan = null;
             PreviewProgress.Finish();
             IsScanning = false;
         }

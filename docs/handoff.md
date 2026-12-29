@@ -1,16 +1,20 @@
 # Current handoff
 
-2026-12-29 · `master` directly by request · base `8a975c3` · version 2026.12.2.
-[Key and gain previews](user/audio-gain.md) show measurements incrementally.
-Key scans now use decoded sample count and signal detection for loose audio
-and ZIPs. Zero shift keeps measured tracks visible without enabling Apply.
-No unrelated edits pending.
+2026-12-29 · `master` directly by request · base `e196a8e` · version 2026.12.2.
+All nine [desktop preview screens](user/file-workflow-features.md#selecting-items-in-operation-previews)
+use the [shared scan table](development/ui-definitions.md#activity-and-preview-tables).
+Rows arrive in 100 ms batches after the first update. Companion lookups now
+reuse per-folder listings for gain/key, tagging and explicit alphabetical
+selections. Tag scans avoid copying ZIPs and hashing unsupported BIN/CDG files.
+No unrelated changes pending.
 
-Windows passed `.\scripts\Test.ps1 -NoRestore -Filter 'FullyQualifiedName~AudioGain|FullyQualifiedName~AudioKey|FullyQualifiedName~VideoKey'`
-(36), `git diff --check` and local link checks. Median FFmpeg filter time on
-180 seconds of synthetic stereo noise fell from 3.36 to 0.31 seconds across
-three runs each. Next, verify live row rendering and end-to-end scan time
-on a large mixed library, including a network share.
+Windows passed `.\scripts\Test.ps1 -NoRestore` with local access (1,157 tests),
+`git diff --check` and local documentation link checks. The sandbox denied
+recovery and registry writes. One transient FFprobe failure passed on isolated
+and full reruns. A temporary headless Avalonia check verified 10,000 virtualized
+rows, a duration update and restoration of the final preview and issues pane.
+Next, check responsiveness and scrolling on a large mixed library over SMB.
+Native window appearance and network performance remain unverified.
 
 ## Previous release context
 

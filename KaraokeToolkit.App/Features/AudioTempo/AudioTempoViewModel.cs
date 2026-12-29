@@ -129,9 +129,9 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
         {
             if (!refresh) await Task.Delay(PreviewWork<AudioGainScan>.EditDelay, cancellation);
             cancellation.ThrowIfCancellationRequested();
-            var progress = new Progress<ConversionProgress>(item => report("Reading tracks", item.Completed, item.Found));
-            var reading = work.ReadAsync(scanToken => Task.Run(() =>
-                service.ScanTempoAsync(inputs, recurse, progress, scanToken), scanToken), cancellation);
+            var progress = new ScanProgress<ConversionProgress>(item => report("Reading tracks", item.Completed, item.Found));
+            var reading = work.ReadAsync(PreviewProgress, (scanToken, rows) => Task.Run(() =>
+                service.ScanTempoAsync(inputs, recurse, progress, scanToken, rows), scanToken), cancellation);
             if (!reading.IsCompleted) Status = "Reading tracks…";
             var scan = await reading;
             cancellation.ThrowIfCancellationRequested();

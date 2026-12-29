@@ -11,6 +11,25 @@ namespace KaraokeToolkit.Tests.Tagging;
 
 public class KaraokeTaggingTests
 {
+    [Fact]
+    public async Task ScanReportsUniquePairsAndLeavesAmbiguousGraphicsUnmatched()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        TestMediaFixture.Seed(folder, Action.AudioGToBin, "keep");
+        string audio = Path.Combine(folder, "song.wav");
+        string graphics = Path.Combine(folder, "song.cdg");
+        string ambiguous = Path.Combine(folder, "other.cdg");
+        File.Copy(graphics, ambiguous);
+        File.Copy(audio, Path.ChangeExtension(ambiguous, ".wav"));
+        File.WriteAllBytes(Path.ChangeExtension(ambiguous, ".mp3"), []);
+        var updates = new List<TaggingPlanItem>();
+        var scan = await new KaraokeTaggingService().ReadInputsAsync([graphics, audio, ambiguous], false, default, null, updates.Add);
+        Assert.Equal(scan, updates);
+        Assert.Equal(2, scan.Count);
+        Assert.Null(Assert.Single(scan, x => x.Path == audio).Error);
+        Assert.NotNull(Assert.Single(scan, x => x.Path == ambiguous).Error);
+    }
+
     [Theory]
     [InlineData(".mp3", "00")]
     [InlineData(".wav", "0000")]

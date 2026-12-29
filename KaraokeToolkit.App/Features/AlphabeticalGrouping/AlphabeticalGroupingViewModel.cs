@@ -98,12 +98,15 @@ public sealed partial class AlphabeticalGroupingViewModel(IReadOnlyList<string> 
         try
         {
             if (!refresh) await Task.Delay(PreviewWork<AlphabeticalOrganizer.InputSnapshot>.EditDelay, cancellation);
-            var scan = work.ReadAsync(scanToken => organizer.ReadInputsAsync(inputs, scanToken), cancellation);
+            var scan = work.ReadAsync(PreviewProgress, (scanToken, loading) => organizer.ReadInputsAsync(inputs, scanToken, loading.Folder), cancellation);
             if (!scan.IsCompleted) Status = "Finding items to group…";
             var snapshot = await scan;
+            cancellation.ThrowIfCancellationRequested();
+            var targets = PreviewProgress.StartRows();
+            Status = "Checking destinations…";
             var result = await Task.Run(() =>
             {
-                var plan = snapshot.Plan(scope, ignoreArticle, separator, cancellation);
+                var plan = snapshot.Plan(scope, ignoreArticle, separator, cancellation, targets.Add);
                 var moves = new List<DestinationPreviewItem>();
                 var issues = new List<AlphabeticalPreviewIssue>();
                 foreach (var item in plan.Items)

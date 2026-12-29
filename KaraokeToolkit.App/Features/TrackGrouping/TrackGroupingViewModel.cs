@@ -142,10 +142,12 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
             string destination = hasDestination ? OutputFolder! : Path.Combine(Path.GetTempPath(), "Karaoke Toolkit Preview " + Guid.NewGuid());
             var options = BuildOptions();
             var request = new OperationRequest(OperationId.GroupByTrackId, inputs) { OutputFolder = OutputFolder ?? "", Grouping = options };
-            var scan = work.ReadAsync(scanToken => Task.Run(() => TrackGroupingPlanner.InputScan.Read(inputs,
-                hasDestination ? destination : null, scanToken), scanToken), token);
+            var scan = work.ReadAsync(PreviewProgress, (scanToken, loading) => Task.Run(() => TrackGroupingPlanner.InputScan.Read(inputs,
+                hasDestination ? destination : null, scanToken, loading.Folder), scanToken), token);
             if (!scan.IsCompleted) report("Scanning inputs", 0, 0);
             var sources = await scan;
+            token.ThrowIfCancellationRequested();
+            var targets = PreviewProgress.StartRows();
             bool checkedDestination = options.UseSelectedFolderRoots || hasDestination && sources.CanCheckDestination(destination);
             bool needsDestination = !options.UseSelectedFolderRoots && !hasDestination;
             var preview = await Task.Run(() =>
@@ -158,7 +160,8 @@ public sealed partial class TrackGroupingViewModel(IReadOnlyList<string> inputs)
                         TrackGroupingPlanningStage.CheckingDestinations => "Checking item destinations",
                         TrackGroupingPlanningStage.CheckingConflicts => "Checking grouping conflicts",
                         _ => "Preparing preview"
-                    }, completed, total), skipOccupiedGroups: true);
+                    }, completed, total), skipOccupiedGroups: true,
+                    onTarget: (source, target) => targets.Add(source, $"Proposed: {target}"));
                 report("Preparing preview", 0, 0);
                 var tree = DestinationPreview.Build(plan.Items.Select(item => new DestinationPreviewItem(item.Source,
                     item.Destination, item.DestinationRoot ?? destination, item.IsDirectory, TrackGroupingPlanner.ApprovalGroup(item))),

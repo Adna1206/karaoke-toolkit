@@ -30,7 +30,7 @@ public sealed class AudioGainScan
 }
 
 public sealed record AudioScanUpdate(int Index, string Source, bool Completed = false,
-    TimeSpan? Duration = null, double? Lufs = null, double? PeakDbtp = null, string? Error = null);
+    TimeSpan? Duration = null, double? Lufs = null, double? PeakDbtp = null, string? Error = null, string? Format = null);
 
 public sealed partial class AudioGainService
 {
@@ -50,6 +50,7 @@ public sealed partial class AudioGainService
         var (selection, sources) = CollectInputs(inputs, recurse,
             path => IsSupportedInput(path) || key && VideoTempoMedia.IsSupportedPath(path), token);
         var results = new List<AudioGainItem>();
+        var companions = new Dictionary<string, ILookup<string, string>>(InputSelection.Paths);
         var clock = Stopwatch.StartNew();
         Report(progress, clock, sources.Count, 0, "Measuring audio…");
         foreach (string source in sources.Order(InputSelection.Paths))
@@ -59,7 +60,7 @@ public sealed partial class AudioGainService
             try
             {
                 var item = key && VideoTempoMedia.IsSupportedPath(source)
-                    ? await MeasureVideoKeyAsync(source, token) : await MeasureAudioAsync(source, key, token);
+                    ? await MeasureVideoKeyAsync(source, token) : await MeasureAudioAsync(source, key, companions, token);
                 if (item.SourceHash != await HashAsync(source, token)) throw new IOException("Source changed while measuring.");
                 results.Add(item);
             }
@@ -76,11 +77,12 @@ public sealed partial class AudioGainService
         return new(selection, results.ToArray());
     }
 
-    private static async Task<AudioGainItem> MeasureAudioAsync(string source, bool key, CancellationToken token)
+    private static async Task<AudioGainItem> MeasureAudioAsync(string source, bool key,
+        Dictionary<string, ILookup<string, string>> companions, CancellationToken token)
     {
         if (!IsSupportedInput(source)) throw new NotSupportedException("Unsupported audio file extension.");
         string hash = await HashAsync(source, token);
-        string? graphics = IsZip(source) ? null : FindGraphics(source);
+        string? graphics = IsZip(source) ? null : FindGraphics(source, companions, token);
         string? graphicsHash = graphics == null ? null : await HashAsync(graphics, token);
         return new(source, hash, graphics, graphicsHash, await MeasureSourceAsync(source, key, token));
     }
@@ -106,10 +108,10 @@ public sealed partial class AudioGainService
             if (Directory.Exists(path))
             {
                 RunSession.CheckPlainPath(path);
-                foreach (string folder in ConversionService.EnumerateFolders(path, recurse))
+                foreach (string folder in ConversionService.EnumerateFolders(path, recurse, token))
                 {
                     token.ThrowIfCancellationRequested();
-                    sources.UnionWith(Directory.EnumerateFiles(folder).Where(include));
+                    sources.UnionWith(InputSelection.ScanEntries(Directory.EnumerateFiles(folder), token).Where(include));
                 }
             }
             else sources.Add(path);
@@ -117,11 +119,14 @@ public sealed partial class AudioGainService
         return (selection, sources);
     }
 
-    private static string? FindGraphics(string source)
+    private static string? FindGraphics(string source, Dictionary<string, ILookup<string, string>> cache, CancellationToken token)
     {
-        string[] companions = Directory.GetFiles(Path.GetDirectoryName(source)!).Where(path =>
-            Path.GetExtension(path).Equals(".cdg", StringComparison.OrdinalIgnoreCase) &&
-            Path.GetFileNameWithoutExtension(path).Equals(Path.GetFileNameWithoutExtension(source), StringComparison.OrdinalIgnoreCase)).ToArray();
+        string folder = Path.GetDirectoryName(source)!;
+        if (!cache.TryGetValue(folder, out var graphics))
+            cache[folder] = graphics = InputSelection.ScanEntries(Directory.EnumerateFiles(folder), token)
+                .Where(path => Path.GetExtension(path).Equals(".cdg", StringComparison.OrdinalIgnoreCase))
+                .ToLookup(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase);
+        var companions = graphics[Path.GetFileNameWithoutExtension(source)].ToArray();
         if (companions.Length > 1) throw new InvalidDataException("Multiple matching CDG files.");
         return companions.SingleOrDefault();
     }

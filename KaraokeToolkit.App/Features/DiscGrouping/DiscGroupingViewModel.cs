@@ -92,10 +92,13 @@ public sealed partial class DiscGroupingViewModel(IReadOnlyList<string> inputs, 
         try
         {
             if (!refresh) await Task.Delay(PreviewWork<FilenameRenameService.InputSnapshot>.EditDelay, cancellation);
-            var scan = work.ReadAsync(scanToken => Task.Run(() => FilenameRenameService.ReadInputs(inputs, scanToken), scanToken), cancellation);
+            var scan = work.ReadAsync(PreviewProgress, (scanToken, loading) => Task.Run(() => FilenameRenameService.ReadInputs(inputs, scanToken, loading.Folder), scanToken), cancellation);
             if (!scan.IsCompleted) Status = "Finding tracks to group…";
             var snapshot = await scan;
-            var result = await Task.Run(() => BuildPreview(request, snapshot, cancellation), cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            Status = "Checking Disc ID folders…";
+            var proposals = PreviewProgress.StartRows();
+            var result = await Task.Run(() => BuildPreview(request, snapshot, proposals, cancellation), cancellation);
             cancellation.ThrowIfCancellationRequested();
             preview = new(request, result.Plan);
             SetTree(result.Tree, result.Keys);
@@ -127,9 +130,10 @@ public sealed partial class DiscGroupingViewModel(IReadOnlyList<string> inputs, 
 
     private static (DiscGroupingPlan Plan, IReadOnlyList<DestinationPreviewNode> Tree, string[] Keys,
         List<DiscGroupingIssue> Issues, int Ready) BuildPreview(DiscGroupingRequest request,
-        FilenameRenameService.InputSnapshot snapshot, CancellationToken token)
+        FilenameRenameService.InputSnapshot snapshot, PreviewRows proposals, CancellationToken token)
     {
-        var plan = DiscGroupingService.Plan(request, snapshot, token);
+        var plan = DiscGroupingService.Plan(request, snapshot, token, item =>
+            proposals.Add(item.Source, item.Issue ?? $"Proposed: {item.Destination}"));
         var moves = new List<DestinationPreviewItem>();
         var issues = new List<DiscGroupingIssue>();
         foreach (var item in plan.Items)

@@ -13,6 +13,20 @@ namespace KaraokeToolkit.Tests.Audio;
 
 public class AudioTempoTests
 {
+    [Fact]
+    public async Task ScanReportsOneMeasurementPerPairBeforeTimingIsPlanned()
+    {
+        string audio = WritePair(TestMediaFixture.NewFolder(), "ABC-001");
+        var updates = new List<AudioScanUpdate>();
+        await new AudioGainService().ScanTempoAsync([audio, Path.ChangeExtension(audio, ".cdg")], false,
+            preview: new SynchronousProgress<AudioScanUpdate>(updates.Add));
+        Assert.Equal(2, updates.Count);
+        Assert.Equal(new AudioScanUpdate(0, audio), updates[0]);
+        Assert.True(updates[1].Completed);
+        Assert.Equal(TimeSpan.FromSeconds(2), updates[1].Duration);
+        Assert.StartsWith("WAV", updates[1].Format);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

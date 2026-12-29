@@ -76,7 +76,7 @@ public sealed partial class ZipRepackViewModel : ObservableObject
         var progress = Progress.Begin(message => Status = message);
         try
         {
-            var scan = await work.ReadAsync(ct => Task.Run(async () =>
+            var scan = await work.ReadAsync(Progress, (ct, loading) => Task.Run(async () =>
             {
                 var sources = InputSelection.Plan(OperationId.RepackZip, inputs, options.RecurseFolders, ct)
                     .SelectMany(batch => batch.Sources).ToArray();
@@ -89,6 +89,7 @@ public sealed partial class ZipRepackViewModel : ObservableObject
                     {
                         items.Add(new(path, null, error.Message));
                     }
+                    loading.Add(path, items[^1].Error ?? $"{items[^1].Archive!.EntryCount:N0} ZIP entries");
                     progress("Reading ZIP directories", items.Count, sources.Length);
                 }
                 return items.ToArray();

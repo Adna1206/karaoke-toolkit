@@ -10,6 +10,24 @@ namespace KaraokeToolkit.Tests.FileOperations;
 public class AlphabeticalOrganizerTests
 {
     [Fact]
+    public async Task ExplicitSelectionsShareOneListingAndReportOnlySelectedTracksAndMates()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string[] files = new[] { "April.mp3", "April.cdg", "Blue.wav", "Blue.cdg", "Other.mp3" }
+            .Select(name => Path.Combine(folder, name)).ToArray();
+        foreach (string path in files) File.WriteAllText(path, "fixture");
+        var folders = new List<(string, int)>();
+        var snapshot = await new AlphabeticalOrganizer().ReadInputsAsync([files[0], files[3]], default,
+            (path, count) => folders.Add((path, count)));
+        Assert.Equal((folder, 5), Assert.Single(folders));
+        var targets = new Dictionary<string, string>();
+        var plan = snapshot.Plan(AlphabeticalOrganizeScope.Files, false, onTarget: targets.Add);
+        Assert.Equal(4, plan.Items.Count);
+        Assert.DoesNotContain(files[4], targets.Keys);
+        Assert.All(plan.Items, item => Assert.Equal(item.Destination, targets[item.Source]));
+    }
+
+    [Fact]
     public async Task MultipleFoldersOrganizeImmediateChildFoldersWithoutMovingExistingBuckets()
     {
         string first = TestMediaFixture.NewFolder(), second = TestMediaFixture.NewFolder();

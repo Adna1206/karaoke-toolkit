@@ -200,6 +200,17 @@ Use `Shared.Previews.DestinationPreviewTable` for hierarchical destinations. Its
 checkboxes select entire branches, and its leaf rows show full paths on hover.
 Set `ShowSourceColumn` for a source tree with a separate destination column.
 
+For scans that can take time, use the read-only **Scan details** table in
+`OperationPreviewLayout`. The `PreviewWork.ReadAsync` callback receives a
+`PreviewRows` instance tied to its input scan. Append source details in scan
+order from the worker. Edits can reuse these rows. For setting-dependent
+proposals, check cancellation after awaiting the scan and call
+`PreviewProgress.StartRows()` on the UI thread before starting the planner.
+The first batch is posted immediately. Subsequent batches use the same
+100 ms interval as progress updates. Finish the current request with
+`PreviewProgress.Finish()` to discard pending rows and show the final plan.
+Keep approval choices and conflict decisions in the final preview.
+
 Follow the [activity table message standard](activity-messages.md). Activity
 rows use structured `ConversionProgress` source and label fields.
 Use `Processing` for per-item progress. The desktop formats paths relative

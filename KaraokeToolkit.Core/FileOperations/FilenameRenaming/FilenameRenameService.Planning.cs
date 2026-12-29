@@ -30,7 +30,7 @@ public sealed partial class FilenameRenameService
         string[] Children);
     internal sealed record RenameGroup(string[] Sources, string? Error);
 
-    public static InputSnapshot ReadInputs(IReadOnlyList<string> inputs, CancellationToken token)
+    public static InputSnapshot ReadInputs(IReadOnlyList<string> inputs, CancellationToken token, Action<string, int>? onFolder = null)
     {
         var listings = new Dictionary<string, FolderScan>(InputSelection.Paths);
         var shallow = Scan(inputs, false, ReadFolder, token);
@@ -46,13 +46,17 @@ public sealed partial class FilenameRenameService
         FolderScan ReadFolder(string folder)
         {
             if (!listings.TryGetValue(folder, out var entries))
+            {
                 listings[folder] = entries = ReadDirectory(folder, token);
+                onFolder?.Invoke(folder, entries.Existing.Count);
+            }
             return entries;
         }
     }
 
-    public static FilenameRenamePlan Plan(FilenameRenameRequest request, InputSnapshot snapshot, CancellationToken token) =>
-        Plan(request, token, snapshot.Folders(request.Recurse));
+    public static FilenameRenamePlan Plan(FilenameRenameRequest request, InputSnapshot snapshot, CancellationToken token,
+        Action<FilenameRenameItem>? onPlanned = null) =>
+        Plan(request, token, snapshot.Folders(request.Recurse), onPlanned);
 
     internal static InputSnapshot ReadInputs(IReadOnlyList<string> inputs, bool recurse, CancellationToken token)
     {
@@ -126,7 +130,8 @@ public sealed partial class FilenameRenameService
         return new(folder, existing, pairedStems, result.ToArray(), children);
     }
 
-    private static FilenameRenamePlan Plan(FilenameRenameRequest request, CancellationToken token, IReadOnlyList<FolderScan>? snapshot = null)
+    private static FilenameRenamePlan Plan(FilenameRenameRequest request, CancellationToken token, IReadOnlyList<FolderScan>? snapshot = null,
+        Action<FilenameRenameItem>? onPlanned = null)
     {
         Func<string, string> rename;
         if (request.Cleanup is { } cleanup)
@@ -176,13 +181,20 @@ public sealed partial class FilenameRenameService
         return new(items.Select(item =>
         {
             token.ThrowIfCancellationRequested();
+            var planned = Resolve(item);
+            onPlanned?.Invoke(planned);
+            return planned;
+        }).ToArray());
+
+        FilenameRenameItem Resolve(FilenameRenameItem item)
+        {
             if (item.Destination == null) return item;
             if (occupiedGroups.Contains(item.Group))
                 return item with { Destination = null, Issue = item.Issue ?? "A companion's destination name is already in use." };
             if (duplicateGroups.Contains(item.Group))
                 return item with { Destination = null, Issue = "Multiple inputs would use the same destination name." };
             return request.RenameZipMembers && IsZip(item.Source) ? PlanZip(item, token) : item;
-        }).ToArray());
+        }
     }
 
     internal static FilenameRenameItem PlanZip(FilenameRenameItem item, CancellationToken token, bool requireMatchingPair = false)

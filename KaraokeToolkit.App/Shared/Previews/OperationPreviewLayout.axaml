@@ -32,8 +32,31 @@
           <TextBlock Classes="heading3" Text="{Binding #Layout.PreviewTitle}" VerticalAlignment="Center"/>
         </DockPanel>
         <ContentPresenter Grid.Row="1" Classes="operationPreview" Classes.withIssues="{Binding #Layout.HasIssues}"
-                          Content="{Binding #Layout.PreviewContent}"/>
-        <GridSplitter Grid.Row="2" IsVisible="{Binding #Layout.HasIssues}" Height="14"
+                          IsVisible="{Binding !#Layout.Progress.Rows.HasRows}" Content="{Binding #Layout.PreviewContent}"/>
+        <shared:TableView Grid.Row="1" Grid.RowSpan="3" IsVisible="{Binding #Layout.Progress.Rows.HasRows}">
+          <shared:TableView.Header>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <TextBlock Text="Source"/>
+              <TextBlock Grid.Column="1" Text="Scan details"/>
+            </Grid>
+          </shared:TableView.Header>
+          <shared:TableView.Rows>
+            <ListBox Classes="tableItems"
+                     ItemsSource="{Binding #Layout.Progress.Rows.Items}" AutomationProperties.Name="Scanning preview">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="previews:ScanningRow">
+                  <Border Classes="tableRow">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" ToolTip.Tip="{Binding Source}">
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </shared:TableView.Rows>
+        </shared:TableView>
+        <GridSplitter Grid.Row="2" IsVisible="{Binding #IssuesPane.IsVisible}" Height="14"
                       ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" HorizontalAlignment="Stretch"
                       AutomationProperties.Name="{Binding #Layout.IssuesTitle, StringFormat='Resize {0} panel'}">
           <GridSplitter.Template>
@@ -45,7 +68,13 @@
             </ControlTemplate>
           </GridSplitter.Template>
         </GridSplitter>
-        <Border Grid.Row="3" IsVisible="{Binding #Layout.HasIssues}" ClipToBounds="True" SizeChanged="IssuesPane_SizeChanged">
+        <Border Grid.Row="3" x:Name="IssuesPane" ClipToBounds="True" SizeChanged="IssuesPane_SizeChanged">
+          <Border.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="#Layout.HasIssues"/>
+              <Binding Path="!#Layout.Progress.Rows.HasRows"/>
+            </MultiBinding>
+          </Border.IsVisible>
           <Grid x:Name="IssuesBody" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="6">
             <TextBlock Classes="heading3" Text="{Binding #Layout.IssuesTitle}"/>
             <ContentPresenter Grid.Row="1" Content="{Binding #Layout.IssuesContent}"/>

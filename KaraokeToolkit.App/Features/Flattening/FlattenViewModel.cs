@@ -90,7 +90,7 @@ public sealed partial class FlattenViewModel : DestinationPreviewViewModel
                     throw new ArgumentException("Enter a whole number of levels greater than zero.");
                 depth = (int)number;
             }
-            var result = await service.PlanAsync(inputs, depth, cancellation);
+            var result = await service.PlanAsync(inputs, depth, cancellation, PreviewProgress.StartRows().Folder);
             var tree = await Task.Run(() => DestinationPreview.Build(result.Moves.Select(move => new DestinationPreviewItem(
                 move.Source, move.Destination, move.Root, move.IsDirectory, move.Group)), cancellation, groupBySource: true), cancellation);
             cancellation.ThrowIfCancellationRequested();

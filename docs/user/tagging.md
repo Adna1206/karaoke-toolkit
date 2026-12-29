@@ -8,8 +8,8 @@ Use **Refresh** to read the files and their current tags again.
 Use the table's header checkbox to select or clear all editable rows. See
 [selecting items in operation previews](file-workflow-features.md#selecting-items-in-operation-previews).
 Folder recursion uses the existing preference.
-The preview animates its progress bar while scanning inputs, then shows how many
-files it has checked once the file count is known. **Back** returns to the
+The preview lists current tags and read errors as files are checked. Once
+the scan finishes, the proposed tags become editable. **Back** returns to the
 selected operation and inputs. Confirm before leaving a preview with edits.
 
 The dropdown offers these built-in patterns.

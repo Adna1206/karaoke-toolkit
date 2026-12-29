@@ -5,6 +5,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace KaraokeToolkit.App.Shared.Previews;
 
+// Preview callbacks already marshal batched changes to the dispatcher.
+internal sealed class ScanProgress<T>(Action<T> report) : IProgress<T>
+{
+    public void Report(T value) => report(value);
+}
+
 public sealed partial class PreviewProgress : ObservableObject
 {
     [ObservableProperty] public partial bool IsVisible { get; private set; }
@@ -12,9 +18,22 @@ public sealed partial class PreviewProgress : ObservableObject
     [ObservableProperty] public partial double Percent { get; private set; }
 
     private object? current;
+    internal static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(100);
+    [ObservableProperty] public partial PreviewRows Rows { get; private set; } = new();
+
+    private bool reusableScan;
+
+    internal PreviewRows StartRows(bool reusable = false)
+    {
+        Rows.Stop();
+        reusableScan = reusable;
+        return Rows = new();
+    }
 
     internal Action<string, int, int> Begin(Action<string> setStatus)
     {
+        // Edits replace proposed destinations but can share the in-flight input scan.
+        if (!reusableScan) Rows.Stop();
         var preview = new object();
         current = preview;
         Percent = 0;
@@ -25,7 +44,7 @@ public sealed partial class PreviewProgress : ObservableObject
 
         return (stage, completed, total) =>
         {
-            if (stage == lastStage && Stopwatch.GetElapsedTime(lastUpdate).TotalMilliseconds < 100)
+            if (stage == lastStage && Stopwatch.GetElapsedTime(lastUpdate) < Interval)
                 return;
             lastStage = stage;
             lastUpdate = Stopwatch.GetTimestamp();
@@ -44,6 +63,7 @@ public sealed partial class PreviewProgress : ObservableObject
     internal void Finish()
     {
         current = null;
+        Rows.Stop();
         IsVisible = false;
     }
 }

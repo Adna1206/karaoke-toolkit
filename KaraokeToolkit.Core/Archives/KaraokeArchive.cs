@@ -14,7 +14,7 @@ internal static class KaraokeArchive
         if (length == 0 || length % CdgPacketSize != 0)
             throw new InvalidDataException("CDG must contain complete 24-byte packets.");
     }
-    internal static async Task<(string Audio, string Graphics)> ExtractAsync(string zipPath, CancellationToken token)
+    internal static async Task<(string Audio, string Graphics)> ExtractAsync(string zipPath, CancellationToken token, string? outputDirectory = null)
     {
         token.ThrowIfCancellationRequested();
         await using var source = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
@@ -32,8 +32,9 @@ internal static class KaraokeArchive
             !Path.GetFileNameWithoutExtension(graphics[0].Key!).Equals(Path.GetFileNameWithoutExtension(audio[0].Key!), StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("ZIP must contain exactly one matching audio/CDG pair.");
         // Flatten to the ZIP basename, matching the original public naming convention.
-        string cdg = Path.ChangeExtension(zipPath, ".cdg");
-        string music = Path.ChangeExtension(zipPath, Path.GetExtension(audio[0].Key!).ToLowerInvariant());
+        string output = outputDirectory == null ? zipPath : Path.Combine(outputDirectory, Path.GetFileName(zipPath));
+        string cdg = Path.ChangeExtension(output, ".cdg");
+        string music = Path.ChangeExtension(output, Path.GetExtension(audio[0].Key!).ToLowerInvariant());
         await ExtractEntryAsync(graphics[0], cdg, token);
         await ExtractEntryAsync(audio[0], music, token);
         ValidateGraphics(cdg);

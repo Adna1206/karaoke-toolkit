@@ -7,10 +7,10 @@ namespace KaraokeToolkit.Core.FileOperations.Flattening;
 public sealed partial class FolderFlatteningService
 {
     /// <summary>Plans a fixed positive depth, or all levels when the depth is null.</summary>
-    public Task<FlattenPlan> PlanAsync(IEnumerable<string> folders, int? levels, CancellationToken token = default) =>
-        Task.Run(() => BuildPlan(folders, levels, token), token);
+    public Task<FlattenPlan> PlanAsync(IEnumerable<string> folders, int? levels, CancellationToken token = default, Action<string, int>? onFolder = null) =>
+        Task.Run(() => BuildPlan(folders, levels, token, onFolder), token);
 
-    private static FlattenPlan BuildPlan(IEnumerable<string> folders, int? levels, CancellationToken token)
+    private static FlattenPlan BuildPlan(IEnumerable<string> folders, int? levels, CancellationToken token, Action<string, int>? onFolder)
     {
         if (levels is <= 0) throw new ArgumentOutOfRangeException(nameof(levels), "Enter a positive number of levels.");
         var roots = SelectedRoots(folders);
@@ -50,6 +50,7 @@ public sealed partial class FolderFlatteningService
                     issues.Add(Skipped(folder, "Could not read folder. " + error.Message));
                     continue;
                 }
+                onFolder?.Invoke(folder, entries.Length);
                 foldersInRoot.Add(new(root, folder, entries.Select(entry => entry.FullName).ToArray()));
                 foreach (var entry in entries.Reverse())
                 {

@@ -200,6 +200,19 @@ Cancellation, failed-item retry and crash recovery use the standard conversion w
 
 ## Selecting items in operation previews
 
+While a scan runs, the **Source** and **Scan details** columns show what the
+tool has read so far. Hover over a name to see its path. Short scans may go
+straight to the final preview.
+
+- Audio tools show measurements, tagging shows current tags, and ZIP repacking
+  shows entry counts.
+- Folder operations show directories and the number of entries read, including
+  entries that may be excluded later. Renaming and grouping can also show
+  proposed names or destinations as they are checked.
+
+Wait for the final table or tree before selecting work. The tool can still
+find conflicts between items during the scan. **Refresh** starts a new scan.
+
 The previews for filename cleanup, pattern renaming, alphabetical grouping, Track ID and Disc ID grouping,
 tagging, and audio adjustment start with ready items checked. Audio+G tempo tracks
 that need catch-up require individual approval. Clear a

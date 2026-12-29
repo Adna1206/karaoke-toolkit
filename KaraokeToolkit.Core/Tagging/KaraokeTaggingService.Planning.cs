@@ -33,11 +33,11 @@ public sealed partial class KaraokeTaggingService
         => ReadInputsAsync(inputs, pattern, recurse, token, report);
 
     public Task<IReadOnlyList<TaggingPlanItem>> ReadInputsAsync(IEnumerable<string> inputs, bool recurse,
-        CancellationToken token, Action<int, int>? report)
-        => ReadInputsAsync(inputs, null, recurse, token, report);
+        CancellationToken token, Action<int, int>? report, Action<TaggingPlanItem>? onRead = null)
+        => ReadInputsAsync(inputs, null, recurse, token, report, onRead);
 
     private static Task<IReadOnlyList<TaggingPlanItem>> ReadInputsAsync(IEnumerable<string> inputs, string? pattern, bool recurse,
-        CancellationToken token, Action<int, int>? report)
+        CancellationToken token, Action<int, int>? report, Action<TaggingPlanItem>? onRead = null)
         => Task.Run(async () =>
         {
             var template = pattern == null ? null : new FilenameTagPattern(pattern);
@@ -52,13 +52,19 @@ public sealed partial class KaraokeTaggingService
                 }
                 else files.Add(path);
             // Selecting the CDG selects its accompanying audio, but never causes duplicate writes.
-            foreach (string cdg in files.Where(p => Path.GetExtension(p).Equals(".cdg", StringComparison.OrdinalIgnoreCase)).ToArray())
+            foreach (var folder in files.Where(p => Path.GetExtension(p).Equals(".cdg", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(p => Path.GetDirectoryName(p)!, InputSelection.Paths))
             {
                 await OperationPause.WaitAsync(token);
-                token.ThrowIfCancellationRequested();
-                var audio = Directory.GetFiles(Path.GetDirectoryName(cdg)!).Where(p => MediaExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)
-                    && Path.GetFileNameWithoutExtension(p).Equals(Path.GetFileNameWithoutExtension(cdg), StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (audio.Length == 1) { files.Remove(cdg); files.Add(audio[0]); }
+                var media = InputSelection.ScanEntries(Directory.EnumerateFiles(folder.Key), token)
+                    .Where(p => MediaExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase))
+                    .ToLookup(p => Path.GetFileNameWithoutExtension(p), StringComparer.OrdinalIgnoreCase);
+                foreach (string cdg in folder)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var audio = media[Path.GetFileNameWithoutExtension(cdg)];
+                    if (audio.Count() == 1) { files.Remove(cdg); files.Add(audio.Single()); }
+                }
             }
             var result = new List<TaggingPlanItem>();
             report?.Invoke(0, files.Count);
@@ -69,9 +75,9 @@ public sealed partial class KaraokeTaggingService
                 try
                 {
                     RunSession.CheckPlainPath(path);
-                    string hash = RecoveryFingerprint.Hash(path);
                     string extension = Path.GetExtension(path).ToLowerInvariant();
                     if (extension is ".bin" or ".cdg") throw new NotSupportedException("BIN and CDG have no standard metadata fields. Tag their audio or a converted media file instead.");
+                    string hash = RecoveryFingerprint.Hash(path);
                     var tags = template?.Parse(Path.GetFileNameWithoutExtension(path));
                     KaraokeTags existing;
                     if (extension == ".zip")
@@ -80,9 +86,7 @@ public sealed partial class KaraokeTaggingService
                         Directory.CreateDirectory(temporary);
                         try
                         {
-                            string copy = Path.Combine(temporary, Path.GetFileName(path));
-                            File.Copy(path, copy);
-                            var pair = await KaraokeArchive.ExtractAsync(copy, token);
+                            var pair = await KaraokeArchive.ExtractAsync(path, token, temporary);
                             existing = ReadTags(pair.Audio);
                         }
                         finally { Directory.Delete(temporary, true); }
@@ -93,6 +97,7 @@ public sealed partial class KaraokeTaggingService
                 }
                 catch (Exception error) when (error is not OperationCanceledException)
                 { result.Add(new(path, null, null, error.Message, null)); }
+                onRead?.Invoke(result[^1]);
                 report?.Invoke(result.Count, files.Count);
             }
             return (IReadOnlyList<TaggingPlanItem>)result;
