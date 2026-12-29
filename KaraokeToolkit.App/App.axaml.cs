@@ -37,6 +37,7 @@ public partial class App : Application
         IClassicDesktopStyleApplicationLifetime desktop, MainWindow window)
     {
         var model = new MainViewModel();
+        WindowAppearance.SetAccent(model.Accent);
         WindowAppearance.SetTheme(model.Theme);
         model.ThemeChanged += WindowAppearance.SetTheme;
         WindowAppearance.SetBackdrop(model.Backdrop);

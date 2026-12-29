@@ -17,6 +17,8 @@ the document syntax nor the parser that reads it.
 Use a shallow hierarchy based on who owns the data and when it changes.
 `Processing` belongs to Core and applies to operations on every interface.
 `Desktop` belongs to App and stores preferences for the desktop experience.
+Its optional `AccentColour` element stores an opaque `#RRGGBB` value.
+A missing or invalid value uses the system accent.
 `AppliedSettingsMigrations` belongs to the settings store and tracks completed
 updates. Each owner can update its section while preserving the rest of the
 document. Keep all three in one file so a settings change and its migration

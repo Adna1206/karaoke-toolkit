@@ -15,7 +15,7 @@ internal static class OperationFolderDialogs
         {
             var (lease, pending) = await access.ReserveAsync([], folders);
             if (pending.Count != 0)
-                warn("An interrupted run uses this folder. Close this dialog and choose File → Recover interrupted runs.");
+                warn("An interrupted run uses this folder. Close this dialog and choose File → Check for interrupted runs…");
             return lease;
         }
         catch (OperationFolderInUseException error)

@@ -125,7 +125,7 @@ use separate controls.
 
 Each window controls its own run. The desktop, CLI and MCP block overlapping
 input and output folders, including parents and subfolders. A paused run keeps
-its reservations. Use **File → Recover interrupted runs…** to choose a
+its reservations. Use **File → Check for interrupted runs…** to choose a
 saved job after a crash. See [recovery in multiple windows](crash-recovery.md#multiple-windows).
 
 ## Review existing conversion outputs

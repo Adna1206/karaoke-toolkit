@@ -125,7 +125,7 @@ public partial class MainViewModel
             if (current == null)
             {
                 StatusOutcome = RunStatus.Warning;
-                Status = "That run is no longer available. Use File → Recover interrupted runs to check again.";
+                Status = "That run is no longer available. Choose File → Check for interrupted runs…";
                 return;
             }
             if (choice == RecoveryChoice.Abandon)

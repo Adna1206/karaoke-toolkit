@@ -7,7 +7,7 @@ indexed runs for overlapping inputs and destinations, even when their journals
 are in another folder.
 The status area shows “Checking for interrupted runs…” and an animated bar
 while searching selected folders or checking the saved-run index at startup
-or through **File → Recover interrupted runs…**. Nothing resumes automatically.
+or through **File → Check for interrupted runs…**. Nothing resumes automatically.
 Turn off **Check for interrupted runs on startup** to skip the startup check.
 Manual checks and checks before file changes stay available.
 
@@ -304,7 +304,7 @@ shared locks stop the operation. The server must enforce byte-range locks.
 Keep the coordination directory intact, including when the library is idle.
 
 For an interrupted job on another computer, select a participating source
-or destination folder and choose **File → Recover interrupted runs…**. In
+or destination folder and choose **File → Check for interrupted runs…**. In
 the CLI use `recovery-list` with a folder, or pass the folder to MCP
 `list_recovery`. Startup and unscoped discovery check the local profile.
 The shared index points to the original journal. No media or checkpoint
@@ -327,7 +327,7 @@ compatible filesystem locking. Mixed Windows/Unix access is unsupported.
 ### Several interrupted runs
 
 If a process exits unexpectedly, the operating system releases its reservations.
-Choose **File → Recover interrupted runs…**, run CLI `recovery-list` or call
+Choose **File → Check for interrupted runs…**, run CLI `recovery-list` or call
 MCP `list_recovery` to inspect unfinished jobs.
 Active and paused jobs, including queued conversions and jobs awaiting an
 overwrite decision, stay with their owning clients.

@@ -233,6 +233,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         NotifyPropertyChangedFor(nameof(ShowFooterProgress))]
     public partial bool ShowRecoveryCheckProgress { get; private set; }
     public OverwritePolicy OverwritePolicy { get; private set; } = OverwritePolicy.Ask;
+    public AccentPreference Accent { get; private set; }
     public ApplicationTheme Theme { get; private set; } = ApplicationTheme.System;
     public ApplicationBackdrop Backdrop { get; private set; } = ApplicationBackdrop.Automatic;
     public event Action<ApplicationBackdrop>? BackdropChanged;
@@ -390,6 +391,7 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
             OptionsWindowSize = store.LoadSettingsWindowSize();
             OverwritePolicy = store.LoadOverwritePolicy();
             Theme = store.LoadTheme();
+            Accent = store.LoadAccent();
             Backdrop = store.LoadBackdrop();
             ValidateBeforeConversion = store.LoadValidateBeforeConversion();
             IgnoreLeadingTheForFileOrganization = store.LoadIgnoreLeadingTheForFileOrganization();
@@ -449,12 +451,13 @@ public partial class MainViewModel : ViewModelBase, IBusyViewModel
         bool ignoreLeadingTheForFileOrganization, AudioBitratePreferences audioBitrates, ApplicationBackdrop backdrop, bool rememberInputFolder,
         RecoveryVerificationMode? recoveryVerification = null, bool? saveResumableRun = null, bool? checkForUpdatesOnStartup = null,
         bool? checkForInterruptedRunsOnStartup = null, FileCheckTiming? checkTiming = null,
-        RecoveryVerificationMode? moveRecoveryVerification = null)
+        RecoveryVerificationMode? moveRecoveryVerification = null, AccentPreference? accent = null)
     {
         store.Save(options, policy, theme, validateBeforeConversion, ignoreLeadingTheForFileOrganization, audioBitrates,
             backdrop: backdrop, rememberInputFolder: rememberInputFolder, recoveryVerification: recoveryVerification, saveResumableRun: saveResumableRun,
             checkForUpdatesOnStartup: checkForUpdatesOnStartup, checkForInterruptedRunsOnStartup: checkForInterruptedRunsOnStartup,
-            checkTiming: checkTiming, moveRecoveryVerification: moveRecoveryVerification);
+            checkTiming: checkTiming, moveRecoveryVerification: moveRecoveryVerification, accent: accent);
+        Accent = accent ?? Accent;
         CheckTiming = checkTiming ?? CheckTiming;
         RecoveryVerification = recoveryVerification ?? RecoveryVerification;
         MoveRecoveryVerification = moveRecoveryVerification ?? MoveRecoveryVerification;

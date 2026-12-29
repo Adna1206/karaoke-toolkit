@@ -32,6 +32,10 @@ public sealed class SettingsDefinitions
         "Theme", "Colour theme", "Colour theme",
         "System Default follows your operating system's light or dark theme.",
         SettingCategory.General, Array.AsReadOnly<string>(["System Default", "Light", "Dark"]));
+    public ChoiceSettingDefinition<string> Accent { get; } = new(
+        "AccentColour", "Accent colour", "Accent colour",
+        "Use the system accent or pick a custom colour for selections and controls. Status colours stay the same.",
+        SettingCategory.General, Array.AsReadOnly<string>(["System", "Custom"]));
     public ChoiceSettingDefinition<string> Backdrop { get; } = new(
         "Backdrop", "Window backdrop", "Unavailable effects fall back to Solid.",
         "On Windows 11, Automatic tries Mica, Acrylic, then Solid. Elsewhere it uses Solid. Acrylic uses Dark with System Default. Choose Light to override it.",
@@ -156,7 +160,7 @@ public sealed class SettingsDefinitions
     public ButtonDefinition Apply { get; } = new(ButtonAction.Apply, "Save pending settings and keep this window open.");
     public IReadOnlyList<SettingDefinition> All => Array.AsReadOnly<SettingDefinition>([
         MoveRecoveryVerification, WriteRecoveryVerification, FileCheckTiming, SaveResumableRun, CheckForInterruptedRunsOnStartup,
-        Backdrop, CheckForUpdatesOnStartup, RememberInputFolder,
+        Accent, Backdrop, CheckForUpdatesOnStartup, RememberInputFolder,
         Theme, RecurseFolders, IgnoreLeadingTheForFileOrganization, DeleteOriginals, ValidateBeforeConversion, AutoCreateCueText, Overwrite, NamingFormat, RenameRepackMembers, Algorithm, CompressionLevel, Encoder, Bitrate, ExperimentalDiscRipping, CdrdaoExecutablePath, VideoContainer, VideoResolution, VideoGraphicsSmoothing, VideoFrameRate, VideoBitrateKbps, VideoAudioMatchSourceBitrate, VideoAudioBitrateKbps
     ]);
 }

@@ -31,6 +31,9 @@ public sealed class ApplicationSettingsStore(string path, bool persistRenameBins
         return (remember, remember ? desktop?.Element("LastInputFolder")?.Value : null);
     }
 
+    internal AccentPreference LoadAccent() =>
+        AccentPreference.Parse(processing.ReadDesktopPreferences()?.Element("AccentColour")?.Value);
+
     internal bool LoadCheckForUpdatesOnStartup() => bool.TryParse(
         processing.ReadDesktopPreferences()?.Element("CheckForUpdatesOnStartup")?.Value, out bool enabled) && enabled;
 
@@ -46,7 +49,8 @@ public sealed class ApplicationSettingsStore(string path, bool persistRenameBins
         ApplicationBackdrop? backdrop = null, IReadOnlyList<string>? taggingPatterns = null, string? lastTaggingPattern = null,
         bool? rememberInputFolder = null, string? lastInputFolder = null, RecoveryVerificationMode? recoveryVerification = null, bool? saveResumableRun = null,
         bool? checkForUpdatesOnStartup = null, bool? checkForInterruptedRunsOnStartup = null, FileCheckTiming? checkTiming = null,
-        RecoveryVerificationMode? moveRecoveryVerification = null, FilenameCleanupOptions? cleanup = null)
+        RecoveryVerificationMode? moveRecoveryVerification = null, FilenameCleanupOptions? cleanup = null,
+        AccentPreference? accent = null)
     {
         if (settingsWindowSize is { IsValid: false }) throw new ArgumentOutOfRangeException(nameof(settingsWindowSize));
         if (theme.HasValue && !Enum.IsDefined(theme.Value)) throw new ArgumentOutOfRangeException(nameof(theme));
@@ -60,6 +64,7 @@ public sealed class ApplicationSettingsStore(string path, bool persistRenameBins
             if (cleanup != null) desktop.SetElementValue("FilenameCleanup", JsonSerializer.Serialize(cleanup));
             if (checkForUpdatesOnStartup.HasValue) desktop.SetElementValue("CheckForUpdatesOnStartup", checkForUpdatesOnStartup.Value);
             if (theme.HasValue) desktop.SetElementValue("Theme", theme.Value);
+            if (accent.HasValue) desktop.SetElementValue("AccentColour", accent.Value.Hex);
             if (backdrop.HasValue) desktop.SetElementValue("Backdrop", backdrop.Value);
             if (rememberInputFolder.HasValue) desktop.SetElementValue("RememberInputFolder", rememberInputFolder.Value);
             if (rememberInputFolder == false) desktop.Element("LastInputFolder")?.Remove();

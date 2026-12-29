@@ -7,6 +7,7 @@ using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.App.Metadata;
 using KaraokeToolkit.Core.Settings;
 using System;
+using Avalonia.Media;
 using System.ComponentModel;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -23,11 +24,11 @@ public partial class SettingsViewModel : ViewModelBase
     private bool initializing;
     private sealed record Snapshot(ConversionOptions Options, int Overwrite, int Theme, bool Validate, bool IgnoreLeadingThe,
         AudioBitratePreferences AudioBitrates, int Backdrop, bool RememberInputFolder, int RecoveryVerification, bool SaveResumableRun,
-        bool CheckForUpdatesOnStartup, bool CheckForInterruptedRunsOnStartup, int CheckTiming, int MoveRecoveryVerification);
+        bool CheckForUpdatesOnStartup, bool CheckForInterruptedRunsOnStartup, int CheckTiming, int MoveRecoveryVerification, AccentPreference Accent);
     private Snapshot? applied;
     private Snapshot Current => new(ToOptions(), Overwrite, Theme, ValidateBeforeConversion, IgnoreLeadingTheForFileOrganization,
         audioBitrates, Backdrop, RememberInputFolder, RecoveryVerification, SaveResumableRun, CheckForUpdatesOnStartup, CheckForInterruptedRunsOnStartup,
-        CheckTiming, MoveRecoveryVerification);
+        CheckTiming, MoveRecoveryVerification, Accent);
     public bool HasChanges => applied != null && Current != applied;
 
     public void MarkApplied()
@@ -91,6 +92,13 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] public partial bool RememberInputFolder { get; set; }
     [ObservableProperty] public partial bool ExperimentalDiscRipping { get; set; }
     [ObservableProperty] public partial string CdrdaoExecutablePath { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCustomAccent), nameof(Accent))]
+    public partial int AccentMode { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Accent))]
+    public partial Color CustomColour { get; set; } = Color.FromRgb(0x77, 0x52, 0xCC);
+    public bool IsCustomAccent => AccentMode == 1;
+    public AccentPreference Accent => new(IsCustomAccent ? CustomColour : null);
+    public AccentPreference AppliedAccent => applied?.Accent ?? default;
     public IReadOnlyList<string> Themes => Definitions.Theme.Choices;
     public IReadOnlyList<string> Backdrops => Definitions.Backdrop.Choices;
     [ObservableProperty] public partial int Backdrop { get; set; }
@@ -229,6 +237,7 @@ public partial class SettingsViewModel : ViewModelBase
     {
         LoadEditablePreferences(new ConversionOptions(), new AudioBitratePreferences());
         Theme = (int)ApplicationTheme.System;
+        AccentMode = 0;
         Backdrop = (int)ApplicationBackdrop.Automatic;
         Overwrite = (int)OverwritePolicy.Ask;
         ValidateBeforeConversion = false;

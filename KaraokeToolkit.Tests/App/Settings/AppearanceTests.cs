@@ -6,6 +6,52 @@ namespace KaraokeToolkit.Tests.App.Settings;
 
 public class AppearanceTests
 {
+    [Fact]
+    public void AccentPreviewTracksOnlyAppliedColoursAndResetRemovesTheOverride()
+    {
+        string path = Path.Combine(TestMediaFixture.NewFolder(), "settings.xml");
+        var main = new MainViewModel(path);
+        Assert.Null(main.Accent.Custom);
+        var draft = new SettingsViewModel(main.Options);
+        bool Apply() => draft.Apply((options, policy, theme, validate, ignoreThe, bitrates, material) =>
+            main.SaveOptions(options, policy, theme, validate, ignoreThe, bitrates, material, false, accent: draft.Accent));
+
+        draft.AccentMode = 1;
+        draft.CustomColour = Avalonia.Media.Color.FromRgb(0, 0x91, 0xAE);
+        Assert.True(draft.HasChanges);
+        Assert.Null(draft.AppliedAccent.Custom);
+        Assert.True(Apply(), draft.Error);
+        Assert.False(draft.HasChanges);
+        Assert.Equal("#0091AE", draft.AppliedAccent.Hex);
+        main.SaveOptions(main.Options);
+        Assert.Equal(draft.Accent, new MainViewModel(path).Accent);
+
+        draft.CustomColour = Avalonia.Media.Colors.Purple;
+        Assert.False(draft.Apply((_, _, _, _) => throw new IOException()));
+        Assert.Equal(main.Accent, draft.AppliedAccent);
+        draft.ResetToDefaults();
+        Assert.True(draft.HasChanges);
+        Assert.Null(draft.Accent.Custom);
+        Assert.True(Apply(), draft.Error);
+        Assert.DoesNotContain("AccentColour", File.ReadAllText(path));
+        Assert.Null(new MainViewModel(path).Accent.Custom);
+    }
+
+    [Theory]
+    [InlineData("#FFFF00", true)]
+    [InlineData("#FFFFFF", true)]
+    [InlineData("#0000FF", false)]
+    [InlineData("#000000", false)]
+    public void AccentContentContrastsWithTheCustomFill(string value, bool useDarkContent) =>
+        Assert.Equal(useDarkContent, AccentPreference.Parse(value).UseDarkContent);
+
+    [Theory]
+    [InlineData("red")]
+    [InlineData("#00555555")]
+    [InlineData("#12XXXX")]
+    public void InvalidAccentUsesSystem(string value) =>
+        Assert.Null(AccentPreference.Parse(value).Custom);
+
     [Theory]
     [InlineData(ApplicationBackdrop.Automatic)]
     [InlineData(ApplicationBackdrop.Solid)]

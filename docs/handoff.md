@@ -1,5 +1,19 @@
 # Current handoff
 
+2026-12-29 · `feature/accent-colour` · base `b507677` · version 2026.12.2.
+The [appearance settings](development/ui-definitions.md) add System
+and Custom accents with live preview, contrast-aware controls and the
+Avalonia 12.2.0 picker. Includes **Help…** and the earlier **Check for
+interrupted runs…** rename, matching messages and guides. No unrelated edits.
+
+Passed `.\scripts\Test.ps1 -NoRestore -Filter 'FullyQualifiedName~KaraokeToolkit.Tests.App.'`
+(242 desktop tests) and `git diff --check`. Headless Avalonia verified picker
+input, Apply, closing with pending edits and menu rendering. Screenshots
+remain in `artifacts/accent-screens/`. Next, check native popup placement
+at high DPI and live OS accent changes on Windows.
+
+## Previous preview work
+
 2026-12-29 · `master` directly by request · base `e196a8e` · version 2026.12.2.
 All nine [desktop preview screens](user/file-workflow-features.md#selecting-items-in-operation-previews)
 use the [shared scan table](development/ui-definitions.md#activity-and-preview-tables).

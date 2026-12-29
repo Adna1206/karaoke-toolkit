@@ -17,7 +17,7 @@ runtime source matches, source assembly and remaining FFmpeg work.
 
 | Component | Version / scope | License text | App package |
 |---|---|---|---|
-| Avalonia UI packages | 12.2.0 | `Avalonia.txt` (MIT) | Common |
+| Avalonia UI packages (including Avalonia.Controls.ColorPicker) | 12.2.0 | `Avalonia.txt` (MIT) | Common |
 | Inter font bundled by Avalonia.Fonts.Inter | 12.2.0 package | `Inter.OFL.txt` (SIL OFL 1.1) | Common |
 | CommunityToolkit.Mvvm | 8.4.2 | `CommunityToolkit.Mvvm.txt` (MIT), `CommunityToolkit.Mvvm.ThirdPartyNotices.txt` | Common |
 | FFMpegCore | 6.0.0 | `FFMpegCore.txt` (MIT) | Common |

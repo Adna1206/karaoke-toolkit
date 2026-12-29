@@ -13,7 +13,7 @@ namespace KaraokeToolkit.App.Features.Settings;
 
 public partial class SettingsWindow : Window
 {
-    private readonly Action<ConversionOptions, OverwritePolicy, ApplicationTheme, bool, bool, AudioBitratePreferences, ApplicationBackdrop, bool, RecoveryVerificationMode?, bool?, bool?, bool?, FileCheckTiming?, RecoveryVerificationMode?>? save;
+    private readonly Action<ConversionOptions, OverwritePolicy, ApplicationTheme, bool, bool, AudioBitratePreferences, ApplicationBackdrop, bool, RecoveryVerificationMode?, bool?, bool?, bool?, FileCheckTiming?, RecoveryVerificationMode?, AccentPreference?>? save;
     public SettingsWindowSize LastNormalSize { get; private set; } = new();
     public int CurrentTabIndex => OptionsTabs.SelectedIndex;
     public SettingsWindow()
@@ -58,17 +58,27 @@ public partial class SettingsWindow : Window
     }
     public SettingsWindow(ConversionOptions options, OverwritePolicy policy, ApplicationTheme theme, bool validateBeforeConversion,
         bool ignoreLeadingTheForFileOrganization, AudioBitratePreferences audioBitrates,
-        Action<ConversionOptions, OverwritePolicy, ApplicationTheme, bool, bool, AudioBitratePreferences, ApplicationBackdrop, bool, RecoveryVerificationMode?, bool?, bool?, bool?, FileCheckTiming?, RecoveryVerificationMode?> save,
+        Action<ConversionOptions, OverwritePolicy, ApplicationTheme, bool, bool, AudioBitratePreferences, ApplicationBackdrop, bool, RecoveryVerificationMode?, bool?, bool?, bool?, FileCheckTiming?, RecoveryVerificationMode?, AccentPreference?> save,
         ApplicationBackdrop backdrop, bool rememberInputFolder, RecoveryVerificationMode recoveryVerification, bool saveResumableRun,
         bool checkForUpdatesOnStartup, bool checkForInterruptedRunsOnStartup, FileCheckTiming checkTiming,
-        RecoveryVerificationMode moveRecoveryVerification) : this()
+        RecoveryVerificationMode moveRecoveryVerification, AccentPreference accent) : this()
     {
         var model = new SettingsViewModel(options, audioBitrates) { Overwrite = (int)policy, Theme = (int)theme, Backdrop = (int)backdrop,
             ValidateBeforeConversion = validateBeforeConversion, IgnoreLeadingTheForFileOrganization = ignoreLeadingTheForFileOrganization,
             RememberInputFolder = rememberInputFolder, RecoveryVerification = (int)recoveryVerification, SaveResumableRun = saveResumableRun,
             CheckForUpdatesOnStartup = checkForUpdatesOnStartup, CheckForInterruptedRunsOnStartup = checkForInterruptedRunsOnStartup,
             CheckTiming = (int)checkTiming, MoveRecoveryVerification = (int)moveRecoveryVerification };
+        if (accent.Custom is { } colour)
+        {
+            model.CustomColour = colour;
+            model.AccentMode = 1;
+        }
         model.MarkApplied();
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(model.Accent)) WindowAppearance.SetAccent(model.Accent);
+        };
+        Closed += (_, _) => WindowAppearance.SetAccent(model.AppliedAccent);
         DataContext = model;
         this.save = save;
     }
@@ -88,7 +98,7 @@ public partial class SettingsWindow : Window
         (!model.HasChanges || (save != null && model.Apply((options, policy, theme, validate, ignoreThe, bitrates, backdrop) =>
             save(options, policy, theme, validate, ignoreThe, bitrates, backdrop, model.RememberInputFolder, (RecoveryVerificationMode)model.RecoveryVerification,
                 model.SaveResumableRun, model.CheckForUpdatesOnStartup, model.CheckForInterruptedRunsOnStartup,
-                (FileCheckTiming)model.CheckTiming, (RecoveryVerificationMode)model.MoveRecoveryVerification))));
+                (FileCheckTiming)model.CheckTiming, (RecoveryVerificationMode)model.MoveRecoveryVerification, model.Accent))));
     private async void ResetDefaults_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not SettingsViewModel model) return;

@@ -27,6 +27,26 @@
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.Theme}">
                                     <ComboBox ItemsSource="{Binding Themes}" SelectedIndex="{Binding Theme}"/>
                                 </ui:FormField>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.Accent}">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Width="300" HorizontalAlignment="Left">
+                                        <ComboBox ItemsSource="{Binding Definitions.Accent.Choices}" SelectedIndex="{Binding AccentMode}"
+                                                  HorizontalAlignment="Stretch" AutomationProperties.Name="Accent colour"/>
+                                        <ColorPicker Grid.Column="1" IsVisible="{Binding IsCustomAccent}" Width="142"
+                                                     Color="{Binding CustomColour, Mode=TwoWay}"
+                                                     IsAlphaEnabled="False" IsAlphaVisible="False"
+                                                     AutomationProperties.Name="Choose custom accent colour">
+                                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                <Border Width="18" Height="18" CornerRadius="4" BorderThickness="1"
+                                                        BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}">
+                                                    <Border.Background>
+                                                        <SolidColorBrush Color="{Binding CustomColour}"/>
+                                                    </Border.Background>
+                                                </Border>
+                                                <TextBlock Text="{Binding Accent.Hex}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </ColorPicker>
+                                    </Grid>
+                                </ui:FormField>
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.Backdrop}">
                                     <ComboBox ItemsSource="{Binding Backdrops}" SelectedIndex="{Binding Backdrop}"/>
                                 </ui:FormField>

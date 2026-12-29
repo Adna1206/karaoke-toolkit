@@ -91,7 +91,7 @@ Use the `processing` class for progress bars and buttons that start or
 resume work. The green palette follows the light or dark theme. Use neutral
 buttons for Back, Cancel, Refresh, Pause and Stop so the action that starts
 or resumes processing stands out. Use red for destructive confirmations and
-the system accent for ordinary selections. Show Resume immediately on a pause request.
+the chosen accent for ordinary selections. Show Resume immediately on a pause request.
 Both main bars turn amber only after the worker pauses. They return to
 green on resume and use neutral fills for stopped, warning or failed runs.
 
@@ -170,8 +170,13 @@ settings-store fallbacks. Presentation defaults and persistence live in
 The App store adds its XML entries inside Core's atomic save transaction, retaining
 compatibility with existing settings files. The catalogues do not introduce
 another copy of defaults.
-Colour theme (System/Light/Dark) and window backdrop (Automatic/Solid/Mica/Acrylic)
-are independent App preferences, saved together when Apply or OK is clicked.
+Colour theme (System/Light/Dark), accent colour (System/Custom) and window
+backdrop (Automatic/Solid/Mica/Acrylic) are independent desktop preferences.
+Under **Settings → General → Appearance**, choose **Custom** and open the
+colour swatch to preview a new accent in both light and dark themes.
+Apply or OK saves it. Cancel or closing the window restores the last applied
+accent. Reset selects System for the accent. Processing, pause and error
+colours remain independent of the accent.
 On Windows 11, Automatic tries Mica, then Acrylic, then Solid. Automatic uses
 Solid elsewhere. Acrylic uses Dark with the System theme preference, and an
 explicit Light choice overrides it. Other materials use the saved theme.

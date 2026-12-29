@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
 
 namespace KaraokeToolkit.App.Features.Settings;
 
@@ -29,6 +31,15 @@ internal static class WindowAppearance
         current = backdrop;
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             foreach (var window in desktop.Windows) Apply(window);
+    }
+
+    public static void SetAccent(AccentPreference preference)
+    {
+        if (Application.Current is not { } app) return;
+        var fluent = app.Styles.OfType<FluentTheme>().Single();
+        app.Resources["AccentContentBrush"] = preference.UseDarkContent ? Brushes.Black : Brushes.White;
+        foreach (var palette in fluent.Palettes.Values)
+            palette.Accent = preference.Custom ?? default;
     }
 
     public static void SetTheme(ApplicationTheme preference)

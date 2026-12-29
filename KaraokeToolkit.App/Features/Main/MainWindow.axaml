@@ -39,7 +39,7 @@
    </StackPanel>
    <Menu x:Name="MainMenu" Grid.ColumnSpan="3">
     <MenuItem Header="_File">
-     <MenuItem Header="Recover _interrupted runs…" Command="{Binding CheckRecoveryCommand}" IsEnabled="{Binding CanEdit}">
+     <MenuItem Header="Check for _interrupted runs…" Command="{Binding CheckRecoveryCommand}" IsEnabled="{Binding CanEdit}">
       <MenuItem.Icon><PathIcon Classes="menuGlyph" Data="{x:Static shared:DialogArtwork.Recovery}"/></MenuItem.Icon>
      </MenuItem>
      <MenuItem Header="View Last Run _Report…" Click="Results_Click" IsEnabled="{Binding CanViewReport}">
@@ -63,7 +63,7 @@
      </MenuItem>
     </MenuItem>
     <MenuItem Header="_Help">
-     <MenuItem Header="_Help" Click="Help_Click">
+     <MenuItem Header="_Help…" Click="Help_Click">
       <MenuItem.Icon><PathIcon Classes="menuGlyph" Data="{x:Static shared:DialogArtwork.Help}"/></MenuItem.Icon>
      </MenuItem>
      <MenuItem x:Name="CheckForUpdatesMenuItem" Header="Check for _updates…" Click="CheckForUpdates_Click">
