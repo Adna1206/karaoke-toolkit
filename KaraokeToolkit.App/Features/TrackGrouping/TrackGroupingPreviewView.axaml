@@ -8,72 +8,90 @@
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
-      <StackPanel Spacing="6">
-        <ui:FormField Label="Selected folders">
-            <ComboBox SelectedIndex="{Binding FolderHandling}">
-              <ComboBoxItem Content="Group files inside folders"/>
-              <ComboBoxItem Content="Group selected folders as items"/>
-            </ComboBox>
-        </ui:FormField>
-        <TextBlock IsVisible="{Binding UsesSelectedFolderRoots}" TextWrapping="Wrap"
-                   Text="Each selected folder is its own destination."/>
-        <Button IsVisible="{Binding NeedsWholeFolderDestination}" Content="{x:Static shared:ButtonAction.Destination}" Click="Browse_Click"/>
-        <ui:CheckField Label="Include subfolders" IsVisible="{Binding ScanFolders}" IsChecked="{Binding Recurse}"/>
-        <Separator Margin="0,4"/>
-        <ui:FormField Label="Grouping">
-            <ComboBox SelectedIndex="{Binding GroupingMode}">
-              <ComboBoxItem Content="Trailing digits"/>
-              <ComboBoxItem Content="Number ranges"/>
-            </ComboBox>
-        </ui:FormField>
-        <StackPanel Spacing="6" IsVisible="{Binding UsesTrailingDigits}">
-          <ui:FormField Label="Trailing digits">
-              <NumericUpDown Value="{Binding TrailingDigits}" Minimum="1" Maximum="8" FormatString="0"/>
-          </ui:FormField>
-          <ui:FormField Label="Folder style">
-              <ComboBox SelectedIndex="{Binding MaskStyle}">
-                <ComboBoxItem Content="Lowercase x"/>
-                <ComboBoxItem Content="Uppercase X"/>
-                <ComboBoxItem Content="Number signs (#)"/>
-                <ComboBoxItem Content="Range start with s"/>
-              </ComboBox>
-          </ui:FormField>
-          <ui:CheckField Label="Create parent folders" IsChecked="{Binding CreateParents}"/>
-          <StackPanel Spacing="6" Margin="20,0,0,0" IsVisible="{Binding CreateParents}">
-            <ui:FormField Label="Maximum parent levels (0 for all)">
-                <NumericUpDown Value="{Binding MaxParentLevels}" Minimum="0" Maximum="8" FormatString="0"/>
+      <StackPanel Classes="settingsPanel">
+        <HeaderedContentControl Classes="settingsSection" Header="Input">
+          <StackPanel>
+            <ui:FormField Label="Selected folders">
+                <ComboBox SelectedIndex="{Binding FolderHandling}">
+                  <ComboBoxItem Content="Group files inside folders"/>
+                  <ComboBoxItem Content="Group selected folders as items"/>
+                </ComboBox>
             </ui:FormField>
-            <ui:CheckField Label="Skip parents with only one child folder" IsChecked="{Binding SkipSingleChildParents}"/>
+            <ui:CheckField Label="Include subfolders" IsVisible="{Binding ScanFolders}" IsChecked="{Binding Recurse}"/>
           </StackPanel>
-        </StackPanel>
-        <StackPanel Spacing="6" IsVisible="{Binding UsesRanges}">
-          <ui:FormField Label="Items per range">
-              <NumericUpDown Value="{Binding RangeSize}" Minimum="1" Maximum="2147483647" FormatString="0"/>
-          </ui:FormField>
-          <ui:FormField Label="Range start">
-              <NumericUpDown Value="{Binding RangeStart}" Minimum="0" Maximum="2147483647" FormatString="0"/>
-          </ui:FormField>
-          <ui:FormField Label="Range separator">
-              <ComboBox SelectedIndex="{Binding RangeSeparatorStyle}">
-                <ComboBoxItem Content="-"/>
-                <ComboBoxItem Content="to"/>
-                <ComboBoxItem Content="Custom"/>
-              </ComboBox>
-          </ui:FormField>
-          <TextBox IsVisible="{Binding UsesCustomRangeSeparator}" Text="{Binding CustomRangeSeparator}"
-                   AutomationProperties.Name="Custom range separator"/>
-        </StackPanel>
-        <Separator Margin="0,4"/>
-        <ui:FormField Label="Track ID separator">
-            <ComboBox SelectedIndex="{Binding IdSeparatorStyle}">
-              <ComboBoxItem Content="Dash"/>
-              <ComboBoxItem Content="None"/>
-            </ComboBox>
-        </ui:FormField>
-        <ui:FormField Label="Minimum ID digits (0 for source width)">
-            <NumericUpDown Value="{Binding MinimumIdDigits}" Minimum="0" Maximum="9" FormatString="0"/>
-        </ui:FormField>
-        <ui:CheckField Label="Move items instead of copying" IsChecked="{Binding Move}"/>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="Grouping">
+          <StackPanel>
+            <ui:FormField Label="Method">
+                <ComboBox SelectedIndex="{Binding GroupingMode}">
+                  <ComboBoxItem Content="Trailing digits"/>
+                  <ComboBoxItem Content="Number ranges"/>
+                </ComboBox>
+            </ui:FormField>
+            <StackPanel Spacing="6" IsVisible="{Binding UsesTrailingDigits}">
+              <ui:FormField Label="Trailing digits">
+                  <NumericUpDown Value="{Binding TrailingDigits}" Minimum="1" Maximum="8" FormatString="0"/>
+              </ui:FormField>
+              <ui:FormField Label="Folder style">
+                  <ComboBox SelectedIndex="{Binding MaskStyle}">
+                    <ComboBoxItem Content="Lowercase x"/>
+                    <ComboBoxItem Content="Uppercase X"/>
+                    <ComboBoxItem Content="Number signs (#)"/>
+                    <ComboBoxItem Content="Range start with s"/>
+                  </ComboBox>
+              </ui:FormField>
+            </StackPanel>
+            <StackPanel Spacing="6" IsVisible="{Binding UsesRanges}">
+              <ui:FormField Label="Items per range">
+                  <NumericUpDown Value="{Binding RangeSize}" Minimum="1" Maximum="2147483647" FormatString="0"/>
+              </ui:FormField>
+              <ui:FormField Label="Range start">
+                  <NumericUpDown Value="{Binding RangeStart}" Minimum="0" Maximum="2147483647" FormatString="0"/>
+              </ui:FormField>
+              <ui:FormField Label="Range separator">
+                  <ComboBox SelectedIndex="{Binding RangeSeparatorStyle}">
+                    <ComboBoxItem Content="-"/>
+                    <ComboBoxItem Content="to"/>
+                    <ComboBoxItem Content="Custom"/>
+                  </ComboBox>
+              </ui:FormField>
+              <TextBox IsVisible="{Binding UsesCustomRangeSeparator}" Text="{Binding CustomRangeSeparator}"
+                       AutomationProperties.Name="Custom range separator"/>
+            </StackPanel>
+          </StackPanel>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="Parent folders" IsVisible="{Binding UsesTrailingDigits}">
+          <StackPanel>
+            <ui:CheckField Label="Create parent folders" IsChecked="{Binding CreateParents}"/>
+            <StackPanel Spacing="6" Margin="20,0,0,0" IsVisible="{Binding CreateParents}">
+              <ui:FormField Label="Maximum parent levels (0 for all)">
+                  <NumericUpDown Value="{Binding MaxParentLevels}" Minimum="0" Maximum="8" FormatString="0"/>
+              </ui:FormField>
+              <ui:CheckField Label="Skip parents with only one child folder" IsChecked="{Binding SkipSingleChildParents}"/>
+            </StackPanel>
+          </StackPanel>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="Track ID format">
+          <StackPanel>
+            <ui:FormField Label="Track ID separator">
+                <ComboBox SelectedIndex="{Binding IdSeparatorStyle}">
+                  <ComboBoxItem Content="Dash"/>
+                  <ComboBoxItem Content="None"/>
+                </ComboBox>
+            </ui:FormField>
+            <ui:FormField Label="Minimum ID digits (0 for source width)">
+                <NumericUpDown Value="{Binding MinimumIdDigits}" Minimum="0" Maximum="9" FormatString="0"/>
+            </ui:FormField>
+          </StackPanel>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="Output">
+          <StackPanel>
+            <TextBlock IsVisible="{Binding UsesSelectedFolderRoots}" TextWrapping="Wrap"
+                       Text="Each selected folder is its own destination."/>
+            <Button IsVisible="{Binding NeedsWholeFolderDestination}" Content="{x:Static shared:ButtonAction.Destination}" Click="Browse_Click"/>
+            <ui:CheckField Label="Move items instead of copying" IsChecked="{Binding Move}"/>
+          </StackPanel>
+        </HeaderedContentControl>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

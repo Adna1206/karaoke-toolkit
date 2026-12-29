@@ -1,6 +1,6 @@
 # Experimental cdrdao CD+G reader
 
-Enable **Settings → CD+G Ripping → Enable experimental CD+G ripping**, then select
+Enable **Settings → CD+G ripping → Enable experimental CD+G ripping**, then select
 **Tools → Rip CD+G (Experimental)…**. Refresh the devices,
 select tracks, an existing output folder and BIN, Audio+G or ZIP output.
 
@@ -15,7 +15,7 @@ Windows x64 builds copy the checksum-verified cdrdao 1.2.6 executable and its MS
 runtime DLLs from `vendor/cdrdao`. The exact cdrdao source archive and GPL notice
 are copied alongside it. Linux and macOS currently require a separately installed
 cdrdao on PATH, or an absolute executable path in `KARAOKETOOLKIT_CDRDAO`.
-The same override can be used on Windows. In Options → CD+G Ripping, an optional
+The same override can be used on Windows. In Settings → CD+G ripping, an optional
 executable picker saves a full cdrdao file path on any platform. This takes priority
 over the environment override; clearing it restores environment/bundled/PATH lookup.
 Apply or OK saves the preference for the next ripping window. No runtime downloads are performed.
@@ -58,7 +58,7 @@ testing, not to the supported Audio+G/BIN/ZIP file converters. `DiscRip` is the 
 operation with a `RipFormat` choice. Each output format reuses the shared processing
 components; it does not need a separate CDG operation identity.
 
-Ripping shares the automatic CUE/TXT preference, configured only in General.
+Ripping shares the automatic CUE/TXT preference under **Settings → Output naming**.
 After successful tracks are published, BIN output generates a
 CUE sheet and TXT listing; Audio+G and ZIP generate a TXT listing. Reports describe
 the matching files in the destination folder and use the usual existing-file policy,

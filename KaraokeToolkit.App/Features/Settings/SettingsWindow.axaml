@@ -1,29 +1,20 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared" xmlns:core="using:KaraokeToolkit.Core"
+<Window xmlns="https://github.com/avaloniaui" xmlns:ui="using:KaraokeToolkit.App.Shared.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shared="using:KaraokeToolkit.App.Shared"
         xmlns:vm="using:KaraokeToolkit.App.Features.Settings"
         xmlns:integrations="using:KaraokeToolkit.App.Features.Settings.Integrations"
         x:Class="KaraokeToolkit.App.Features.Settings.SettingsWindow" x:DataType="vm:SettingsViewModel"
         Title="{x:Static shared:WindowTitles.Settings}" Width="700" Height="640" MinWidth="660" MinHeight="540"
         WindowStartupLocation="CenterOwner">
-    <Window.Styles>
-        <Style Selector="Expander.settingsCard">
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="16"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
-        </Style>
-    </Window.Styles>
     <Grid Margin="{x:Static shared:WindowSpacing.ContentInset}" RowDefinitions="Auto,*,Auto" RowSpacing="16">
         <StackPanel Orientation="Horizontal" Margin="12,0,0,0" Spacing="10">
             <PathIcon Classes="headingGlyph" Data="{x:Static shared:DialogArtwork.Settings}"/>
             <TextBlock Text="Settings" Classes="heading1" VerticalAlignment="Center"/>
         </StackPanel>
-        <TabControl Grid.Row="1" x:Name="OptionsTabs">
-            <TabItem Header="General">
+        <TabControl Grid.Row="1" x:Name="OptionsTabs" Classes="sidebar preferences" TabStripPlacement="Left" AutomationProperties.Name="Settings pages">
+            <TabItem Header="General" Tag="APPLICATION">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,14,8,14" Spacing="12">
-                        <Expander Classes="settingsCard" Header="Appearance" IsExpanded="True">
-                            <StackPanel Spacing="10">
+                    <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
+                        <HeaderedContentControl Classes="settingsSection" Header="Appearance">
+                            <StackPanel>
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.Theme}">
                                     <ComboBox ItemsSource="{Binding Themes}" SelectedIndex="{Binding Theme}"/>
                                 </ui:FormField>
@@ -51,19 +42,50 @@
                                     <ComboBox ItemsSource="{Binding Backdrops}" SelectedIndex="{Binding Backdrop}"/>
                                 </ui:FormField>
                             </StackPanel>
-                        </Expander>
-                        <Expander Classes="settingsCard" Header="Updates" IsExpanded="True">
-                            <ui:ToggleField Definition="{Binding Definitions.CheckForUpdatesOnStartup}" IsChecked="{Binding CheckForUpdatesOnStartup}"/>
-                        </Expander>
-                        <Expander Classes="settingsCard" Header="File processing" IsExpanded="True">
-                            <StackPanel Spacing="10">
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Updates">
+                            <StackPanel>
+                                <ui:ToggleField Definition="{Binding Definitions.CheckForUpdatesOnStartup}" IsChecked="{Binding CheckForUpdatesOnStartup}"/>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="File processing" Tag="PROCESSING">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
+                        <HeaderedContentControl Classes="settingsSection" Header="Input">
+                            <StackPanel>
                                 <ui:ToggleField Definition="{Binding Definitions.RecurseFolders}" IsChecked="{Binding RecurseFolders}"/>
                                 <ui:ToggleField Definition="{Binding Definitions.RememberInputFolder}" IsChecked="{Binding RememberInputFolder}"/>
-                                <ui:ToggleField Definition="{Binding Definitions.DeleteOriginals}" IsChecked="{Binding DeleteOriginals}"/>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Conversion">
+                            <StackPanel>
                                 <ui:ToggleField Definition="{Binding Definitions.ValidateBeforeConversion}" IsChecked="{Binding ValidateBeforeConversion}"/>
+                                <ui:ToggleField Definition="{Binding Definitions.DeleteOriginals}" IsChecked="{Binding DeleteOriginals}"/>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Existing files">
+                            <StackPanel>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.Overwrite}">
+                                    <ComboBox ItemsSource="{Binding OverwritePolicies}" SelectedIndex="{Binding Overwrite}"/>
+                                </ui:FormField>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Output naming">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
+                        <HeaderedContentControl Classes="settingsSection" Header="Automatic generation">
+                            <StackPanel>
                                 <ui:ToggleField Definition="{Binding Definitions.AutoCreateCueText}" IsChecked="{Binding AutoCreateCueText}"/>
-                                <Separator/>
-                                <TextBlock Text="Output naming" Classes="heading3"/>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Track listings and cue sheets">
+                            <StackPanel>
                                 <TextBlock Classes="fieldNote" Text="Enter a name or use {folder} for the folder name. The app adds the extension."/>
                                 <ui:FormField Classes="preference" Label="TXT track listing" Note="{Binding TrackListingPreview}">
                                     <TextBox Text="{Binding TrackListingName}"/>
@@ -72,31 +94,16 @@
                                     <TextBox Text="{Binding CueSheetName}"/>
                                 </ui:FormField>
                                 <Button Content="{x:Static shared:ButtonAction.ResetNames}" Command="{Binding ResetOutputNamesCommand}"/>
-                                <Separator/>
-                                <ui:FormField Classes="preference" Definition="{Binding Definitions.Overwrite}">
-                                    <ComboBox ItemsSource="{Binding OverwritePolicies}" SelectedIndex="{Binding Overwrite}"/>
-                                </ui:FormField>
                             </StackPanel>
-                        </Expander>
+                        </HeaderedContentControl>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="ZIP Compression">
-                <StackPanel Margin="0,20" Spacing="12">
-                    <ui:CheckField Definition="{Binding Definitions.RenameRepackMembers}" IsChecked="{Binding RenameRepackMembers}"/>
-                    <ui:FormField Classes="preference" Definition="{Binding Definitions.Algorithm}">
-                        <ComboBox ItemsSource="{Binding ZipAlgorithms}" SelectedIndex="{Binding Algorithm}"/>
-                    </ui:FormField>
-                    <ui:FormField Classes="preference" Definition="{Binding Definitions.CompressionLevel}">
-                        <ComboBox ItemsSource="{Binding CompressionLevels}" SelectedIndex="{Binding CompressionLevel}" IsEnabled="{Binding IsDeflate}"/>
-                    </ui:FormField>
-                </StackPanel>
-            </TabItem>
-            <TabItem Header="Encoding">
+            <TabItem Header="Audio">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,14,8,14" Spacing="12">
-                        <Expander Classes="settingsCard" Header="Audio" IsExpanded="True">
-                            <StackPanel Spacing="12">
+                    <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
+                        <HeaderedContentControl Classes="settingsSection" Header="Encoding">
+                            <StackPanel>
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.Encoder}">
                                     <ComboBox ItemsSource="{Binding Encoders}" SelectedIndex="{Binding Encoder}"/>
                                 </ui:FormField>
@@ -104,77 +111,127 @@
                                     <ComboBox ItemsSource="{Binding Bitrates}" SelectedItem="{Binding Bitrate}" IsEnabled="{Binding UsesAudioBitrate}"/>
                                 </ui:FormField>
                             </StackPanel>
-                        </Expander>
-                        <Expander Classes="settingsCard" Header="Video" IsExpanded="True">
-                            <StackPanel Spacing="12">
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Video">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
+                        <HeaderedContentControl Classes="settingsSection" Header="Format and resolution">
+                            <StackPanel>
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoContainer}">
                                     <ComboBox ItemsSource="{Binding VideoContainers}" SelectedIndex="{Binding VideoContainer}"/>
                                 </ui:FormField>
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoResolution}">
                                     <ComboBox ItemsSource="{Binding VideoResolutions}" SelectedIndex="{Binding VideoResolution}"/>
                                 </ui:FormField>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Graphics">
+                            <StackPanel>
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoGraphicsSmoothing}">
                                     <ComboBox ItemsSource="{Binding VideoGraphicsSmoothingOptions}" SelectedIndex="{Binding VideoGraphicsSmoothing}"/>
                                 </ui:FormField>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Video encoding">
+                            <StackPanel>
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoFrameRate}">
                                     <ComboBox ItemsSource="{Binding VideoFrameRates}" SelectedItem="{Binding VideoFrameRate}"/>
                                 </ui:FormField>
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoBitrateKbps}">
                                     <ComboBox ItemsSource="{Binding VideoBitrates}" SelectedItem="{Binding VideoBitrateKbps}"/>
                                 </ui:FormField>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Audio encoding">
+                            <StackPanel>
                                 <ui:ToggleField Definition="{Binding Definitions.VideoAudioMatchSourceBitrate}" IsChecked="{Binding VideoAudioMatchSourceBitrate}"/>
                                 <ui:FormField Classes="preference" Definition="{Binding Definitions.VideoAudioBitrateKbps}">
                                     <ComboBox ItemsSource="{Binding VideoAudioBitrates}" SelectedItem="{Binding VideoAudioBitrateKbps}"/>
                                 </ui:FormField>
                             </StackPanel>
-                        </Expander>
+                        </HeaderedContentControl>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="CD+G Ripping">
+            <TabItem Header="ZIP archives">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,20" Spacing="12">
-                        <ui:ToggleField Definition="{Binding Definitions.ExperimentalDiscRipping}" IsChecked="{Binding ExperimentalDiscRipping}"/>
-                        <StackPanel Spacing="12" IsEnabled="{Binding ExperimentalDiscRipping}">
-                            <StackPanel.Styles>
-                                <Style Selector="StackPanel:disabled">
-                                    <Setter Property="Opacity" Value="0.5"/>
-                                </Style>
-                            </StackPanel.Styles>
-                            <TextBlock Text="CD+G Ripping Drive Information" Classes="heading3" Margin="0,12,0,0"/>
-                            <ui:FormField Definition="{Binding Definitions.CdrdaoExecutablePath}">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                    <TextBox Text="{Binding CdrdaoExecutablePath}" PlaceholderText="Use bundled cdrdao or system PATH"
-                                             AutomationProperties.Name="{Binding Definitions.CdrdaoExecutablePath.Label}"/>
-                                    <Button Grid.Column="1" Content="{Binding Definitions.BrowseCdrdao.Action}" Click="BrowseCdrdao_Click" ToolTip.Tip="{Binding Definitions.BrowseCdrdao.Description}"/>
-                                </Grid>
-                            </ui:FormField>
-                            <TextBlock Classes="fieldNote" Text="{Binding Definitions.RipSharedSettings.Label}" ToolTip.Tip="{Binding Definitions.RipSharedSettings.Description}"/>
-                        </StackPanel>
+                    <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
+                        <HeaderedContentControl Classes="settingsSection" Header="Compression">
+                            <StackPanel>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.Algorithm}">
+                                    <ComboBox ItemsSource="{Binding ZipAlgorithms}" SelectedIndex="{Binding Algorithm}"/>
+                                </ui:FormField>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.CompressionLevel}">
+                                    <ComboBox ItemsSource="{Binding CompressionLevels}" SelectedIndex="{Binding CompressionLevel}" IsEnabled="{Binding IsDeflate}"/>
+                                </ui:FormField>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Repacking">
+                            <StackPanel>
+                                <ui:ToggleField Definition="{Binding Definitions.RenameRepackMembers}" IsChecked="{Binding RenameRepackMembers}"/>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="CD+G ripping">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
+                        <HeaderedContentControl Classes="settingsSection" Header="Experimental features">
+                            <StackPanel>
+                                <ui:ToggleField Definition="{Binding Definitions.ExperimentalDiscRipping}" IsChecked="{Binding ExperimentalDiscRipping}"/>
+                                <TextBlock Classes="fieldNote" Text="{Binding Definitions.RipSharedSettings.Label}" ToolTip.Tip="{Binding Definitions.RipSharedSettings.Description}"/>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Disc reading" IsEnabled="{Binding ExperimentalDiscRipping}">
+                            <StackPanel>
+                                <ui:FormField Definition="{Binding Definitions.CdrdaoExecutablePath}">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <TextBox Text="{Binding CdrdaoExecutablePath}" PlaceholderText="Use bundled cdrdao or system PATH"
+                                                 AutomationProperties.Name="{Binding Definitions.CdrdaoExecutablePath.Label}"/>
+                                        <Button Grid.Column="1" Content="{Binding Definitions.BrowseCdrdao.Action}" Click="BrowseCdrdao_Click" ToolTip.Tip="{Binding Definitions.BrowseCdrdao.Description}"/>
+                                    </Grid>
+                                </ui:FormField>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Recovery" Tag="SYSTEM">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
+                        <HeaderedContentControl Classes="settingsSection" Header="Interrupted runs">
+                            <StackPanel>
+                                <ui:ToggleField Definition="{Binding Definitions.CheckForInterruptedRunsOnStartup}" IsChecked="{Binding CheckForInterruptedRunsOnStartup}"/>
+                                <ui:ToggleField Definition="{Binding Definitions.SaveResumableRun}" IsChecked="{Binding SaveResumableRun}"/>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Verification">
+                            <StackPanel>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.MoveRecoveryVerification}">
+                                    <ComboBox ItemsSource="{Binding Definitions.MoveRecoveryVerification.Choices}" SelectedIndex="{Binding MoveRecoveryVerification}"/>
+                                </ui:FormField>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.WriteRecoveryVerification}">
+                                    <ComboBox ItemsSource="{Binding Definitions.WriteRecoveryVerification.Choices}" SelectedIndex="{Binding RecoveryVerification}"/>
+                                </ui:FormField>
+                                <TextBlock Classes="fieldNote" Text="Content checks read file bytes. Metadata only checks file size and last modified time."/>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingsSection" Header="Check timing">
+                            <StackPanel>
+                                <ui:FormField Classes="preference" Definition="{Binding Definitions.FileCheckTiming}">
+                                    <ComboBox ItemsSource="{Binding Definitions.FileCheckTiming.Choices}" SelectedIndex="{Binding CheckTiming}"/>
+                                </ui:FormField>
+                            </StackPanel>
+                        </HeaderedContentControl>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="Integrations">
                 <integrations:IntegrationsView/>
-            </TabItem>
-            <TabItem Header="Recovery">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="16" Spacing="10">
-                    <TextBlock Text="Recovery verification" Classes="heading3"/>
-                    <ui:FormField Classes="preference" Definition="{Binding Definitions.MoveRecoveryVerification}">
-                        <ComboBox ItemsSource="{Binding Definitions.MoveRecoveryVerification.Choices}" SelectedIndex="{Binding MoveRecoveryVerification}"/>
-                    </ui:FormField>
-                    <ui:FormField Classes="preference" Definition="{Binding Definitions.WriteRecoveryVerification}">
-                        <ComboBox ItemsSource="{Binding Definitions.WriteRecoveryVerification.Choices}" SelectedIndex="{Binding RecoveryVerification}"/>
-                    </ui:FormField>
-                    <TextBlock Classes="fieldNote" Text="Content checks read file bytes. Metadata only checks file size and last modified time."/>
-                    <ui:FormField Classes="preference" Definition="{Binding Definitions.FileCheckTiming}">
-                        <ComboBox ItemsSource="{Binding Definitions.FileCheckTiming.Choices}" SelectedIndex="{Binding CheckTiming}"/>
-                    </ui:FormField>
-                    <ui:ToggleField Definition="{Binding Definitions.SaveResumableRun}" IsChecked="{Binding SaveResumableRun}"/>
-                    <ui:ToggleField Definition="{Binding Definitions.CheckForInterruptedRunsOnStartup}" IsChecked="{Binding CheckForInterruptedRunsOnStartup}"/>
-                </StackPanel>
-                </ScrollViewer>
             </TabItem>
         </TabControl>
         <Border Grid.Row="2" Classes="windowFooter dialog">
@@ -190,4 +247,3 @@
         </Border>
     </Grid>
 </Window>
-

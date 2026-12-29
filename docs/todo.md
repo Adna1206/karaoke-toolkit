@@ -52,16 +52,6 @@
 - [ ] **Tag to Name** — rename karaoke files using their existing metadata
   tags, such as artist and title.
 
-- [ ] **Revamp the entire Settings menu** — revisit navigation/categories, grouping,
-  labels, spacing and help across every tab as one coherent design. Reduce persistent
-  explanatory text, use progressive disclosure for advanced features, and keep
-  controls beside the content they affect. Include CLI integration: place shell
-  selection within the relevant command/example/setup section rather than as a
-  disconnected shared control. Review keyboard navigation, accessibility, small-window
-  layouts and consistency of Apply/OK/Cancel versus immediate actions. Preserve
-  existing preferences and processing behaviour. Resume the broader redesign
-  when requested.
-
 - [ ] **Linux and Apple Silicon dependency sources** — finish collecting the
   required sources, recipes and patches for the pinned FFmpeg runtime packages
   before distributing binaries for those platforms. See

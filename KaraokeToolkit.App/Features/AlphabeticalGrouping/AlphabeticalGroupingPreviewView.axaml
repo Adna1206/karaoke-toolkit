@@ -7,27 +7,35 @@
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
-      <StackPanel Spacing="8">
-        <ui:FormField Label="Group">
-            <ComboBox SelectedIndex="{Binding ScopeIndex}">
-              <ComboBoxItem Content="Files"/>
-              <ComboBoxItem Content="Folders"/>
-            </ComboBox>
-        </ui:FormField>
-        <TextBlock Classes="fieldNote" IsVisible="{Binding OrganizeFiles}" Text="Includes files in selected folders and their subfolders."/>
-        <TextBlock Classes="fieldNote" IsVisible="{Binding !OrganizeFiles}" Text="Moves immediate subfolders as whole folders."/>
-        <ui:CheckField Label="Ignore leading ‘The’" IsVisible="{Binding OrganizeFiles}" IsChecked="{Binding IgnoreLeadingThe}"/>
-        <ui:CheckField Label="Skip leading Track ID" IsVisible="{Binding OrganizeFiles}" IsChecked="{Binding SkipLeadingTrackId}"/>
-        <ui:FormField Label="Separator after Track ID" Note="Choose or type a separator. Spaces count. Whitespace matches spaces or tabs." IsVisible="{Binding ShowTrackIdSeparator}">
-            <ComboBox ItemsSource="{Binding TrackIdSeparators}" Text="{Binding TrackIdSeparator, Mode=TwoWay}"
-                      IsEditable="True" IsTextSearchEnabled="False">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <TextBlock Text="{Binding Converter={x:Static vm:AlphabeticalGroupingViewModel.TrackIdSeparatorLabel}}"/>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-        </ui:FormField>
+      <StackPanel Classes="settingsPanel">
+        <HeaderedContentControl Classes="settingsSection" Header="Input">
+          <StackPanel>
+            <ui:FormField Label="Group">
+                <ComboBox SelectedIndex="{Binding ScopeIndex}">
+                  <ComboBoxItem Content="Files"/>
+                  <ComboBoxItem Content="Folders"/>
+                </ComboBox>
+            </ui:FormField>
+            <TextBlock Classes="fieldNote" IsVisible="{Binding OrganizeFiles}" Text="Includes files in selected folders and their subfolders."/>
+            <TextBlock Classes="fieldNote" IsVisible="{Binding !OrganizeFiles}" Text="Moves immediate subfolders as whole folders."/>
+          </StackPanel>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="Alphabetical sorting" IsVisible="{Binding OrganizeFiles}">
+          <StackPanel>
+            <ui:CheckField Label="Ignore leading ‘The’" IsChecked="{Binding IgnoreLeadingThe}"/>
+            <ui:CheckField Label="Skip leading Track ID" IsChecked="{Binding SkipLeadingTrackId}"/>
+            <ui:FormField Label="Separator after Track ID" Note="Choose or type a separator. Spaces count. Whitespace matches spaces or tabs." IsVisible="{Binding ShowTrackIdSeparator}">
+                <ComboBox ItemsSource="{Binding TrackIdSeparators}" Text="{Binding TrackIdSeparator, Mode=TwoWay}"
+                          IsEditable="True" IsTextSearchEnabled="False">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding Converter={x:Static vm:AlphabeticalGroupingViewModel.TrackIdSeparatorLabel}}"/>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+            </ui:FormField>
+          </StackPanel>
+        </HeaderedContentControl>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

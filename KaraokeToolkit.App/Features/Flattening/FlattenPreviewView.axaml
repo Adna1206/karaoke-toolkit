@@ -8,13 +8,17 @@
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasDetails}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
-      <StackPanel Spacing="8">
-        <ui:FormField Label="Levels to flatten">
-            <NumericUpDown Value="{Binding Levels}" Minimum="1" Maximum="2147483647" FormatString="0"
-                           IsEnabled="{Binding !AllLevels}"/>
-        </ui:FormField>
-        <ui:CheckField Label="All levels" IsChecked="{Binding AllLevels}"/>
-        <TextBlock Classes="fieldNote" Text="Move items into each selected root. Folders below the chosen depth move intact."/>
+      <StackPanel Classes="settingsPanel">
+        <HeaderedContentControl Classes="settingsSection" Header="Folder depth">
+          <StackPanel>
+            <ui:FormField Label="Levels to flatten">
+                <NumericUpDown Value="{Binding Levels}" Minimum="1" Maximum="2147483647" FormatString="0"
+                               IsEnabled="{Binding !AllLevels}"/>
+            </ui:FormField>
+            <ui:CheckField Label="All levels" IsChecked="{Binding AllLevels}"/>
+            <TextBlock Classes="fieldNote" Text="Move items into each selected root. Folders below the chosen depth move intact."/>
+          </StackPanel>
+        </HeaderedContentControl>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

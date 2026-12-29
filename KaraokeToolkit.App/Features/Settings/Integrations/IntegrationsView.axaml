@@ -4,10 +4,10 @@
              xmlns:services="using:KaraokeToolkit.App.Services"
              x:Class="KaraokeToolkit.App.Features.Settings.Integrations.IntegrationsView" x:DataType="vm:SettingsViewModel">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="0,20,12,20" Spacing="16">
-            <Expander Header="Windows Explorer" x:Name="ExplorerSection" IsExpanded="True" HorizontalAlignment="Stretch">
+        <StackPanel Classes="settingsPanel" Margin="0,0,12,12">
+            <HeaderedContentControl Classes="settingsSection" Header="Windows Explorer" x:Name="ExplorerSection">
                 <StackPanel Spacing="14">
-                    <TextBlock Text="{x:Static services:ExplorerIntegration.MenuLabel}" Classes="heading2"/>
+                    <TextBlock Text="{x:Static services:ExplorerIntegration.MenuLabel}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Definitions.ExplorerOverview.Label}" TextWrapping="Wrap" ToolTip.Tip="{Binding Definitions.ExplorerOverview.Description}"/>
                     <TextBlock Text="{Binding Definitions.ExplorerLocation.Label}" TextWrapping="Wrap" Opacity="0.75" ToolTip.Tip="{Binding Definitions.ExplorerLocation.Description}"/>
                     <TextBlock x:Name="ExplorerStatus" TextWrapping="Wrap"/>
@@ -17,13 +17,13 @@
                     </StackPanel>
                     <TextBlock Text="{Binding Definitions.ExplorerImmediate.Label}" TextWrapping="Wrap" FontSize="{DynamicResource SmallTextSize}" Opacity="0.7" ToolTip.Tip="{Binding Definitions.ExplorerImmediate.Description}"/>
                 </StackPanel>
-            </Expander>
-            <Expander Header="Command Line Interface (CLI)" IsExpanded="True" HorizontalAlignment="Stretch">
+            </HeaderedContentControl>
+            <HeaderedContentControl Classes="settingsSection" Header="Command line interface (CLI)">
                 <integrations:CliIntegrationView x:Name="CliIntegration"/>
-            </Expander>
-            <Expander Header="Model Context Protocol (MCP)" IsExpanded="True" HorizontalAlignment="Stretch">
+            </HeaderedContentControl>
+            <HeaderedContentControl Classes="settingsSection" Header="Model Context Protocol (MCP)">
                 <integrations:McpIntegrationView x:Name="McpIntegration"/>
-            </Expander>
+            </HeaderedContentControl>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

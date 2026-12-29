@@ -1,5 +1,33 @@
 # Current handoff
 
+2026-12-29 · `feature/settings-organization` · base `7bbc8b6` · version 2026.12.2.
+Added the sidebar, shared section styles, nine preview layouts and guides.
+Separate backlog edits remain uncommitted in `docs/todo.md`.
+See [settings pages and preview sections](development/ui-definitions.md#settings-pages-and-preview-sections).
+The Core output-conflict message no longer references an obsolete desktop path.
+No saved setting or processing changes.
+
+Scoped the sidebar templates to direct page tabs so the accent picker keeps
+its three icons. Rechecked the open picker in headless Release and passed
+`.\scripts\Test.ps1 -NoRestore -Filter 'FullyQualifiedName~KaraokeToolkit.Tests.App.'`
+(242 tests). The shared `Sidebar.axaml` style now separates groups with
+inset dividers. The same desktop suite passed after extraction. Headless
+checks confirmed keyboard navigation and two dividers with no sidebar
+scrolling at 700×640 and 660×540 in both themes. After those captures,
+updated SemiBold group headings in both themes to use Fluent's
+`SystemControlForegroundBaseMediumHighBrush` and 0.5 logical pixels of
+letter spacing. All 242 desktop tests passed again with local registry
+access. The captures predate this typography change.
+
+Passed `.\scripts\Test.ps1 -NoRestore -Filter 'FullyQualifiedName~KaraokeToolkit.Tests.App.|FullyQualifiedName~KaraokeToolkit.Tests.Conversion.'`
+(398 tests with local registry access), `git diff --check` and local link checks.
+Headless Avalonia rendered all pages and previews, checked keyboard navigation,
+pending edits across pages and conditional grouping sections. Example captures
+in `artifacts/settings-screens/`. Next, check native Windows scaling and keyboard
+focus with a screen reader.
+
+## Previous appearance work
+
 2026-12-29 · `feature/accent-colour` · base `b507677` · version 2026.12.2.
 The [appearance settings](development/ui-definitions.md) add System
 and Custom accents with live preview, contrast-aware controls and the

@@ -1,0 +1,61 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="TabControl.sidebar">
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel/>
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate TargetType="TabControl">
+                <Grid ColumnDefinitions="170,*" ColumnSpacing="18">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" Margin="0,0,10,0"/>
+                    </ScrollViewer>
+                    <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="14">
+                        <TextBlock Classes="heading2" Text="{Binding ((TabItem)SelectedItem).Header, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <ContentPresenter Grid.Row="1" Name="PART_SelectedContentHost"
+                                          Content="{TemplateBinding SelectedContent}" HorizontalContentAlignment="Stretch"
+                                          VerticalContentAlignment="Stretch"/>
+                    </Grid>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="TabControl.sidebar > TabItem">
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+        <Setter Property="Template">
+            <ControlTemplate TargetType="TabItem">
+                <StackPanel>
+                    <StackPanel IsVisible="{Binding !!Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                IsHitTestVisible="False" Margin="12,0,12,4">
+                        <Border Name="GroupDivider" Height="1" Margin="0,12"
+                                Background="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
+                        <TextBlock Text="{TemplateBinding Tag}" FontSize="{DynamicResource SmallTextSize}"
+                                   FontWeight="SemiBold" LetterSpacing="0.5" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumHighBrush}"/>
+                    </StackPanel>
+                    <Border Name="PageLabel" CornerRadius="6" Margin="0,1">
+                        <Grid>
+                            <Border Name="Indicator" HorizontalAlignment="Left" Width="3" Height="18" CornerRadius="2"
+                                    Background="{DynamicResource SystemControlHighlightAccentBrush}" IsVisible="{TemplateBinding IsSelected}"/>
+                            <TextBlock Text="{TemplateBinding Header}" FontSize="14" FontWeight="Normal" Margin="12,5" TextWrapping="Wrap"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="TabControl.sidebar > TabItem /template/ Border#PageLabel">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="TabControl.sidebar > TabItem:pointerover /template/ Border#PageLabel">
+        <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
+    </Style>
+    <Style Selector="TabControl.sidebar > TabItem:selected /template/ Border#PageLabel">
+        <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListMediumBrush}"/>
+    </Style>
+    <Style Selector="TabControl.sidebar > TabItem:nth-child(1) /template/ Border#GroupDivider">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+</Styles>

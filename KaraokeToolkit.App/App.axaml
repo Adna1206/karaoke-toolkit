@@ -71,6 +71,7 @@
         <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml"/>
         <StyleInclude Source="avares://KaraokeToolkit.App/Shared/Typography.axaml"/>
         <StyleInclude Source="avares://KaraokeToolkit.App/Shared/Controls/Fields.axaml"/>
+        <StyleInclude Source="avares://KaraokeToolkit.App/Shared/Controls/Sidebar.axaml"/>
         <!-- Keep fractional offsets when the icon and its inner Viewbox are centred. -->
         <Style Selector="PathIcon">
             <Setter Property="VerticalAlignment" Value="Center"/>

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using KaraokeToolkit.App.Shared;
 namespace KaraokeToolkit.App.Metadata;
 
-public enum SettingCategory { General, Legacy, Archives, Audio, DiscRipping, Video, Recovery }
+public enum SettingCategory { General, FileProcessing, OutputNaming, Legacy, Archives, Audio, DiscRipping, Video, Recovery }
 
 /// <summary>Presentation metadata only. Defaults, saved values and validation remain in their typed models.</summary>
 public record SettingDefinition(string Id, string Label, string ShortDescription, string Description, SettingCategory Category);

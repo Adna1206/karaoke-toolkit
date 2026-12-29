@@ -7,32 +7,49 @@
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}"
                                  Progress="{Binding PreviewProgress}" HasIssues="{Binding HasIssues}" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
-      <StackPanel Spacing="10">
-        <ui:FormField Label="Track ID separator" IsVisible="{Binding IsTrackIdSeparator}">
-            <ComboBox SelectedIndex="{Binding SeparatorModeIndex}">
-              <ComboBoxItem Content="Add hyphen (ABC123 → ABC-123)"/>
-              <ComboBoxItem Content="Remove hyphen (ABC-123 → ABC123)"/>
-            </ComboBox>
-        </ui:FormField>
+      <StackPanel Classes="settingsPanel">
+        <HeaderedContentControl Classes="settingsSection" Header="Input">
+          <StackPanel>
+            <ui:CheckField Label="Include subfolders" IsChecked="{Binding IncludeSubfolders}"/>
+          </StackPanel>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="Rename method" IsVisible="{Binding IsTrackIdSeparator}">
+          <StackPanel>
+            <ui:FormField Label="Track ID separator">
+                <ComboBox SelectedIndex="{Binding SeparatorModeIndex}">
+                  <ComboBoxItem Content="Add hyphen (ABC123 → ABC-123)"/>
+                  <ComboBoxItem Content="Remove hyphen (ABC-123 → ABC123)"/>
+                </ComboBox>
+            </ui:FormField>
+          </StackPanel>
+        </HeaderedContentControl>
         <Border IsVisible="{Binding IsCleanup}">
           <vm:CleanupSettingsView DataContext="{Binding Cleanup}"/>
         </Border>
-        <StackPanel Spacing="10" IsVisible="{Binding IsPattern}">
-          <ui:FormField Label="Source pattern" Help="{Binding SourcePattern}">
-              <ComboBox ItemsSource="{Binding SourcePatterns}" Text="{Binding SourcePattern, Mode=TwoWay}"
-                        IsEditable="True"/>
-          </ui:FormField>
-          <ui:FormField Label="Destination pattern" Help="{Binding DestinationPattern}">
-              <ComboBox ItemsSource="{Binding DestinationPatterns}" Text="{Binding DestinationPattern, Mode=TwoWay}"
-                        IsEditable="True"/>
-          </ui:FormField>
-          <TextBlock Classes="fieldNote" Text="%DISC% · %TRACK% · %ARTIST% · %TITLE%&#10;Match separators. Omit the extension."/>
-          <Separator Margin="0,4"/>
-          <ui:CheckField Label="Uppercase Disc ID" IsChecked="{Binding UppercaseDisc}"/>
-          <ui:CheckField Label="Remove spaces from Disc ID" IsChecked="{Binding RemoveDiscWhitespace}"/>
-        </StackPanel>
-        <ui:CheckField Label="Include subfolders" IsChecked="{Binding IncludeSubfolders}"/>
-        <ui:CheckField IsVisible="{Binding !IsCleanup}" Label="Rename audio and CDG inside ZIPs" Note="Rebuilds ZIPs that contain one audio file and one CDG file." IsChecked="{Binding RenameZipMembers}"/>
+        <HeaderedContentControl Classes="settingsSection" Header="Filename patterns" IsVisible="{Binding IsPattern}">
+          <StackPanel>
+            <ui:FormField Label="Source pattern" Help="{Binding SourcePattern}">
+                <ComboBox ItemsSource="{Binding SourcePatterns}" Text="{Binding SourcePattern, Mode=TwoWay}"
+                          IsEditable="True"/>
+            </ui:FormField>
+            <ui:FormField Label="Destination pattern" Help="{Binding DestinationPattern}">
+                <ComboBox ItemsSource="{Binding DestinationPatterns}" Text="{Binding DestinationPattern, Mode=TwoWay}"
+                          IsEditable="True"/>
+            </ui:FormField>
+            <TextBlock Classes="fieldNote" Text="%DISC% · %TRACK% · %ARTIST% · %TITLE%&#10;Match separators. Omit the extension."/>
+          </StackPanel>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="Disc ID formatting" IsVisible="{Binding IsPattern}">
+          <StackPanel>
+            <ui:CheckField Label="Uppercase Disc ID" IsChecked="{Binding UppercaseDisc}"/>
+            <ui:CheckField Label="Remove spaces from Disc ID" IsChecked="{Binding RemoveDiscWhitespace}"/>
+          </StackPanel>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="ZIP contents" IsVisible="{Binding !IsCleanup}">
+          <StackPanel>
+            <ui:CheckField Label="Rename audio and CDG inside ZIPs" Note="Rebuilds ZIPs that contain one audio file and one CDG file." IsChecked="{Binding RenameZipMembers}"/>
+          </StackPanel>
+        </HeaderedContentControl>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

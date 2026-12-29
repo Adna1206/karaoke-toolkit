@@ -47,7 +47,7 @@ public sealed class SettingsDefinitions
     public SettingDefinition RememberInputFolder { get; } = new(
         "RememberInputFolder", "Remember last input folder", "Remember last input folder",
         "Start Add Files and Add Folders in the last folder you picked.",
-        SettingCategory.General);
+        SettingCategory.FileProcessing);
     public SettingDefinition SaveResumableRun { get; } = new(
         "SaveResumableRun", "Continue batch after recovery",
         "Applies to standalone conversions, tagging, and file moves. When off, Recover handles only the interrupted item.",
@@ -60,27 +60,27 @@ public sealed class SettingsDefinitions
     public SettingDefinition RecurseFolders { get; } = new(
         "RecurseFolders", "Recurse folders", "Recurse folders",
         "Include subfolders where supported. Folder organization and flattening use their own scope.",
-        SettingCategory.General);
+        SettingCategory.FileProcessing);
     public SettingDefinition IgnoreLeadingTheForFileOrganization { get; } = new(
         "IgnoreLeadingTheForFileOrganization", "Ignore leading 'The' when organizing files alphabetically", "Sorts 'The Beatles' under B and keeps the filename.",
         "Sort files such as 'The Beatles.mp3' under B. Folder sorting uses the full folder name.",
-        SettingCategory.General);
+        SettingCategory.FileProcessing);
     public SettingDefinition DeleteOriginals { get; } = new(
         "DeleteOldFiles", "Delete source files after successful conversion", "Delete source files after successful conversion",
         "Remove sources after a successful conversion. ZIP repacking replaces the original. Video creation keeps its sources.",
-        SettingCategory.General);
+        SettingCategory.FileProcessing);
     public SettingDefinition ValidateBeforeConversion { get; } = new(
         "ValidateBeforeConversion", "Validate inputs before conversion", "Skip problem inputs. Output checks run automatically.",
         "Check each track before conversion and report any skipped inputs. Automatic output checks cover file integrity, audio readability and duration where applicable.",
-        SettingCategory.General);
+        SettingCategory.FileProcessing);
     public SettingDefinition AutoCreateCueText { get; } = new(
         "AutoCreateCueText", "Automatically generate CUE/TXT after conversion or ripping", "Creates BIN cue sheets and TXT track lists.",
         "Create track lists and BIN cue sheets after supported conversions or rips. Create CUE/TXT Files is also available on its own.",
-        SettingCategory.General);
+        SettingCategory.OutputNaming);
     public ChoiceSettingDefinition<string> Overwrite { get; } = new(
         "OverwritePolicy", "Existing output files (including CUE/TXT)", "Ask lets you review conflicts together after processing.",
         "Applies to standalone conversions, Audio Tools and disc ripping. Each track and its companion files stay together. Folder moves and renames protect occupied destinations.",
-        SettingCategory.General, Array.AsReadOnly<string>(["Fail — keep existing files", "Skip existing outputs", "Replace existing outputs", "Ask at end of batch"]));
+        SettingCategory.FileProcessing, Array.AsReadOnly<string>(["Fail — keep existing files", "Skip existing outputs", "Replace existing outputs", "Ask at end of batch"]));
     public SettingDefinition NamingFormat { get; } = new(
         "NamingFormat", "Legacy naming format", "Legacy naming format",
         "Naming template saved for older setups.",
@@ -152,7 +152,7 @@ public sealed class SettingsDefinitions
         "Applies immediately for your Windows account.", "Changes take effect immediately and work with a standard Windows account.");
     public ButtonDefinition BrowseCdrdao { get; } = new(ButtonAction.Browse, "Choose a local cdrdao executable file. Use Apply or OK to save the selected path.");
     public HelpDefinition RipSharedSettings { get; } = new(
-        "Uses General, Encoding and ZIP Compression settings.", "General controls CUE/TXT and existing files. Encoding and ZIP Compression control track output.");
+        "Uses File processing, Output naming, Audio and ZIP archives settings.", "File processing controls existing files. Output naming controls CUE/TXT generation. Audio and ZIP archives control track output.");
     public ButtonDefinition ResetDefaults { get; } = new(
         ButtonAction.ResetSettings, "Restore defaults after confirmation. Select Apply or OK to save them.");
     public ButtonDefinition Save { get; } = new(ButtonAction.OK, "Save pending settings and close this window.");

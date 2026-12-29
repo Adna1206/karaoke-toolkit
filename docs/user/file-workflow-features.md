@@ -130,7 +130,7 @@ saved job after a crash. See [recovery in multiple windows](crash-recovery.md#mu
 
 ## Review existing conversion outputs
 
-**Settings → General → Existing output files (including CUE/TXT)** applies to
+**Settings → File processing → Existing output files (including CUE/TXT)** applies to
 standalone desktop conversions, archive extraction and repacking, Audio Tools
 and disc ripping. The default is **Ask at end of batch**. Each track and its
 companion files share one decision.
@@ -168,7 +168,7 @@ that ZIP. Check the archives to repack, then click **Repack ZIPs**. The preview
 reads directory metadata without extracting the files. **Refresh** scans again.
 Unreadable archives and conflicting names are marked as skipped.
 
-**Settings → ZIP Compression → Rename audio and CDG when repacking** is on by
+**Settings → ZIP archives → Rename audio and CDG when repacking** is on by
 default. If a ZIP contains exactly one supported audio file and one CDG, both
 take the output ZIP's base name. Their folders and extensions stay intact.
 Other files keep their names. If either part is missing or there are multiple
@@ -437,14 +437,14 @@ to leave after the operation finishes.
 
 ## Remember the last input folder
 
-Enable **Remember last input folder** under **Settings → General → File
-processing**. After you pick an input, Add Files and Add Folders suggest the
+Enable **Remember last input folder** under **Settings → File processing → Input**.
+After you pick an input, Add Files and Add Folders suggest the
 selected folder or the first selected file's parent. The picker still asks you
 to choose inputs. Turning the option off clears the saved folder.
 
 ## CUE and TXT output names
 
-Under **Settings → General → File processing → Output naming**, set names for
+Under **Settings → Output naming**, set names for
 TXT track listings and CUE sheets. Enter a fixed name or use `{folder}` to insert
 the output folder name. The default `{folder}` produces `Party Mix.txt` and
 `Party Mix.cue` in a folder named `Party Mix`. The fields preview each filename,
@@ -497,7 +497,7 @@ graphics or certify sync/quality. Non-ZIP archives are reported as unsupported a
 can be processed with Convert Archive to ZIP. A structurally valid result has its
 limitations in the message. Cancellation returns findings collected so far.
 
-**Settings → General → Validate inputs before conversion** enables an additional
+**Settings → File processing → Validate inputs before conversion** enables an additional
 read-only check of each source group immediately before conversion. A group with an
 issue is reported as failed and remains unchanged; other groups continue. This setting
 defaults to **off**. Conversions already perform mandatory integrity/publication

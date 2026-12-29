@@ -131,7 +131,7 @@ adjusted copy beside its own input. Matching loose audio and CDG files stay
 together. Use **Browse** in the preview to send all adjusted files to one folder,
 or **Use input folders** to return to the default.
 
-All three Audio Tools use **Settings → General → Existing output files**.
+All three Audio Tools use **Settings → File processing → Existing output files**.
 The default **Ask at end of batch** publishes uncontested tracks first, then
 opens one [review](file-workflow-features.md#review-existing-conversion-outputs)
 for existing outputs. If either file in a loose pair exists, the decision

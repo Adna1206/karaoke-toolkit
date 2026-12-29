@@ -8,21 +8,30 @@
       IssuesTitle="Inside the selected ZIP" HasIssues="{Binding HasContents}" Selection="{Binding Selection}"
       Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}" Progress="{Binding Progress}">
     <previews:OperationPreviewLayout.SettingsContent>
-      <StackPanel Spacing="12" IsEnabled="{Binding !IsBusy}">
-        <StackPanel Spacing="4">
-          <TextBlock Classes="heading3" Text="Output"/>
-          <RadioButton Content="Replace original ZIP" IsChecked="{Binding Settings.DeleteOriginals, Mode=TwoWay}"/>
-          <RadioButton Content="Save a copy beside the original" IsChecked="{Binding !Settings.DeleteOriginals, Mode=TwoWay}"/>
-          <TextBlock Classes="fieldNote" Text="Copies use the suffix “ (repacked)”. Originals are replaced only after verification."/>
-        </StackPanel>
-        <ui:CheckField Definition="{Binding Settings.Definitions.RenameRepackMembers}" IsChecked="{Binding Settings.RenameRepackMembers}"/>
-        <ui:FormField Definition="{Binding Settings.Definitions.Algorithm}">
-          <ComboBox ItemsSource="{Binding Settings.ZipAlgorithms}" SelectedIndex="{Binding Settings.Algorithm}"/>
-        </ui:FormField>
-        <ui:FormField Definition="{Binding Settings.Definitions.CompressionLevel}">
-          <ComboBox ItemsSource="{Binding Settings.CompressionLevels}" SelectedIndex="{Binding Settings.CompressionLevel}" IsEnabled="{Binding Settings.IsDeflate}"/>
-        </ui:FormField>
-        <TextBlock Classes="fieldNote" Text="Changes apply to this run only. Select a ZIP to see its contents. Payloads are checked during repacking."/>
+      <StackPanel Classes="settingsPanel" IsEnabled="{Binding !IsBusy}">
+        <HeaderedContentControl Classes="settingsSection" Header="Compression">
+          <StackPanel>
+            <ui:FormField Definition="{Binding Settings.Definitions.Algorithm}">
+              <ComboBox ItemsSource="{Binding Settings.ZipAlgorithms}" SelectedIndex="{Binding Settings.Algorithm}"/>
+            </ui:FormField>
+            <ui:FormField Definition="{Binding Settings.Definitions.CompressionLevel}">
+              <ComboBox ItemsSource="{Binding Settings.CompressionLevels}" SelectedIndex="{Binding Settings.CompressionLevel}" IsEnabled="{Binding Settings.IsDeflate}"/>
+            </ui:FormField>
+          </StackPanel>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="Internal filenames">
+          <StackPanel>
+            <ui:CheckField Definition="{Binding Settings.Definitions.RenameRepackMembers}" IsChecked="{Binding Settings.RenameRepackMembers}"/>
+          </StackPanel>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="Output">
+          <StackPanel>
+            <RadioButton Content="Replace original ZIP" IsChecked="{Binding Settings.DeleteOriginals, Mode=TwoWay}"/>
+            <RadioButton Content="Save a copy beside the original" IsChecked="{Binding !Settings.DeleteOriginals, Mode=TwoWay}"/>
+            <TextBlock Classes="fieldNote" Text="Copies use the suffix “ (repacked)”. Originals are replaced only after verification."/>
+            <TextBlock Classes="fieldNote" Text="Changes apply to this run only. Select a ZIP to see its contents. Payloads are checked during repacking."/>
+          </StackPanel>
+        </HeaderedContentControl>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

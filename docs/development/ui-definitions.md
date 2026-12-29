@@ -46,7 +46,7 @@ and severity instead of adding another bar.
 Use a 16-DIP monochrome icon beside the label on main menu commands. Reuse
 the same geometry at 22 DIP next to the corresponding window heading.
 Use an icon badge for short message and confirmation dialogs, with warning
-color for destructive confirmations. Menu categories and settings tabs use
+color for destructive confirmations. Menu categories and settings pages use
 text labels.
 
 Open app dialogs through `ModalDialog.ShowAsync` so Escape dismisses them
@@ -125,6 +125,45 @@ Bind visibility to the field so its caption and note disappear with the editor.
 - Edit `Shared/Controls/Fields.axaml` for shared templates and spacing. Use
   `TextBlock.fieldNote` for standalone field guidance and `heading3` for sections.
 
+## Settings pages and preview sections
+
+Reuse `Shared/Controls/Sidebar.axaml` by setting `Classes="sidebar"` and
+`TabStripPlacement="Left"` on a `TabControl`. Settings adds the `preferences`
+class for its field cards. Use text headers for the direct `TabItem` children.
+Each header doubles as the page title. Set `Tag` on the first page of each
+group to show the group label. After the first page, a group label includes
+a theme-aware divider with 12 logical pixels of space above and below.
+The headings add no keyboard stops. Keep the direct-child selectors so nested
+controls such as the accent picker retain their own tab templates. Give each
+page its own vertical scroll viewer to keep the sidebar and title available.
+
+| Group | Pages |
+| --- | --- |
+| Application | General (Appearance and Updates) |
+| Processing | File processing, Output naming, Audio, Video, ZIP archives, CD+G ripping |
+| System | Recovery, Integrations (Windows Explorer where available, CLI and MCP) |
+
+Use the shared styles in `Shared/Controls/Fields.axaml` for related fields.
+Settings pages give each section a padded border. Preview columns use the
+same headings and tighter spacing. The preview layout already provides scrolling.
+
+```xml
+<StackPanel Classes="settingsPanel">
+    <HeaderedContentControl Classes="settingsSection" Header="Parent folders"
+                            IsVisible="{Binding UsesTrailingDigits}">
+        <StackPanel>
+            <ui:CheckField Label="Create parent folders" IsChecked="{Binding CreateParents}"/>
+        </StackPanel>
+    </HeaderedContentControl>
+</StackPanel>
+```
+
+Use short sentence-case headings. Group preview fields by input, operation
+and output where applicable. A simple operation can use one section. Bind
+visibility to the section when all its fields are conditional. Keep overwrite,
+move and deletion choices visible. Reserve expanders for optional details
+such as command examples or client configuration.
+
 ## Operation and setting definitions
 
 `KaraokeToolkit.App/Metadata` contains immutable presentation definitions. These
@@ -157,7 +196,7 @@ that supplies its display label. Operations and navigation use that same definit
 Renaming a label does not change a saved favourite. Keep IDs stable when editing
 definitions, and do not add user state to the catalogues.
 
-The settings dialog remembers its last-used tab only for the lifetime of the main
+The settings dialog remembers its last-used page only for the lifetime of the main
 window. Its normal size is saved in logical pixels across restarts, including when
 the dialog is cancelled. This saves only presentation state and already-applied
 preferences. On opening, the size and position are constrained to the owner's

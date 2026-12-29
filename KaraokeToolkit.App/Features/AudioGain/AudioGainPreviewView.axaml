@@ -6,26 +6,34 @@
                                  Status="{Binding Status}" StatusSeverity="{Binding StatusSeverity}" Progress="{Binding PreviewProgress}"
                                  HasIssues="{Binding HasIssues}" IssuesTitle="Skipped items" Selection="{Binding Selection}">
     <previews:OperationPreviewLayout.SettingsContent>
-      <StackPanel Spacing="12">
-        <ui:FormField Label="Gain mode" IsVisible="{Binding !IsKeyChange}">
-            <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"/>
-        </ui:FormField>
-        <ui:FormField Label="Key shift (semitones)" IsVisible="{Binding IsKeyChange}">
-            <NumericUpDown Value="{Binding Semitones}" Minimum="-12" Maximum="12" Increment="1" FormatString="+0;-0;0"/>
-        </ui:FormField>
-        <ui:FormField Label="Target loudness (LUFS)" IsVisible="{Binding IsLoudness}">
-            <NumericUpDown Value="{Binding TargetLufs}" Minimum="-70" Maximum="-5" Increment="0.5" FormatString="0.0"/>
-        </ui:FormField>
-        <ui:FormField Label="Gain change (dB)" IsVisible="{Binding IsOffset}">
-            <NumericUpDown Value="{Binding OffsetDb}" Minimum="-60" Maximum="60" Increment="0.5" FormatString="0.0"/>
-        </ui:FormField>
-        <ui:FormField Label="{Binding PeakLabel}" IsVisible="{Binding !IsKeyChange}">
-            <NumericUpDown Value="{Binding PeakCeiling}" Minimum="-30" Maximum="0" Increment="0.5" FormatString="0.0"/>
-        </ui:FormField>
-        <ui:OutputFolderField FolderLabel="{Binding OutputFolderLabel}" CanReset="{Binding CanUseInputFolders}"
-                              Browse="Browse_Click" Reset="UseInputFolders_Click"/>
-        <ui:CheckField Label="Delete originals" Help="Deletes originals after the adjusted files are verified." IsVisible="{Binding IsKeyChange}" IsChecked="{Binding DeleteOriginals}"/>
-        <TextBlock Classes="fieldNote" Text="{Binding Help}"/>
+      <StackPanel Classes="settingsPanel">
+        <HeaderedContentControl Classes="settingsSection" Header="Adjustment">
+          <StackPanel>
+            <ui:FormField Label="Gain mode" IsVisible="{Binding !IsKeyChange}">
+                <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"/>
+            </ui:FormField>
+            <ui:FormField Label="Key shift (semitones)" IsVisible="{Binding IsKeyChange}">
+                <NumericUpDown Value="{Binding Semitones}" Minimum="-12" Maximum="12" Increment="1" FormatString="+0;-0;0"/>
+            </ui:FormField>
+            <ui:FormField Label="Target loudness (LUFS)" IsVisible="{Binding IsLoudness}">
+                <NumericUpDown Value="{Binding TargetLufs}" Minimum="-70" Maximum="-5" Increment="0.5" FormatString="0.0"/>
+            </ui:FormField>
+            <ui:FormField Label="Gain change (dB)" IsVisible="{Binding IsOffset}">
+                <NumericUpDown Value="{Binding OffsetDb}" Minimum="-60" Maximum="60" Increment="0.5" FormatString="0.0"/>
+            </ui:FormField>
+            <ui:FormField Label="{Binding PeakLabel}" IsVisible="{Binding !IsKeyChange}">
+                <NumericUpDown Value="{Binding PeakCeiling}" Minimum="-30" Maximum="0" Increment="0.5" FormatString="0.0"/>
+            </ui:FormField>
+          </StackPanel>
+        </HeaderedContentControl>
+        <HeaderedContentControl Classes="settingsSection" Header="Output">
+          <StackPanel>
+            <ui:OutputFolderField FolderLabel="{Binding OutputFolderLabel}" CanReset="{Binding CanUseInputFolders}"
+                                  Browse="Browse_Click" Reset="UseInputFolders_Click"/>
+            <ui:CheckField Label="Delete originals" Help="Deletes originals after the adjusted files are verified." IsVisible="{Binding IsKeyChange}" IsChecked="{Binding DeleteOriginals}"/>
+            <TextBlock Classes="fieldNote" Text="{Binding Help}"/>
+          </StackPanel>
+        </HeaderedContentControl>
       </StackPanel>
     </previews:OperationPreviewLayout.SettingsContent>
     <previews:OperationPreviewLayout.PreviewActions>

@@ -2,6 +2,34 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="using:KaraokeToolkit.App.Shared.Controls"
         xmlns:converters="using:Avalonia.Data.Converters">
+  <Style Selector="StackPanel.settingsPanel">
+    <Setter Property="Spacing" Value="18"/>
+  </Style>
+  <Style Selector="HeaderedContentControl.settingsSection">
+    <Setter Property="Template">
+      <ControlTemplate TargetType="HeaderedContentControl">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="heading3" Text="{TemplateBinding Header}" TextWrapping="Wrap"/>
+          <Border Padding="{TemplateBinding Padding}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              HorizontalContentAlignment="Stretch"/>
+          </Border>
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="HeaderedContentControl.settingsSection > StackPanel">
+    <Setter Property="Spacing" Value="8"/>
+  </Style>
+  <Style Selector="TabControl.preferences HeaderedContentControl.settingsSection">
+    <Setter Property="Padding" Value="14"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
+  </Style>
+  <Style Selector="TabControl.preferences HeaderedContentControl.settingsSection > StackPanel">
+    <Setter Property="Spacing" Value="12"/>
+  </Style>
   <Style Selector="ui|FormField">
     <Setter Property="Template">
       <ControlTemplate TargetType="ui:FormField">

@@ -465,7 +465,7 @@ public sealed partial class ConversionService
         if (existing.Length == 0)
             return OverwritePolicy.Fail; // Refuse a new collision appearing after this check.
         if (resolve == null)
-            throw new IOException("Output exists. Choose Skip or Replace under Options → General → Existing output files.");
+            throw new IOException("Output exists. Choose Skip or Replace for existing output files.");
         await OperationPause.WaitAsync(token);
         token.ThrowIfCancellationRequested();
         var decision = await resolve(new(folder, existing), token);

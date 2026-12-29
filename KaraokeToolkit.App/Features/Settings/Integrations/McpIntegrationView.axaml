@@ -3,7 +3,7 @@
              xmlns:vm="using:KaraokeToolkit.App.Features.Settings.Integrations"
              x:Class="KaraokeToolkit.App.Features.Settings.Integrations.McpIntegrationView"
              x:DataType="vm:McpIntegrationViewModel">
-        <StackPanel Margin="0,12,0,8" Spacing="12">
+        <StackPanel Spacing="12">
             <TextBlock Text="Connect an AI client to local toolkit operations." TextWrapping="Wrap"
                        ToolTip.Tip="Your client launches the MCP executable and communicates over stdin/stdout. No hosted server, listening port or background service is needed."/>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
