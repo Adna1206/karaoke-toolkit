@@ -21,6 +21,12 @@
   context menu, including on empty space, and in the Favourites heading menu.
   Reset restores the default order while keeping every item favourited.
 
+- [ ] **Consider the website gradient for “Toolkit”** — try the cyan-to-purple
+  gradient from the [download page](index.html) on “Toolkit” in a larger About
+  window heading and in installer artwork. Revisit it for a welcome screen or
+  empty state if we introduce one. Keep title bar text monochrome so the app
+  icon stands out beside the menus.
+
 - [ ] **Open multiple files from Windows Explorer** — make **Open in Karaoke
   Toolkit** accept the full Explorer selection and load it in one window.
   Use a shell handler that receives the selection as a batch. Preserve per-user
