@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b11">
+  <title>Karaoke Toolkit — Free karaoke tools for Windows</title>
+  <meta name="description" content="Convert karaoke ZIPs, Audio+G and BIN tracks, adjust key and tempo, and organise your library. Free and open source for Windows x64.">
+  <link rel="canonical" href="https://adna1206.github.io/karaoke-toolkit/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Karaoke Toolkit">
+  <meta property="og:description" content="Free, open-source tools to convert, tune and organise your karaoke collection.">
+  <meta property="og:url" content="https://adna1206.github.io/karaoke-toolkit/">
+  <meta property="og:image" content="https://adna1206.github.io/karaoke-toolkit/site/karaoke.webp">
+  <link rel="icon" href="site/icon.png">
+  <link rel="stylesheet" href="site/style.css">
+  <script defer src="site/release.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 2 4v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v15"/></symbol>
+  </svg>
+  <header>
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="./"><img src="site/icon.png" width="44" height="44" alt="">Karaoke Toolkit</a>
+      <a class="wide" href="https://github.com/Adna1206/karaoke-toolkit/releases">Releases</a>
+      <a class="wide" href="https://github.com/Adna1206/karaoke-toolkit/tree/master/docs">Documentation</a>
+      <a class="github" href="https://github.com/Adna1206/karaoke-toolkit">
+        <svg viewBox="0 0 16 16" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.88 2.34.67.07-.52.28-.88.51-1.08-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .68-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.52-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.52.56.83 1.28.83 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.49v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        GitHub
+      </a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <a class="version" href="https://github.com/Adna1206/karaoke-toolkit/releases">
+          <span id="version">GitHub Releases</span><svg aria-hidden="true"><use href="#arrow"/></svg>
+        </a>
+        <h1 id="title">Karaoke <span>Toolkit</span></h1>
+        <p>Free, open-source tools to convert, tune and organise your karaoke collection.</p>
+        <div class="actions">
+          <a class="button" id="download" href="https://github.com/Adna1206/karaoke-toolkit/releases">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+            Download for Windows
+          </a>
+          <a class="guide" href="https://github.com/Adna1206/karaoke-toolkit#quick-start"><svg aria-hidden="true"><use href="#book"/></svg>Quick start</a>
+        </div>
+        <div class="meta">
+          Windows x64 <span id="size"></span>
+          <a id="fallback" href="https://github.com/Adna1206/karaoke-toolkit/releases">Source &amp; checksums</a>
+          <button id="sources" aria-haspopup="dialog" hidden>Source &amp; checksums</button>
+        </div>
+      </div>
+      <img class="art" width="1536" height="1024" src="site/karaoke.webp" alt="" fetchpriority="high">
+    </section>
+
+    <section id="features" aria-label="Features">
+      <a href="https://github.com/Adna1206/karaoke-toolkit/blob/master/docs/user/cli-examples.md#extract-and-create-karaoke-zips">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18l-5-5M21 17H3l5 5"/></svg>
+        <h2>Convert files <svg aria-hidden="true"><use href="#arrow"/></svg></h2>
+        <p>Switch between ZIP, Audio+G and BIN, or turn audio and CD+G graphics into video.</p>
+      </a>
+      <a href="https://github.com/Adna1206/karaoke-toolkit/blob/master/docs/user/audio-gain.md">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-9v14m4-17v20m4-14v8m4-11v14m4-9v4"/></svg>
+        <h2>Fine-tune audio <svg aria-hidden="true"><use href="#arrow"/></svg></h2>
+        <p>Shift the key, change the tempo or match volume across a batch of tracks.</p>
+      </a>
+      <a href="https://github.com/Adna1206/karaoke-toolkit/blob/master/docs/user/file-workflow-features.md#group-files-and-folders">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Zm0 2h20"/></svg>
+        <h2>Organise your library <svg aria-hidden="true"><use href="#arrow"/></svg></h2>
+        <p>Clean up filenames, edit tags and group songs by letter, Track ID or Disc ID.</p>
+      </a>
+    </section>
+
+    <dialog id="release" aria-labelledby="release-title">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2 id="release-title">Source &amp; checksums</h2>
+      <a id="notes"></a>
+      <a id="code">Toolkit source</a>
+      <a id="third-party">Third-party source code (ZIP)</a>
+      <a id="components">Component versions &amp; licences</a>
+      <a id="checksums" hidden>SHA-256 checksums</a>
+    </dialog>
+  </main>
+  <footer class="wrap">
+    <span>© André Almeida (ADNA)</span>
+    <a href="https://github.com/Adna1206/karaoke-toolkit/blob/master/NOTICE.txt">GPL-3.0-or-later</a>
+    <a class="mobile" href="https://github.com/Adna1206/karaoke-toolkit/tree/master/docs">Docs</a>
+    <a href="https://github.com/Adna1206/karaoke-toolkit/blob/master/docs/user/cli.md">CLI</a>
+    <a href="https://github.com/Adna1206/karaoke-toolkit/blob/master/docs/user/mcp.md">MCP</a>
+    <a href="https://github.com/Adna1206/karaoke-toolkit/blob/master/docs/SUPPORT.md">Support</a>
+  </footer>
+</body>
+</html>

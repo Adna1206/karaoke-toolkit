@@ -1,0 +1,190 @@
+* { box-sizing: border-box; }
+:root {
+  color-scheme: dark;
+  --blue: #71ceff;
+  --muted: #aeb8c9;
+  --line: #252a36;
+}
+body {
+  margin: 0;
+  background: #090b11;
+  color: #f5f7fc;
+  font: 16px/1.6 "Segoe UI", system-ui, sans-serif;
+}
+.wrap { width: min(88%, 1140px); margin-inline: auto; }
+h1, h2, p { margin: 0; }
+h2 { line-height: 1.2; letter-spacing: -.035em; }
+p { color: var(--muted); }
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--blue); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 5px; }
+.symbols { position: absolute; width: 0; height: 0; }
+svg {
+  width: 1.2em;
+  height: 1.2em;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+svg:not([fill]) { fill: none; stroke: currentColor; }
+header { border-bottom: 1px solid var(--line); }
+nav, footer, .brand, .github, .actions, .meta, .version, .actions a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+nav {
+  min-height: 72px;
+  gap: clamp(20px, 3vw, 42px);
+  font-size: 15px;
+  font-weight: 500;
+  color: #c6cedb;
+}
+.brand {
+  margin-right: auto;
+  margin-left: -5px;
+  font-size: 21px;
+  letter-spacing: -.035em;
+  font-weight: 700;
+  color: white;
+}
+.github, .guide { border: 1px solid #383e4b; border-radius: 9px; color: #f5f7fc; }
+.github { padding: 7px 16px; }
+.github:hover, .guide:hover { background: #191e29; color: white; }
+.hero {
+  position: relative;
+  padding-block: clamp(36px, 3.8vw, 56px);
+}
+.art {
+  position: absolute;
+  pointer-events: none;
+  width: 61%;
+  height: auto;
+  top: 50%;
+  right: -4%;
+  transform: translateY(-50%);
+  mix-blend-mode: screen;
+}
+.version {
+  width: fit-content;
+  color: var(--blue);
+  background: #101d2b;
+  border: 1px solid #203d56;
+  border-radius: 100px;
+  padding: 4px 13px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.version:hover { border-color: var(--blue); }
+.version svg, #features h2 svg { width: 14px; height: 14px; }
+h1 {
+  font-size: clamp(70px, 7vw, 94px);
+  font-weight: 750;
+  line-height: .98;
+  letter-spacing: -.05em;
+  margin: 14px 0 18px -.045em;
+}
+h1 span {
+  display: block;
+  width: fit-content;
+  background: linear-gradient(110deg, #68e5ff, #589fff 56%, #ad90ff);
+  background-clip: text;
+  color: transparent;
+  padding-right: .06em;
+}
+.hero p { width: min(44%, 470px); font-size: clamp(18px, 1.5vw, 21px); line-height: 1.55; }
+.actions { gap: 14px; margin-top: 26px; flex-wrap: wrap; }
+.actions a {
+  min-height: 52px;
+  justify-content: center;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  padding: 0 21px;
+  border-radius: 10px;
+}
+.button { background: #75d4ff; color: #081322; }
+.button:hover { background: #a0e6ff; color: #000; }
+.meta { color: #9ca9bc; font-size: 14px; margin-top: 14px; flex-wrap: wrap; gap: 6px 10px; }
+.meta > :not(:empty)::before { content: "·"; margin-right: 10px; color: #8897ac; }
+.mobile { display: none; }
+button { font: inherit; border: none; background: none; color: inherit; cursor: pointer; padding: 0; }
+button:hover { color: var(--blue); }
+.meta a, .meta button { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #58677b; }
+.meta a::before, .meta button::before { display: inline-block; }
+.meta :empty { display: none; }
+.meta button:not([hidden]), .meta a:not([hidden]) { min-height: 24px; }
+#features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+#features a {
+  padding: clamp(18px, 2vw, 26px);
+  background: #10141d;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+#features a:hover { border-color: #446282; background: #131a26; }
+#features a > svg { display: block; width: 30px; height: 30px; color: var(--blue); }
+#features a:nth-child(2) > svg { color: #859fff; }
+#features a:last-child > svg { color: #b69aff; }
+#features h2 { display: flex; align-items: center; gap: 10px; margin-block: 14px 7px; font-size: 21px; }
+#features h2 svg { flex: none; color: #93a1b6; }
+dialog {
+  width: min(92%, 440px);
+  padding: 28px;
+  border-radius: 16px;
+  color: inherit;
+  background: #10141d;
+  border: 1px solid #383e4b;
+}
+dialog::backdrop { background: #040710ce; }
+dialog form { float: right; }
+dialog button { font-size: 26px; line-height: 1; width: 32px; }
+dialog h2 { font-size: 22px; margin-bottom: 16px; }
+dialog a:not([hidden]) { display: block; padding: 9px 0; color: var(--blue); }
+dialog a:hover { text-decoration: underline; }
+footer { padding-block: 32px; flex-wrap: wrap; gap: 12px 24px; color: var(--muted); font-size: 14px; }
+footer span { margin-right: auto; }
+
+@media (max-width: 960px) {
+  .art { width: 54%; }
+  .hero p { width: 48%; }
+  .actions a { padding-inline: 14px; font-size: 15px; }
+  #features { gap: 12px; }
+  #features h2 { font-size: 18px; gap: 6px; }
+  #features p { font-size: 15px; }
+}
+@media (max-width: 780px) {
+  .wrap { width: min(90%, 560px); }
+  .wide { display: none; }
+  .mobile { display: inline; }
+  nav { min-height: 68px; gap: 8px; }
+  .brand { font-size: 18px; gap: 5px; }
+  .brand img { width: 37px; height: 37px; }
+  .github { padding: 6px 11px; font-size: 14px; gap: 7px; }
+  .hero { text-align: center; padding: 42px 0 30px; }
+  h1 { font-size: clamp(60px, 15vw, 80px); }
+  h1 span, .version { margin-inline: auto; }
+  .hero p { width: 100%; font-size: 17px; }
+  .actions, .meta { justify-content: center; }
+  .actions { margin-top: 24px; gap: 10px; }
+  .actions a { min-height: 46px; }
+  .meta { font-size: 13px; gap: 5px; }
+  .meta > :not(:empty)::before { margin-right: 5px; }
+  .art { display: block; position: static; width: 100%; transform: none; margin-top: 22px; }
+  #features { grid-template-columns: 1fr; }
+  #features h2 { margin-top: 0; }
+  #features a > svg { float: left; width: 24px; height: 24px; margin-right: 14px; }
+  footer { gap: 12px; font-size: 13px; justify-content: space-between; }
+  footer span { width: 100%; }
+  footer a { padding-block: 4px; }
+}
+@media (max-width: 460px) {
+  .actions { flex-direction: column; }
+  .actions a { width: 100%; }
+}
+@media (forced-colors: active) {
+  h1 span { color: CanvasText; }
+  .button { border: 1px solid; }
+}

@@ -118,6 +118,19 @@ for in-app checks to work. [Velopack GitHub publishing](https://docs.velopack.io
 Keep Linux and macOS downloads out of a Windows-only test release until those
 targets have their own native runtime and source checks.
 
+## Download page
+
+GitHub Pages serves [the project site](https://adna1206.github.io/karaoke-toolkit/)
+directly from `master` → `/docs`. Keep `.nojekyll` alongside
+[the landing page](../index.html). No separate build or version edit is needed.
+
+On each visit the [release script](../site/release.js) checks the ten most
+recent GitHub Releases, including prereleases. It picks the newest published
+Windows installer with a matching third-party source ZIP, links to that tag's
+source and shows checksums when available. If the API is unavailable the links
+open GitHub Releases. If tag or asset names change, update the matching rules
+and check the download and source links against the same release.
+
 ## Build versus publish
 
 Ordinary Debug/Release builds remain fast development builds. Installer creation

@@ -5,6 +5,7 @@
 
 <p align="center">
   <strong>Desktop tools for karaoke files and folders.</strong><br>
+  <a href="https://adna1206.github.io/karaoke-toolkit/">Download Karaoke Toolkit for Windows</a><br>
   Convert audio/CDG pairs, karaoke ZIPs, and BIN tracks.<br>
   Adjust key and tempo, edit tags, and organise your karaoke library.
 </p>

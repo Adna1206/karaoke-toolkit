@@ -1,7 +1,17 @@
 # Current handoff
 
-2026-12-30 · `fix/audio-gain-preview` · base `21bf9cb` · version 2026.12.3.
-This change targets `master` and keeps the release version unchanged.
+2026-12-30 · `feature/github-pages` · base `3a55044` · version 2026.12.3.
+Direct publication to `master` approved. The [download page](distribution/publishing.md#download-page)
+uses GitHub Releases for Windows downloads, tagged sources and checksums.
+No app changes. On the next release, check that the download and source links
+advance together.
+
+- `node --check docs/site/release.js` and `git diff --check` passed. A temporary
+  Chrome probe checked 21 viewport widths, keyboard access, release assets,
+  guide links and fallback behaviour with incomplete uploads, API errors and
+  JavaScript disabled. Desktop tests were outside the site change.
+
+## Desktop baseline from #5
 
 [Desktop gain](user/audio-gain.md) defaults to copies beside inputs with
 planned dB changes in filenames. [Preview columns](development/ui-definitions.md#activity-and-preview-tables)
