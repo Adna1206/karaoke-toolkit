@@ -144,7 +144,7 @@ public sealed partial class AudioGainService
         finally { scratch?.Delete(recursive: true); }
     }
 
-    public AudioGainPlan Plan(AudioGainScan scan, AudioGainOptions options, string outputFolder, OverwritePolicy policy)
+    public AudioGainPlan Plan(AudioGainScan scan, AudioGainOptions options, string? outputFolder, OverwritePolicy policy)
     {
         options.Validate();
         return BuildPlan(scan, options, null, outputFolder, policy);
@@ -160,8 +160,9 @@ public sealed partial class AudioGainService
     private static AudioGainPlan BuildPlan(AudioGainScan scan, AudioGainOptions options, AudioKeyOptions? key,
         string? outputFolder, OverwritePolicy policy, bool deleteOriginals = false)
     {
-        string folder = CheckOutputFolder(scan, outputFolder, policy, key != null, deleteOriginals);
-        var rows = scan.Items.Select(item => BuildRow(item, options, key, OutputFolder(item, outputFolder, folder))).ToArray();
+        string folder = CheckOutputFolder(scan, outputFolder, policy, key != null || outputFolder == null, deleteOriginals);
+        var rows = scan.Items.Select(item => BuildRow(item, options, key, outputFolder == null,
+            OutputFolder(item, outputFolder, folder))).ToArray();
         CheckConflicts(rows, scan.Items, policy);
         return new(folder, policy, options, key, scan.Items, rows)
         {
@@ -226,12 +227,29 @@ public sealed partial class AudioGainService
     internal static string[] Outputs(AudioGainRow row) => row.Output == null ? [] :
         row.GraphicsOutput == null ? [row.Output] : [row.Output, row.GraphicsOutput];
 
-    private static AudioGainRow BuildRow(AudioGainItem item, AudioGainOptions options, AudioKeyOptions? key, string folder)
+    internal static (double? Gain, bool ExceedsCeiling) PlannedGain(AudioGainOptions options, AudioGainMeasurement? measured)
+    {
+        if (measured?.PeakDbtp is not double peak || options.Mode == AudioGainMode.Loudness && measured.Lufs == null)
+            return default;
+        double allowed = options.PeakCeilingDbtp - peak;
+        double requested = options.Mode switch
+        {
+            AudioGainMode.Loudness => options.TargetLufs - measured.Lufs!.Value,
+            AudioGainMode.Peak => allowed,
+            _ => options.OffsetDb
+        };
+        bool exceeds = requested > allowed + 0.00001;
+        return (exceeds && options.Mode == AudioGainMode.Loudness ? allowed : requested, exceeds);
+    }
+
+    private static AudioGainRow BuildRow(AudioGainItem item, AudioGainOptions options, AudioKeyOptions? key, bool useInputFolders, string folder)
     {
         if (item.Measurement is not { } measured || key == null && item.VideoDuration != null)
             return new(item.Source, null, null, null, null, null, null, null, AudioGainStatus.Blocked,
                 item.Error ?? "Choose Change Audio Key to adjust video audio.");
-        string suffix = AudioAdjustmentNames.Suffix(key, null);
+        var adjustment = key == null ? PlannedGain(options, measured) : default;
+        string suffix = useInputFolders && adjustment.Gain is double planned
+            ? AudioAdjustmentNames.GainSuffix(planned) : AudioAdjustmentNames.Suffix(key, null);
         string audio = Path.Combine(folder, AudioAdjustmentNames.FileName(item.Source, suffix));
         string? graphics = item.Graphics == null ? null :
             Path.Combine(folder, AudioAdjustmentNames.FileName(item.Graphics, suffix, item.Source));
@@ -247,21 +265,13 @@ public sealed partial class AudioGainService
                 return row with { Status = AudioGainStatus.Blocked, Message = "Could not measure the decoded audio length." };
             return row with { Status = AudioGainStatus.Ready, Message = "Ready." };
         }
-        if (measured.PeakDbtp is not double peak || options.Mode == AudioGainMode.Loudness && measured.Lufs == null) return row;
-        double requested = options.Mode switch
-        {
-            AudioGainMode.Loudness => options.TargetLufs - measured.Lufs!.Value,
-            AudioGainMode.Peak => options.PeakCeilingDbtp - peak,
-            _ => options.OffsetDb
-        };
-        double allowed = options.PeakCeilingDbtp - peak;
-        if (options.Mode == AudioGainMode.Offset && requested > allowed + 0.00001)
+        if (adjustment.Gain is not double gain) return row;
+        if (options.Mode == AudioGainMode.Offset && adjustment.ExceedsCeiling)
             return row with { Message = "Requested adjustment exceeds the true-peak ceiling." };
-        bool limited = options.Mode == AudioGainMode.Loudness && requested > allowed + 0.00001;
-        double gain = limited ? allowed : requested;
+        bool limited = adjustment.ExceedsCeiling;
         return row with
         {
-            GainDb = gain, EstimatedLufs = measured.Lufs + gain, EstimatedPeakDbtp = peak + gain,
+            GainDb = gain, EstimatedLufs = measured.Lufs + gain, EstimatedPeakDbtp = measured.PeakDbtp + gain,
             Status = limited ? AudioGainStatus.Limited : AudioGainStatus.Ready,
             Message = limited ? "Limited by true-peak ceiling." : "Ready."
         };

@@ -72,14 +72,14 @@ public sealed partial class AudioGainService
     internal static TimeSpan ScaleVideoDuration(TimeSpan duration, decimal tempoPercent) =>
         TimeSpan.FromTicks((long)decimal.Round(duration.Ticks * 100m / tempoPercent));
 
-    private static async Task StageVideoTempoAsync(string workspace, string staged, AudioGainRow row, CancellationToken token)
+    private static async Task StageVideoTempoAsync(string workspace, string staged, AudioGainRow row, CancellationToken token, Action<int> progress)
     {
         var info = await VideoTempoMedia.ProbeAsync(staged, token);
         if (VideoTempoMedia.Issue(info, staged) is { } issue) throw new InvalidDataException(issue);
         if (row.VideoTiming is not { } timing || info.Duration != row.SourceDuration)
             throw new InvalidDataException("Video duration differs from the approved preview.");
         string encoded = Path.Combine(workspace, Guid.NewGuid().ToString("N") + Path.GetExtension(staged));
-        await VideoTempoMedia.EncodeAsync(staged, encoded, info, timing.OutputDuration, timing.TempoPercent, token);
+        await VideoTempoMedia.EncodeAsync(staged, encoded, info, timing.OutputDuration, timing.TempoPercent, token, progress);
         File.Move(encoded, staged, overwrite: true);
     }
 }

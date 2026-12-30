@@ -1,3 +1,6 @@
+using KaraokeToolkit.Core.Conversion;
+using KaraokeToolkit.Core.Video;
+
 namespace KaraokeToolkit.Core.Audio.Adjustment;
 
 public enum AudioGainMode { Loudness, Peak, Offset }
@@ -35,11 +38,13 @@ public sealed record AudioTempoOptions
 {
     public decimal TempoPercent { get; init; } = 100;
     public decimal ToleranceMilliseconds { get; init; } = 20;
+    public ConversionOptions? VideoFallback { get; init; }
     public bool AllowCatchUp { get; init; }
     public decimal MaximumDelayMilliseconds { get; init; } = 100;
 
     public void Validate()
     {
+        if (VideoFallback != null) VideoOptions.Validate(VideoFallback);
         if (TempoPercent is < 50 or > 200 || decimal.Round(TempoPercent, 1) != TempoPercent)
             throw new ArgumentException("Choose a tempo between 50% and 200% in steps of 0.1%.");
         if (ToleranceMilliseconds is < 0 or > 1000 || MaximumDelayMilliseconds is < 0 or > 1000)

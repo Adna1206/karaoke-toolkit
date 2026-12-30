@@ -56,6 +56,13 @@ public sealed class ValidationService
                     cancelled = true;
                     break;
                 }
+                void Update(int percent)
+                {
+                    int done = media.Length - remaining.Count;
+                    progress?.Report(new(percent, done * 100 / media.Length, media.Length, done,
+                        "Processing: " + file, watch.Elapsed.ToString(@"hh\:mm\:ss")) { ShowInActivity = false });
+                }
+                Update(0);
                 string[] group = [file];
                 (string Path, string Fingerprint)[]? hashes = null;
                 try
@@ -68,6 +75,7 @@ public sealed class ValidationService
                             (Path.GetExtension(p).Equals(".cdg", StringComparison.OrdinalIgnoreCase) || KaraokeArchive.AudioExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase))).Order(InputSelection.Paths).ToArray();
                     }
                     hashes = await FingerprintAsync(group, verification, token);
+                    Update(30);
                     ValidationStatus status = ValidationStatus.Valid;
                     string message;
                     if (ArchiveZipConverter.IsInput(file))
@@ -107,6 +115,7 @@ public sealed class ValidationService
                         else
                             message = "Matching pair and CDG packet structure are valid. Audio decoding was not tested.";
                     }
+                    Update(70);
                     var after = await FingerprintAsync(group, verification, token);
                     if (!hashes.SequenceEqual(after))
                         throw new IOException("Files changed during validation. Scan again.");

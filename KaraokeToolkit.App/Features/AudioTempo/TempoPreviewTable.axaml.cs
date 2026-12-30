@@ -25,4 +25,16 @@ public sealed partial class TempoPreviewTable : UserControl
     public bool ShowTimingDetails { get => GetValue(ShowTimingDetailsProperty); set => SetValue(ShowTimingDetailsProperty, value); }
 
     public TempoPreviewTable() => InitializeComponent();
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == HasAudioGraphicsProperty)
+            Columns.SetOptionalWidth(4, HasAudioGraphics ? 52 : 0);
+        if (change.Property == ShowTimingDetailsProperty)
+        {
+            Columns.SetOptionalWidth(5, ShowTimingDetails ? 60 : 0);
+            Columns.SetOptionalWidth(6, ShowTimingDetails ? 60 : 0);
+        }
+    }
 }

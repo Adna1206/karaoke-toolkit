@@ -25,7 +25,6 @@ public class AudioGainViewModelTests
         model.SaveOptions(model.Options, policy);
         model.SelectedOperation = model.Operations.Single(operation => key ? operation.IsAudioKey : operation.IsAudioGain);
         model.SetInputs([source]);
-        model.PickAudioGainDestinationAsync = () => Task.FromResult<string?>(output);
         AudioGainStatus? actual = null;
         model.ConfigureAudioGainAsync = async preview =>
         {
@@ -62,10 +61,11 @@ public class AudioGainViewModelTests
         var model = new MainViewModel(Path.Combine(TestMediaFixture.NewFolder(), "settings.xml"));
         model.SelectedOperation = model.Operations.Single(operation => operation.IsAudioGain);
         model.SetInputs([source]);
-        model.PickAudioGainDestinationAsync = () => Task.FromResult<string?>(initial);
         model.ConfigureAudioGainAsync = async preview =>
         {
             Assert.Throws<OperationFolderInUseException>(() => OperationFolderLease.Acquire([input]));
+            Assert.Null(preview.OutputFolder);
+            preview.OutputFolder = initial;
             preview.OutputFolder = final;
             await preview.ScanAsync(default);
             preview.SelectedMode = preview.Modes.Single(mode => mode.Mode == AudioGainMode.Offset);
@@ -94,7 +94,6 @@ public class AudioGainViewModelTests
         model.SelectedOperation = model.Operations.Single(operation => operation.IsAudioKey);
         model.SetInputs([source]);
         Assert.True(model.SelectedOperation.IsAudioKey);
-        model.PickAudioGainDestinationAsync = () => throw new InvalidOperationException("The key preview should open directly.");
         model.ConfigureAudioGainAsync = async preview =>
         {
             Assert.True(preview.IsKeyChange);
@@ -133,10 +132,13 @@ public class AudioGainViewModelTests
         Assert.Contains(".zip", model.SelectedOperation.SourceFileExtensions!);
         model.SetInputs([source, excluded]);
         Assert.True(model.SelectedOperation.IsAudioGain);
-        model.PickAudioGainDestinationAsync = () => Task.FromResult<string?>(output);
         model.ConfigureAudioGainAsync = async preview =>
         {
             await preview.ScanAsync(default);
+            Assert.Null(preview.OutputFolder);
+            preview.OutputFolder = output;
+            Assert.True(preview.CanUseInputFolders);
+            preview.OutputFolder = null;
             var measurement = Assert.Single(preview.Rows, row => row.Row.Source == source).Row;
             Assert.True(preview.Selection.AllIncluded);
             Assert.Single(preview.Rows, row => row.Row.Source == excluded).Approval!.Included = false;
@@ -153,7 +155,8 @@ public class AudioGainViewModelTests
         var applied = Assert.Single(model.LastReport!.Entries);
         Assert.Equal("Succeeded", applied.Status);
         Assert.Contains("-8.00 dB", applied.Message);
-        Assert.True(File.Exists(Path.Combine(output, "ABC-001.wav")));
-        Assert.False(File.Exists(Path.Combine(output, "ABC-002.wav")));
+        Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(source)!, "ABC-001 (Gain -8.00 dB).wav")));
+        Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(source)!, "ABC-002 (Gain -8.00 dB).wav")));
+        Assert.Equal(File.ReadAllBytes(excluded), File.ReadAllBytes(source));
     }
 }

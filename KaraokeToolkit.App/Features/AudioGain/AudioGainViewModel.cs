@@ -23,7 +23,7 @@ public sealed record GainPreviewRow(AudioGainRow Row, bool ShowPeak)
     public PreviewChoice? Approval { get; init; }
     public bool IsReady => Row.Status is AudioGainStatus.Ready or AudioGainStatus.Limited;
     public string FileName => Path.GetFileName(Row.Source);
-    public string Details => Row.Semitones != null && Row.Output is { } output
+    public string Details => Row.Output is { } output
         ? Row.Source + "\nOutput  " + output + (Row.GraphicsOutput is { } graphics ? "\nCDG output  " + graphics : "")
         : Row.Source;
     public string Current => Row.SourceDuration is TimeSpan duration ? TimeSpan.FromSeconds(Math.Round(duration.TotalSeconds)).ToString(@"hh\:mm\:ss") :
@@ -57,7 +57,7 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
     public partial string? OutputFolder { get; set; } = outputFolder;
     [ObservableProperty] public partial bool DeleteOriginals { get; set; }
     public string OutputFolderLabel => OutputFolder ?? "Same as each input";
-    public bool CanUseInputFolders => IsKeyChange && OutputFolder != null;
+    public bool CanUseInputFolders => OutputFolder != null;
     [ObservableProperty] public partial string Status { get; set; } = "Measuring audio…";
     [ObservableProperty] public partial StatusKind StatusSeverity { get; set; } = StatusKind.Info;
     [ObservableProperty] public partial IReadOnlyList<GainPreviewRow> Rows { get; private set; } = [];
@@ -80,7 +80,7 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
     public string ChangeLabel => IsKeyChange ? "Key shift" : "Gain";
     public string Help => IsKeyChange
         ? "A negative value lowers the key. Tempo is preserved. Adjusted copies keep any matching CDG files."
-        : "Saves adjusted copies. Karaoke ZIPs stay zipped and CDG files are preserved. Changing MP3, AAC, WMA or Vorbis audio re-encodes it.";
+        : "Copies beside inputs add the planned gain in dB to the filename. Karaoke ZIPs stay zipped and CDG files are preserved. Changing MP3, AAC, WMA or Vorbis audio re-encodes it.";
 
     partial void OnSelectedModeChanged(GainModeChoice? value)
     {
@@ -152,7 +152,7 @@ public sealed partial class AudioGainViewModel(string[] inputs, bool recurse, st
                     Mode = SelectedMode?.Mode ?? AudioGainMode.Loudness, TargetLufs = (double)(TargetLufs ?? -16),
                     PeakCeilingDbtp = (double)PeakCeiling!.Value, OffsetDb = (double)(OffsetDb ?? 0)
                 };
-                Plan = service.Plan(scan, options, OutputFolder!, overwrite);
+                Plan = service.Plan(scan, options, OutputFolder, overwrite);
             }
             var rows = Plan.Rows.Select(row => new GainPreviewRow(row, !IsLoudness)).ToArray();
             var readyRows = rows.Where(row => row.IsReady).ToArray();

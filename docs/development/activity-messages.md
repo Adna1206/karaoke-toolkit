@@ -1,5 +1,11 @@
 # Activity table messages
 
+Item progress can advance between activity rows. Use `ShowInActivity = false`
+for intermediate updates and leave the completed count unchanged until the
+item finishes. Audio and video encoders use the FFmpeg output clock. BIN
+conversion counts sectors. The desktop interpolates the item bar toward each
+reported value over 120 ms and resets immediately for the next item.
+
 Use these labels in the desktop activity table. For item rows, supply
 `ConversionProgress.ActivityLabel`, `ActivitySource` and optional
 `ActivityDetail`. The desktop formats paths relative to the displayed source

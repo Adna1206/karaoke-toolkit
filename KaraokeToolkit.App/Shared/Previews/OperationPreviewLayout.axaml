@@ -35,10 +35,10 @@
                           IsVisible="{Binding !#Layout.Progress.Rows.HasRows}" Content="{Binding #Layout.PreviewContent}"/>
         <shared:TableView Grid.Row="1" Grid.RowSpan="3" IsVisible="{Binding #Layout.Progress.Rows.HasRows}">
           <shared:TableView.Header>
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <previews:PreviewHeader ColumnDefinitions="*,*" ColumnSpacing="12">
               <TextBlock Text="Source"/>
               <TextBlock Grid.Column="1" Text="Scan details"/>
-            </Grid>
+            </previews:PreviewHeader>
           </shared:TableView.Header>
           <shared:TableView.Rows>
             <ListBox Classes="tableItems"
@@ -46,10 +46,10 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="previews:ScanningRow">
                   <Border Classes="tableRow">
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" ToolTip.Tip="{Binding Source}">
+                    <previews:PreviewRowGrid ColumnDefinitions="*,*" ColumnSpacing="12" ToolTip.Tip="{Binding Source}">
                       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Grid.Column="1" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}"/>
-                    </Grid>
+                    </previews:PreviewRowGrid>
                   </Border>
                 </DataTemplate>
               </ListBox.ItemTemplate>

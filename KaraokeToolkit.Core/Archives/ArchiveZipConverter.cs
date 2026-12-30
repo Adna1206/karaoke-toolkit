@@ -25,7 +25,7 @@ public static class ArchiveZipConverter
     internal static async Task ConvertAsync(string source, string destination, ConversionOptions options, CancellationToken token,
         bool repackZip = false, RecoveryVerificationMode verification = RecoveryVerificationMode.Sha256,
         IReadOnlyList<ZipMemberReplacement>? replacements = null, IReadOnlyDictionary<string, string>? renamedMembers = null,
-        bool normalizeMemberPaths = false)
+        bool normalizeMemberPaths = false, Action<int>? progress = null)
     {
         token.ThrowIfCancellationRequested();
         if ((replacements != null || renamedMembers != null) && !repackZip)
@@ -46,6 +46,13 @@ public static class ArchiveZipConverter
         var directoryNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var pendingReplacements = replacements?.ToDictionary(member => member.Name, StringComparer.Ordinal);
         int renamed = 0;
+        long length = Math.Max(1, input.Length);
+        int last = 0;
+        void ReportRead()
+        {
+            int percent = (int)(input.Position * 75.0 / length);
+            if (percent > last && percent <= 75) progress?.Invoke(last = percent);
+        }
         await using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536, useAsync: true))
         await using (var writer = await ZipWriter.OpenAsyncWriter(output, KaraokeZipWriter.CreateOptions(options.ZipCompression, options.ZipAlgorithm), token))
         {
@@ -96,7 +103,7 @@ public static class ArchiveZipConverter
                 if (replacement != null) advertisedSize = member.Length;
                 if (advertisedSize >= uint.MaxValue) throw new NotSupportedException("Archive members must be smaller than 4 GiB.");
                 using var hash = RecoveryFingerprint.IsContentVerified(verification) ? RecoveryFingerprint.CreateContentHash(verification) : null;
-                using var verified = new VerifyingMemberStream(member, advertisedSize, hash);
+                using var verified = new VerifyingMemberStream(member, advertisedSize, hash, progress == null ? null : ReportRead);
                 await writer.WriteAsync(name, verified, entry.LastModifiedTime, token);
                 if ((repackZip || advertisedSize > 0) && verified.BytesRead != advertisedSize) throw new InvalidDataException("Truncated archive member.");
                 // TAR has header checksums, not payload CRCs. Some formats omit a per-member CRC.
@@ -114,8 +121,11 @@ public static class ArchiveZipConverter
         await using var zip = await ZipArchive.OpenAsyncArchive(created, cancellationToken: token);
         var entries = await zip.EntriesAsync.ToArrayAsync(token);
         if (entries.Length != expected.Count) throw new InvalidDataException("ZIP entry count differs from the source.");
-        foreach (var entry in entries)
+        for (int i = 0; i < entries.Length; i++)
         {
+            var entry = entries[i];
+            int percent = 75 + (int)(i * 25.0 / entries.Length);
+            if (percent > last) progress?.Invoke(last = percent);
             token.ThrowIfCancellationRequested();
             if (!expected.TryGetValue(entry.Key!, out var fingerprint)) throw new InvalidDataException("Unexpected ZIP member.");
             if (fingerprint == null)
@@ -140,7 +150,7 @@ public static class ArchiveZipConverter
 
     // The async writer pulls the payload. Verify the same bytes as they stream
     // through to the staged ZIP, without buffering an entire archive member.
-    private sealed class VerifyingMemberStream(Stream source, long advertisedSize, RecoveryFingerprint.ContentHash? hash) : Stream
+    private sealed class VerifyingMemberStream(Stream source, long advertisedSize, RecoveryFingerprint.ContentHash? hash, Action? report) : Stream
     {
         private uint crc = uint.MaxValue;
         internal long BytesRead { get; private set; }
@@ -150,6 +160,7 @@ public static class ArchiveZipConverter
         {
             int count = await source.ReadAsync(buffer, cancellationToken);
             BytesRead += count;
+            report?.Invoke();
             if (BytesRead >= uint.MaxValue || (advertisedSize > 0 && BytesRead > advertisedSize))
                 throw new InvalidDataException("Archive member exceeds its supported size.");
             var bytes = buffer.Span[..count];

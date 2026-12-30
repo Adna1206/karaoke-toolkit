@@ -404,7 +404,7 @@ internal sealed class WorkflowSession : IDisposable
             bool separate = AudioGainRecovery.UsesSeparateRetirement(Data, row);
             bool retiring = separate && outputs.Count == 0;
             string[] adjusted = AudioGainService.Outputs(row);
-            var originals = AudioGainService.OriginalsToRemove(Data.GainItems![index], Data.GainDeleteOriginals && (!separate || retiring));
+            var originals = AudioGainService.OriginalsToRemove(Data.GainItems![index], AudioGainRecovery.DeletesOriginals(Data, row) && (!separate || retiring));
             if ((retiring ? !Data.GainPendingDeletion && !Data.GainResults.ContainsKey(row.Source)
                     : !outputs.SequenceEqual(adjusted, InputSelection.Paths)) ||
                 !removed.Except(outputs, InputSelection.Paths).ToHashSet(InputSelection.Paths).SetEquals(originals))
@@ -412,7 +412,7 @@ internal sealed class WorkflowSession : IDisposable
             Data.GainPendingDeletion = separate && !retiring;
             if (!Data.GainPendingDeletion)
                 Data.GainResults[row.Source] = new(row.Source, ConversionStatus.Succeeded, adjusted,
-                    AudioGainService.GainMessage(row, Data.GainDeleteOriginals));
+                    AudioGainService.GainMessage(row, AudioGainRecovery.DeletesOriginals(Data, row)));
         }
         Save();
     }

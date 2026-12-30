@@ -23,13 +23,13 @@ internal static class AudioEncoderService
         if (UsesBitrate(encoder) && !SupportedBitrates.Contains(bitrate))
             throw new ArgumentOutOfRangeException(nameof(bitrate));
     }
-    internal static Task EncodeAsync(string wav, string output, AudioEncoder encoder, int bitrate, CancellationToken token) =>
-        EncodeAsync(wav, output, encoder, bitrate, token, rawPcm: false);
+    internal static Task EncodeAsync(string wav, string output, AudioEncoder encoder, int bitrate, CancellationToken token, Action<int>? progress = null) =>
+        EncodeAsync(wav, output, encoder, bitrate, token, rawPcm: false, progress);
 
     internal static Task EncodePcmToMp3Async(string pcm, string output, int bitrate, CancellationToken token) =>
         EncodeAsync(pcm, output, AudioEncoder.MP3, bitrate, token, rawPcm: true);
 
-    private static async Task EncodeAsync(string input, string output, AudioEncoder encoder, int bitrate, CancellationToken token, bool rawPcm)
+    private static async Task EncodeAsync(string input, string output, AudioEncoder encoder, int bitrate, CancellationToken token, bool rawPcm, Action<int>? progress = null)
     {
         token.ThrowIfCancellationRequested();
         Validate(encoder, bitrate);
@@ -55,9 +55,12 @@ internal static class AudioEncoderService
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token);
         try
         {
-            await FFMpegArguments.FromFileInput(input, false, o => o.WithCustomArgument("-protocol_whitelist file,pipe -err_detect explode" + inputFormat))
-                .OutputToFile(output, false, o => o.WithCustomArgument($"-map 0:a:0 -vn -sn -dn{alignment} -c:a {codec}{rate} -f {format} -xerror"))
-                .CancellableThrough(stop.Token, TimeSpan.Zero).ProcessAsynchronously(ffOptions: options);
+            long expected = new FileInfo(input).Length - (rawPcm ? 0 : 44);
+            var processor = FFMpegArguments.FromFileInput(input, false, o => o.WithCustomArgument("-protocol_whitelist file,pipe -err_detect explode" + inputFormat))
+                .OutputToFile(output, false, o => o.WithCustomArgument($"-map 0:a:0 -vn -sn -dn{alignment} -c:a {codec}{rate} -f {format} -xerror" + (progress == null ? "" : " " + FFmpegProgress.Arguments)));
+            if (progress != null)
+                processor.NotifyOnStandardOutput(new FFmpegProgress(TimeSpan.FromSeconds(expected / 176400.0), progress).Read);
+            await processor.CancellableThrough(stop.Token, TimeSpan.Zero).ProcessAsynchronously(ffOptions: options);
             stop.Token.ThrowIfCancellationRequested();
             if (!File.Exists(output) || new FileInfo(output).Length == 0) throw new InvalidDataException("Encoder produced no audio.");
             string decoded = Path.Combine(Path.GetDirectoryName(output)!, Guid.NewGuid().ToString("N") + ".pcm");
@@ -65,7 +68,6 @@ internal static class AudioEncoderService
             {
                 await AudioDecoderService.DecodeAsync(output, decoded, stop.Token);
                 // BIN splitting produces a canonical 44-byte PCM WAV header.
-                long expected = new FileInfo(input).Length - (rawPcm ? 0 : 44);
                 if (Math.Abs(new FileInfo(decoded).Length - expected) > 16384) throw new InvalidDataException("Encoded audio duration differs from the source.");
             }
             finally { File.Delete(decoded); }

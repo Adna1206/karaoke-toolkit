@@ -10,7 +10,7 @@ internal static class LosslessAudioTranscoder
 
     internal static bool IsCandidate(string path) => Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
-    internal static async Task EncodeAsync(string input, string output, int bitrate, CancellationToken token)
+    internal static async Task EncodeAsync(string input, string output, int bitrate, CancellationToken token, Action<int>? progress = null)
     {
         token.ThrowIfCancellationRequested();
         if (!IsCandidate(input)) throw new NotSupportedException("Choose WAV, FLAC, APE, AIFF, ALAC (.m4a) or WavPack (.wv) audio.");
@@ -39,9 +39,10 @@ internal static class LosslessAudioTranscoder
             try
             {
                 await AudioDecoderService.DecodeAsync(input, sourcePcm, stop.Token, resampleForMp3G: true);
-                await FFMpegArguments.FromFileInput(input, false, o => o.WithCustomArgument("-protocol_whitelist file,pipe -err_detect explode"))
-                    .OutputToFile(output, false, o => o.WithCustomArgument($"-map 0:a:0 -vn -sn -dn -c:a libmp3lame -ar 44100 -ac 2 -b:a {bitrate.ToString(CultureInfo.InvariantCulture)}k -f mp3 -xerror"))
-                    .CancellableThrough(stop.Token, TimeSpan.Zero).ProcessAsynchronously(ffOptions: options);
+                var processor = FFMpegArguments.FromFileInput(input, false, o => o.WithCustomArgument("-protocol_whitelist file,pipe -err_detect explode"))
+                    .OutputToFile(output, false, o => o.WithCustomArgument($"-map 0:a:0 -vn -sn -dn -c:a libmp3lame -ar 44100 -ac 2 -b:a {bitrate.ToString(CultureInfo.InvariantCulture)}k -f mp3 -xerror" + (progress == null ? "" : " " + FFmpegProgress.Arguments)));
+                if (progress != null) processor.NotifyOnStandardOutput(new FFmpegProgress(info.Duration, progress).Read);
+                await processor.CancellableThrough(stop.Token, TimeSpan.Zero).ProcessAsynchronously(ffOptions: options);
                 if (!File.Exists(output) || new FileInfo(output).Length == 0)
                     throw new InvalidDataException("Encoder produced no MP3 audio.");
                 await AudioDecoderService.DecodeAsync(output, encodedPcm, stop.Token);

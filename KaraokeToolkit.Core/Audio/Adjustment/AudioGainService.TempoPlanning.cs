@@ -137,6 +137,13 @@ public sealed partial class AudioGainService
                     Message = options.TempoPercent == 100 ? "Choose a tempo above or below 100%." :
                         schedule.Problem ?? (schedule.UsedCatchUp ? "Uses catch-up within the selected maximum delay." : "Ready.")
                 };
+                if (!schedule.CanApply && options.TempoPercent != 100 && options.VideoFallback is { } video)
+                    row = row with
+                    {
+                        ExportVideo = true, Status = AudioGainStatus.Ready, GraphicsOutput = null,
+                        Output = Path.ChangeExtension(row.Output, VideoOptions.Extension(video.VideoContainer)),
+                        Message = $"Export as {video.VideoContainer} video. {schedule.Problem}"
+                    };
             }
             rows[i] = row;
         }

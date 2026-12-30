@@ -79,7 +79,7 @@ public static class OperationDefinitions
             OperationSection.NamesAndTags, OperationInputKind.FilesAndFolders, true) { IsTagging = true },
         new(OperationId.NormalizeAudioGain, null, "Normalize Audio Gain",
             "Match loudness, normalize peaks or adjust gain.",
-            "Preview gain for loose audio or single-track karaoke ZIPs. Save adjusted copies and any matching CDG in a separate folder.",
+            "Preview gain for loose audio or single-track karaoke ZIPs. Save adjusted copies and any matching CDG beside each input or in a separate folder.",
             OperationSection.AudioTools, OperationInputKind.FilesAndFolders, true),
         new(OperationId.ChangeAudioKey, null, "Change Audio Key",
             "Shift a track up or down in semitones.",

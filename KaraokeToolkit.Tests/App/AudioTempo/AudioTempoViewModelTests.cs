@@ -80,7 +80,6 @@ public class AudioTempoViewModelTests
         Assert.Contains(".cdg", model.SelectedOperation.SourceFileExtensions!);
         model.AddInputs([source, graphics, archive]);
         Assert.True(model.StartCommand.CanExecute(null));
-        model.PickAudioGainDestinationAsync = () => throw new InvalidOperationException("The tempo preview should open directly.");
         model.ConfigureAudioTempoAsync = async preview =>
         {
             Assert.Equal("100", preview.TempoText);
@@ -264,6 +263,28 @@ public class AudioTempoViewModelTests
         Assert.Equal("Tempo Report", model.LastReport!.ReportType);
         Assert.Equal("Succeeded", Assert.Single(model.LastReport.Entries).Status);
         Assert.Empty(recovery.Find());
+    }
+
+    [Fact]
+    public async Task VideoFallbackOnlyChangesTracksThatExceedCdgLimits()
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string dense = WriteTrack(folder, "ABC-001", 400);
+        string loose = WriteTrack(folder, "ABC-002", 1);
+        var preview = new AudioTempoViewModel([dense, loose], false, null,
+            videoSettings: new() { VideoContainer = Core.Video.VideoContainer.AVI }) { TempoText = "200" };
+        await preview.RefreshAsync();
+        Assert.False(preview.ExportVideo);
+        Assert.Equal(dense, Assert.Single(preview.Issues).Row.Source);
+        preview.ExportVideo = true;
+        await preview.PendingPreview;
+        Assert.Empty(preview.Issues);
+        var plan = Assert.IsType<AudioGainPlan>(preview.BuildPlan());
+        Assert.EndsWith("ABC-001 (Tempo 200%).avi", Assert.Single(plan.Rows, row => row.ExportVideo).Output);
+        Assert.EndsWith("ABC-002 (Tempo 200%).cdg", Assert.Single(plan.Rows, row => !row.ExportVideo).GraphicsOutput);
+        preview.ExportVideo = false;
+        await preview.PendingPreview;
+        Assert.Equal(dense, Assert.Single(preview.Issues).Row.Source);
     }
 
     private static string WriteTrack(string folder, string name, int commands)

@@ -25,6 +25,7 @@
             <ui:FormField Label="Maximum delay (ms)" IsVisible="{Binding AllowCatchUp}">
                 <TextBox Text="{Binding MaximumDelayText, UpdateSourceTrigger=PropertyChanged}"/>
             </ui:FormField>
+            <ui:CheckField Label="Export as video if needed" Note="{Binding VideoHelp}" IsChecked="{Binding ExportVideo}"/>
           </StackPanel>
         </HeaderedContentControl>
         <HeaderedContentControl Classes="settingsSection" Header="Output">

@@ -30,7 +30,7 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
             Kind = RecoveryKind.AudioGain, OperationId = plan.Operation,
             Roots = roots, VerificationMode = Verification, GainItems = plan.Items.ToArray(), GainRows = plan.Rows.ToArray(),
             GainOptions = plan.Options, KeyOptions = plan.Key, TempoOptions = plan.Tempo, GainPolicy = plan.Policy,
-            NameAdjustedCopies = plan.Key != null || plan.Tempo != null, LabelKeyInCopyNames = plan.Key != null,
+            NameAdjustedCopies = plan.UseInputFolders || plan.Key != null || plan.Tempo != null, LabelKeyInCopyNames = plan.Key != null,
             GainUseInputFolders = plan.UseInputFolders, GainDeleteOriginals = plan.DeleteOriginals
         });
         session.Enter();
@@ -104,13 +104,20 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
                 Report(progress, clock, total, data.GainResults.Count, "Processing: " + row.Source, row.Source, "Processing");
                 try
                 {
+                    int last = 0;
+                    void Update(int percent)
+                    {
+                        if (percent <= last) return;
+                        last = percent;
+                        Report(progress, clock, total, data.GainResults.Count, "Processing: " + row.Source, percent: percent);
+                    }
                     result = review is { IsApplying: true }
                         ? review.Publish(row.Source, token)
-                        : await PublishAsync(session, i, review, token);
+                        : await PublishAsync(session, i, review, token, Update);
                     if (data.GainPendingDeletion)
                     {
                         Report(progress, clock, total, data.GainResults.Count, "Removing originals: " + row.Source,
-                            row.Source, "Removing originals");
+                            row.Source, "Removing originals", 98);
                         RetireOriginals(session, row);
                         result = data.GainResults[row.Source];
                     }
@@ -137,12 +144,12 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
             data.GainResults[row.Source] = result;
             session.Save();
             if (result.Status == ConversionStatus.Succeeded)
-                Report(progress, clock, total, data.GainResults.Count, $"Processed {data.GainResults.Count} of {total} files.");
-            else Report(progress, clock, total, data.GainResults.Count, result.Message, row.Source, result.Status.ToString());
+                Report(progress, clock, total, data.GainResults.Count, $"Processed {data.GainResults.Count} of {total} files.", percent: 100);
+            else Report(progress, clock, total, data.GainResults.Count, result.Message, row.Source, result.Status.ToString(), 100);
         }
     }
 
-    private static async Task<ConversionFileResult> PublishAsync(WorkflowSession session, int index, ConversionConflictReview? review, CancellationToken token)
+    private static async Task<ConversionFileResult> PublishAsync(WorkflowSession session, int index, ConversionConflictReview? review, CancellationToken token, Action<int> update)
     {
         var data = session.Data;
         var item = data.GainItems![index];
@@ -164,26 +171,29 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
                 if (data.GainPolicy == OverwritePolicy.Fail) throw new IOException("An output file already exists.");
             }
         }
+        update(5);
+        void Encoding(int percent) => update(15 + percent * 65 / 100);
         RunSession.CheckPlainPath(item.Source);
-        string staged = await transaction.CopyInputAsync(item.Source, token, item.SourceHash, Path.GetFileName(row.Output));
+        string staged = await transaction.CopyInputAsync(item.Source, token, item.SourceHash, row.ExportVideo ? null : Path.GetFileName(row.Output));
         string? graphics = null;
         if (item.Graphics != null)
         {
             RunSession.CheckPlainPath(item.Graphics);
             graphics = await transaction.CopyInputAsync(item.Graphics, token, item.GraphicsHash, Path.GetFileName(row.GraphicsOutput));
         }
+        update(15);
         string suffix = data.NameAdjustedCopies ? AudioAdjustmentNames.Suffix(data.KeyOptions, data.TempoOptions, data.LabelKeyInCopyNames) : "";
         if (row.VideoTiming != null)
-            await StageVideoTempoAsync(transaction.Workspace, staged, row, token);
+            await StageVideoTempoAsync(transaction.Workspace, staged, row, token, Encoding);
         else if (data.TempoOptions != null)
-            await StageTempoAsync(transaction.Workspace, staged, graphics, item, row, data.TempoOptions, suffix, token);
+            await StageTempoAsync(transaction.Workspace, staged, graphics, item, row, data.TempoOptions, suffix, token, Encoding);
         else if (row.Semitones is int shift && VideoTempoMedia.IsSupportedPath(staged))
         {
             var info = await VideoKeyMedia.ReadAsync(staged, token);
             if (info.Duration != row.SourceDuration)
                 throw new InvalidDataException("Video duration differs from the approved preview.");
             string encoded = Path.Combine(transaction.Workspace, Guid.NewGuid().ToString("N") + Path.GetExtension(staged));
-            await VideoKeyMedia.EncodeAsync(staged, encoded, info, item.Measurement!, shift, token);
+            await VideoKeyMedia.EncodeAsync(staged, encoded, info, item.Measurement!, shift, token, Encoding);
             File.Move(encoded, staged, overwrite: true);
         }
         else if (row.Semitones != null || Math.Abs(row.GainDb!.Value) > 0.00001)
@@ -204,14 +214,14 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
             string encoded = Path.Combine(transaction.Workspace, Guid.NewGuid().ToString("N") + Path.GetExtension(audio));
             if (row.Semitones is int semitones)
             {
-                await AudioGainMedia.EncodeAsync(audio, encoded, 0, token, semitones, item.Measurement!.Samples);
+                await AudioGainMedia.EncodeAsync(audio, encoded, 0, token, semitones, item.Measurement!.Samples, progress: Encoding);
                 var actual = await AudioGainMedia.MeasureAsync(encoded, token);
                 CheckDuration(actual, item.Measurement);
                 if (actual.PeakDbtp == null) throw new InvalidDataException("The key change produced no measurable audio.");
             }
             else
             {
-                var verified = await EncodeWithPeakCheckAsync(audio, encoded, row, data.GainOptions!, item.Measurement!, token);
+                var verified = await EncodeWithPeakCheckAsync(audio, encoded, row, data.GainOptions!, item.Measurement!, token, Encoding);
                 if (verified != row)
                 {
                     row = verified;
@@ -231,7 +241,13 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
                 File.Move(rebuilt, staged, overwrite: true);
             }
         }
-        string[] originals = OriginalsToRemove(item, data.GainDeleteOriginals && !AudioGainRecovery.UsesSeparateRetirement(data, row));
+        update(90);
+        if (row.ExportVideo)
+        {
+            staged = Path.Combine(transaction.Workspace, Path.GetFileName(row.Output!));
+            graphics = null;
+        }
+        string[] originals = OriginalsToRemove(item, AudioGainRecovery.DeletesOriginals(data, row) && !AudioGainRecovery.UsesSeparateRetirement(data, row));
         foreach (string original in originals) RunSession.CheckPlainPath(original);
         string[] files = graphics == null ? [staged] : [staged, graphics];
         string message = GainMessage(row, originals.Length != 0);
@@ -245,6 +261,7 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
             }
         }
         var policy = data.GainPolicy == OverwritePolicy.Ask ? OverwritePolicy.Fail : data.GainPolicy;
+        update(96);
         var outputs = transaction.Commit(files, originals, policy, token);
         return new(row.Source, ConversionStatus.Succeeded, outputs, message);
     }
@@ -265,12 +282,12 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
         item.Graphics == null ? [item.Source] : [item.Source, item.Graphics];
 
     private static async Task<AudioGainRow> EncodeWithPeakCheckAsync(string input, string output, AudioGainRow row,
-        AudioGainOptions options, AudioGainMeasurement source, CancellationToken token)
+        AudioGainOptions options, AudioGainMeasurement source, CancellationToken token, Action<int> progress)
     {
         double gain = row.GainDb!.Value, ceiling = options.PeakCeilingDbtp;
         for (int attempt = 0; ; attempt++)
         {
-            await AudioGainMedia.EncodeAsync(input, output, gain, token);
+            await AudioGainMedia.EncodeAsync(input, output, gain, token, sourceSamples: source.Samples, progress: progress);
             var measured = await AudioGainMedia.MeasureAsync(output, token);
             CheckDuration(measured, source);
             // Allow for rounding in FFmpeg's reported true peak, while keeping full scale an absolute ceiling.
@@ -298,6 +315,8 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
 
     private static string GainMessage(AudioGainRow row)
     {
+        if (row.ExportVideo)
+            return FormattableString.Invariant($"Tempo {row.TempoPercent:0.#}%. Exported as video because the CDG exceeded timing limits.");
         if (row.VideoTiming is { } video)
             return FormattableString.Invariant($"Video tempo {video.TempoPercent:0.#}%. Pitch preserved.");
         if (row.Timing is { } timing)
@@ -329,8 +348,8 @@ public sealed partial class AudioGainService(RecoveryStore? recovery = null)
     }
 
     private static void Report(IProgress<ConversionProgress>? progress, Stopwatch clock, int total, int completed,
-        string message, string? source = null, string? label = null) =>
-        progress?.Report(new(0, total == 0 ? 100 : completed * 100 / total, total, completed,
+        string message, string? source = null, string? label = null, int percent = 0) =>
+        progress?.Report(new(percent, total == 0 ? 100 : completed * 100 / total, total, completed,
             message, clock.Elapsed.ToString(@"hh\:mm\:ss"))
             { ActivitySource = source, ActivityLabel = label, ActivityDetail = source == null ? null : message, ShowInActivity = source != null });
 }

@@ -93,7 +93,7 @@ internal static class AudioGainMedia
     }
 
     internal static async Task EncodeAsync(string input, string output, double gain, CancellationToken token,
-        int? semitones = null, long sourceSamples = 0, decimal? tempoPercent = null)
+        int? semitones = null, long sourceSamples = 0, decimal? tempoPercent = null, Action<int>? progress = null)
     {
         var (audio, encoder) = await GetEncodingAsync(input, token, verifyContainer: tempoPercent.HasValue);
         string extension = Path.GetExtension(input).ToLowerInvariant();
@@ -121,7 +121,9 @@ internal static class AudioGainMedia
         }
         if (encoder == "flac")
             arguments.AddRange(["-sample_fmt", "s32"]);
-        var (_, log) = await RunAsync(input, output, string.Join(' ', arguments), token);
+        var duration = TimeSpan.FromSeconds(TempoSampleCount(sourceSamples, tempoPercent ?? 100) / (double)audio.SampleRateHz);
+        var (_, log) = await RunAsync(input, output, string.Join(' ', arguments), token,
+            progress == null ? null : new FFmpegProgress(duration, progress));
         if (tempoPercent is decimal percent)
         {
             // Inspect the atempo samples before padding. A very short input may yield no audio.
@@ -162,7 +164,7 @@ internal static class AudioGainMedia
         }
     }
 
-    private static async Task<(string Output, string Log)> RunAsync(string path, string? output, string arguments, CancellationToken token)
+    private static async Task<(string Output, string Log)> RunAsync(string path, string? output, string arguments, CancellationToken token, FFmpegProgress? progress = null)
     {
         token.ThrowIfCancellationRequested();
         path = FFmpegRuntime.LocalPath(path);
@@ -176,10 +178,15 @@ internal static class AudioGainMedia
             var input = FFMpegArguments.FromFileInput(path, false, o => o.WithCustomArgument(
                 "-hide_banner -nostdin -nostats -xerror -protocol_whitelist file,pipe -err_detect explode"));
             string outputArguments = "-map 0:a:0 " + arguments;
+            if (progress != null) outputArguments += " " + FFmpegProgress.Arguments;
             var processor = output == null
                 ? input.OutputToNull(o => o.WithCustomArgument(outputArguments))
                 : input.OutputToFile(output, false, o => o.WithCustomArgument(outputArguments));
-            var result = await processor.NotifyOnStandardOutput(line => stdout.AppendLine(line))
+            var result = await processor.NotifyOnStandardOutput(line =>
+                {
+                    if (progress == null) stdout.AppendLine(line);
+                    else progress.Read(line);
+                })
                 .CancellableThrough(timeout.Token, TimeSpan.Zero)
                 .ProcessAsynchronously(throwOnError: false, ffOptions: options);
             timeout.Token.ThrowIfCancellationRequested();

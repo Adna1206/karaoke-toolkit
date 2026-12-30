@@ -12,6 +12,9 @@ internal static class AudioAdjustmentNames
                 ? " (Tempo " + tempo.TempoPercent.ToString("0.#", CultureInfo.InvariantCulture) + "%)"
                 : "";
 
+    internal static string GainSuffix(double gain) =>
+        " (Gain " + gain.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + " dB)";
+
     internal static string FileName(string path, string suffix, string? audio = null) =>
         suffix.Length == 0 ? Path.GetFileName(path) :
             Path.GetFileNameWithoutExtension(audio ?? path) + suffix + Path.GetExtension(path);
