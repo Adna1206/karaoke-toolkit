@@ -309,7 +309,16 @@ public sealed partial class ConversionService
         string destination = string.IsNullOrEmpty(request.OutputFolder) ? Path.GetDirectoryName(source)! : request.OutputFolder;
         using var transaction = new FileTransaction(destination, verification);
         Task<string> StageAsync(string path) => transaction.CopyInputAsync(path, token, snapshot?.FingerprintFor(path));
+        int last = 0;
+        System.Action<int> Phase(int start, int end, string label) => value =>
+        {
+            int percent = start + value * (end - start) / 100;
+            if (percent <= last) return;
+            last = percent;
+            report(percent, label + ": " + source);
+        };
         string staged = await StageAsync(source);
+        report(10, "Staged input: " + source);
         var inputs = new List<string> { source };
         var outputs = new List<string>();
         string audio = "", graphics = "";
@@ -331,7 +340,7 @@ public sealed partial class ConversionService
             inputs.Add(companion);
             string mp3 = Path.ChangeExtension(staged, ".mp3");
             report(35, "Encoding MP3: " + source);
-            await LosslessAudioTranscoder.EncodeAsync(stagedAudio, mp3, request.Options.AudioBitrate, token);
+            await LosslessAudioTranscoder.EncodeAsync(stagedAudio, mp3, request.Options.AudioBitrate, token, Phase(35, 85, "Encoding MP3"));
             outputs.Add(mp3);
             if (!string.IsNullOrEmpty(request.OutputFolder)) outputs.Add(graphics);
         }
@@ -351,11 +360,12 @@ public sealed partial class ConversionService
         {
             graphics = Path.ChangeExtension(staged, ".cdg");
             string wav = Path.ChangeExtension(staged, ".wav");
-            await BinConverter.SplitAsync(staged, wav, graphics, token);
+            await BinConverter.SplitAsync(staged, wav, graphics, token, Phase(10, 34, "Splitting BIN"));
             audio = Path.ChangeExtension(staged, AudioEncoderService.Extension(request.Options.AudioEncoder));
             report(35, "Encoding: " + source);
             if (request.Options.AudioEncoder != AudioEncoder.WAV)
-                await AudioEncoderService.EncodeAsync(wav, audio, request.Options.AudioEncoder, request.Options.AudioBitrate, token);
+                await AudioEncoderService.EncodeAsync(wav, audio, request.Options.AudioEncoder, request.Options.AudioBitrate, token,
+                    Phase(35, request.Action == Action.BinToZip ? 59 : 85, "Encoding"));
             if (request.Action == Action.BinToAudioG)
                 outputs.AddRange([audio, graphics]);
         }
@@ -363,9 +373,9 @@ public sealed partial class ConversionService
         {
             string pcm = Path.Combine(transaction.Workspace, "decoded.pcm");
             report(25, "Decoding: " + source);
-            await AudioDecoderService.DecodeAsync(audio, pcm, token);
+            await AudioDecoderService.DecodeAsync(audio, pcm, token, progress: Phase(25, 60, "Decoding"));
             string bin = Path.ChangeExtension(graphics, ".bin");
-            await BinConverter.CombineAsync(pcm, graphics, bin, token);
+            await BinConverter.CombineAsync(pcm, graphics, bin, token, Phase(60, 85, "Creating BIN"));
             BinConverter.Validate(bin);
             outputs.Add(bin);
         }
@@ -374,6 +384,7 @@ public sealed partial class ConversionService
             string zip = Path.ChangeExtension(staged, ".zip");
             report(60, "Creating ZIP: " + source);
             await KaraokeZipWriter.CreateAsync(audio, graphics, zip, request.Options.ZipCompression, token, request.Options.ZipAlgorithm);
+            report(80, "Verifying ZIP: " + source);
             await KaraokeArchive.VerifyCreatedAsync(zip, audio, graphics, token, verification);
             outputs.Add(zip);
         }
@@ -381,7 +392,8 @@ public sealed partial class ConversionService
         {
             string zip = Path.Combine(transaction.Workspace, ArchiveZipConverter.OutputName(source));
             report(20, "Converting archive: " + source);
-            await ArchiveZipConverter.ConvertAsync(staged, zip, request.Options, token, verification: verification);
+            await ArchiveZipConverter.ConvertAsync(staged, zip, request.Options, token, verification: verification,
+                progress: Phase(20, 89, "Converting archive"));
             outputs.Add(zip);
         }
         if (request.Action == Action.RepackZip)
@@ -398,7 +410,7 @@ public sealed partial class ConversionService
                     renames = plan.Changes.ToDictionary(member => member.Source, member => member.Destination, StringComparer.Ordinal);
             }
             await ArchiveZipConverter.ConvertAsync(staged, zip, request.Options, token, repackZip: true,
-                verification: verification, renamedMembers: renames, normalizeMemberPaths: true);
+                verification: verification, renamedMembers: renames, normalizeMemberPaths: true, progress: Phase(20, 89, "Repacking ZIP"));
             if (request.Options.DeleteOldFiles)
             {
                 // Replace only the staged input here. Commit backs up the real source
@@ -416,7 +428,7 @@ public sealed partial class ConversionService
             {
                 graphics = Path.ChangeExtension(staged, ".cdg");
                 audio = Path.ChangeExtension(staged, ".wav");
-                await BinConverter.SplitAsync(staged, audio, graphics, token);
+                await BinConverter.SplitAsync(staged, audio, graphics, token, Phase(10, 34, "Splitting BIN"));
             }
             else if (kind == ".zip")
                 (audio, graphics) = await KaraokeArchive.ExtractAsync(staged, token);
@@ -430,7 +442,7 @@ public sealed partial class ConversionService
             else throw new ArgumentException("Video conversion requires BIN, ZIP or matching Audio+G input.");
             string video = Path.ChangeExtension(staged, VideoOptions.Extension(request.Options.VideoContainer));
             report(35, "Rendering CDG video: " + source);
-            await VideoEncoderService.EncodeAsync(graphics, audio, video, request.Options, token);
+            await VideoEncoderService.EncodeAsync(graphics, audio, video, request.Options, token, Phase(35, 89, "Rendering CDG video"));
             outputs.Add(video);
         }
         token.ThrowIfCancellationRequested();
@@ -452,6 +464,7 @@ public sealed partial class ConversionService
         }
         else overwrite = await ResolveOverwriteAsync(destination, outputs, overwrite, resolveConflict, token);
         if (warning != null) RunSession.Current.Value?.NotePublicationWarning(warning);
+        report(96, "Publishing: " + source);
         var committed = transaction.Commit(outputs, retired, overwrite, token);
         return new(source, ConversionStatus.Succeeded, committed, message) { Warning = warning };
     }

@@ -122,6 +122,9 @@ public sealed partial class KaraokeTaggingService(RecoveryStore? recovery = null
                 if (session.Data.TagResults.ContainsKey(item.Path)) continue;
                 await OperationPause.WaitAsync(token);
                 if (token.IsCancellationRequested) break;
+                void Update(int percent) => progress?.Report(new(percent, results.Count * 100 / items.Length,
+                    items.Length, results.Count, "Processing: " + item.Path, clock.Elapsed.ToString(@"hh\:mm\:ss"))
+                    { ShowInActivity = false });
                 session.Data.TagCurrent = item.Path; session.Data.Workspace = null; session.Save();
                 if (!item.CanApply)
                 {
@@ -129,10 +132,11 @@ public sealed partial class KaraokeTaggingService(RecoveryStore? recovery = null
                     // BIN and orphan graphics have no tag fields and remain explicitly skipped.
                     bool recipeError = session.Data.TagStepStarted && Path.GetExtension(item.Path).ToLowerInvariant() is not (".bin" or ".cdg");
                     var skipped = new ConversionFileResult(item.Path, recipeError ? ConversionStatus.Failed : ConversionStatus.Skipped, [], item.Error ?? "Not selected for tagging.");
-                    results.Add(skipped); session.Data.TagResults[item.Path] = skipped; session.Save(); continue;
+                    results.Add(skipped); session.Data.TagResults[item.Path] = skipped; session.Save(); Update(100); continue;
                 }
                 try
                 {
+                    Update(0);
                     string folder = Path.GetDirectoryName(item.Path)!;
                     if (RunSession.CheckPlainPath(item.Path) is not { } attributes || (attributes & FileAttributes.Directory) != 0)
                         throw new IOException("Tag source is missing or no longer a file: " + item.Path);
@@ -140,12 +144,15 @@ public sealed partial class KaraokeTaggingService(RecoveryStore? recovery = null
                     using var transaction = new FileTransaction(folder, session.Data.VerificationMode);
                     DurableJson.Write(Path.Combine(transaction.Workspace, "tagging.json"), new { Version = 1 });
                     if (RecoveryFingerprint.Hash(item.Path) != item.SourceHash) throw new IOException("Source changed after preview. Refresh the preview before tagging.");
+                    Update(15);
                     string staged = await transaction.CopyInputAsync(item.Path, token);
                     if (RecoveryFingerprint.Hash(staged) != item.SourceHash) throw new IOException("Source changed while staging.");
+                    Update(35);
                     if (Path.GetExtension(staged).Equals(".zip", StringComparison.OrdinalIgnoreCase))
                         await TagZipAsync(staged, item.Tags!, options, processing, token);
                     else await TagMediaAsync(staged, item.Tags!, options, token);
                     token.ThrowIfCancellationRequested();
+                    Update(90);
                     var outputs = transaction.Commit([staged], [item.Path], OverwritePolicy.Replace, token);
                     results.Add(new(item.Path, ConversionStatus.Succeeded, outputs, "Tags updated in place; media was not re-encoded."));
                 }

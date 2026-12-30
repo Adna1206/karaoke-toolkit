@@ -63,7 +63,6 @@ public partial class MainWindow : Window
             var preview = new TaggingPreviewView(viewModel, ConfirmPreviewBackAsync);
             return ShowPreviewAsync(preview, preview.ReviewAsync, preview.CancelPreview);
         };
-        model.PickAudioGainDestinationAsync = PickAudioGainDestinationAsync;
         model.ConfigureAudioGainAsync = viewModel =>
         {
             var preview = new AudioGainPreviewView(viewModel, ConfirmPreviewBackAsync, PickAudioGainDestinationAsync);

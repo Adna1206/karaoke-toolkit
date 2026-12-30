@@ -34,7 +34,7 @@ public sealed record TempoPreviewRow(AudioGainRow Row)
             var details = new List<string> { Row.Source, Row.Message };
             if (Row.Output is { } output) details.Add($"Output\n{output}");
             if (Row.GraphicsOutput is { } graphics) details.Add($"CDG output\n{graphics}");
-            if (Row.AudioFormat is { } format) details.Add($"Audio format retained · {format}");
+            if (!Row.ExportVideo && Row.AudioFormat is { } format) details.Add($"Audio format retained · {format}");
             if (Row.MinimumWorstShiftMilliseconds is { } shift) details.Add($"Smallest worst timing shift · {Milliseconds(shift)} ms");
             if (Row.WorstEarlyAtMilliseconds is { } early && Row.WorstEarlyMilliseconds > 0)
                 details.Add($"Maximum early shift at {Position(early)} · {Early} ms");
@@ -52,7 +52,7 @@ public sealed record TempoPreviewRow(AudioGainRow Row)
 }
 
 public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bool recurse, string? outputFolder,
-    OverwritePolicy overwrite = OverwritePolicy.Ask) : SelectablePreviewViewModel
+    OverwritePolicy overwrite = OverwritePolicy.Ask, ConversionOptions? videoSettings = null) : SelectablePreviewViewModel
 {
     private static readonly AudioTempoOptions Defaults = new();
     private readonly string? initialOutputFolder = outputFolder;
@@ -65,6 +65,9 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
     public PreviewProgress PreviewProgress { get; } = new();
     [ObservableProperty] public partial string? TempoText { get; set; } = Defaults.TempoPercent.ToString(CultureInfo.CurrentCulture);
     [ObservableProperty] public partial string? ToleranceText { get; set; } = Defaults.ToleranceMilliseconds.ToString(CultureInfo.CurrentCulture);
+    private readonly ConversionOptions video = videoSettings ?? new();
+    public string VideoHelp => $"Use {video.VideoContainer}, {video.VideoResolution}, {video.VideoFrameRate} fps when the CDG cannot fit the timing limits. Video exports always keep the originals.";
+    [ObservableProperty] public partial bool ExportVideo { get; set; }
     [ObservableProperty] public partial bool AllowCatchUp { get; set; }
     [ObservableProperty] public partial bool ShowTimingDetails { get; set; }
     [ObservableProperty] public partial string? MaximumDelayText { get; set; } = Defaults.MaximumDelayMilliseconds.ToString(CultureInfo.CurrentCulture);
@@ -87,12 +90,13 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
     public override bool CanApply => !IsBusy && preview != null && Selection.SelectedCount > 0;
     internal Task PendingPreview { get; private set; } = Task.CompletedTask;
     internal bool HasEdits => TempoText != Defaults.TempoPercent.ToString(CultureInfo.CurrentCulture) ||
-        ToleranceText != Defaults.ToleranceMilliseconds.ToString(CultureInfo.CurrentCulture) || AllowCatchUp ||
+        ToleranceText != Defaults.ToleranceMilliseconds.ToString(CultureInfo.CurrentCulture) || AllowCatchUp || ExportVideo ||
         MaximumDelayText != Defaults.MaximumDelayMilliseconds.ToString(CultureInfo.CurrentCulture) ||
         OutputFolder != initialOutputFolder || DeleteOriginals || Selection.HasExclusions;
 
     partial void OnTempoTextChanged(string? value) => UpdatePreview();
     partial void OnToleranceTextChanged(string? value) => UpdatePreview();
+    partial void OnExportVideoChanged(bool value) => UpdatePreview();
     partial void OnAllowCatchUpChanged(bool value) => UpdatePreview();
     partial void OnMaximumDelayTextChanged(string? value) => UpdatePreview();
     partial void OnOutputFolderChanged(string? value) => UpdatePreview();
@@ -141,6 +145,7 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
             {
                 TempoPercent = ReadNumber(TempoText, "tempo"),
                 ToleranceMilliseconds = HasAudioGraphics ? ReadNumber(ToleranceText, "timing tolerance") : Defaults.ToleranceMilliseconds,
+                VideoFallback = HasAudioGraphics && ExportVideo ? video : null,
                 AllowCatchUp = HasAudioGraphics && AllowCatchUp,
                 MaximumDelayMilliseconds = HasAudioGraphics && AllowCatchUp
                     ? ReadNumber(MaximumDelayText, "maximum delay") : Defaults.MaximumDelayMilliseconds
@@ -198,9 +203,11 @@ public sealed partial class AudioTempoViewModel(IReadOnlyList<string> inputs, bo
         }
         else
         {
+            int exports = rows.Count(row => row.IsSelectable && row.Row.ExportVideo);
+            string videoCount = exports > 0 ? $" · {exports:N0} video exports" : "";
             string catchUpCount = HasAudioGraphics ? $" · {catchUp.Length:N0} use catch-up" : "";
             Status = rows.Length == 0 ? "No Audio+G tracks or MP4 or AVI videos found." :
-                $"{ready.Length:N0} ready{catchUpCount} · {unavailable:N0} skipped or blocked";
+                $"{ready.Length:N0} ready{videoCount}{catchUpCount} · {unavailable:N0} skipped or blocked";
         }
         StatusSeverity = unavailable > 0 || catchUp.Length > 0 || rows.Length == 0 ? StatusKind.Warning : StatusKind.Info;
     }

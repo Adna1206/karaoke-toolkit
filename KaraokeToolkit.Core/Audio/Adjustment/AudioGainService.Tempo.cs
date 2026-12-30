@@ -1,11 +1,12 @@
 using KaraokeToolkit.Core.Archives;
+using KaraokeToolkit.Core.Video;
 
 namespace KaraokeToolkit.Core.Audio.Adjustment;
 
 public sealed partial class AudioGainService
 {
     private static async Task StageTempoAsync(string workspace, string staged, string? graphics,
-        AudioGainItem item, AudioGainRow row, AudioTempoOptions options, string suffix, CancellationToken token)
+        AudioGainItem item, AudioGainRow row, AudioTempoOptions options, string suffix, CancellationToken token, Action<int> progress)
     {
         (ZipMemberReplacement Audio, ZipMemberReplacement Graphics)? pair = IsZip(staged)
             ? await AudioGainArchive.ExtractPairAsync(staged, workspace, token) : null;
@@ -17,6 +18,14 @@ public sealed partial class AudioGainService
         string format = $"{Path.GetExtension(audio)[1..].ToUpperInvariant()} ({stream.CodecName})";
         var measured = item.Measurement!;
         var timing = Timing(schedule, options, measured, format);
+        if (row.ExportVideo)
+        {
+            if (schedule.CanApply || row.Timing != timing || options.VideoFallback == null)
+                throw new InvalidDataException("The CDG limits differ from the approved video export.");
+            string output = Path.Combine(workspace, Path.GetFileName(row.Output!));
+            await VideoEncoderService.EncodeAsync(cdg, audio, output, options.VideoFallback, token, progress, timing, measured);
+            return;
+        }
         if (!schedule.CanApply || row.Timing != timing || SlotHash(schedule) != item.SlotHash)
             throw new InvalidDataException("The graphics schedule or audio format differs from the approved tempo preview.");
 
@@ -25,7 +34,7 @@ public sealed partial class AudioGainService
         if (!await GraphicsMatchesAsync(cdg, retimed, token))
             throw new InvalidDataException("The staged graphics differ from the approved CDG schedule.");
         string encoded = Path.Combine(workspace, Guid.NewGuid().ToString("N") + Path.GetExtension(audio));
-        await AudioGainMedia.EncodeAsync(audio, encoded, 0, token, sourceSamples: measured.Samples, tempoPercent: options.TempoPercent);
+        await AudioGainMedia.EncodeAsync(audio, encoded, 0, token, sourceSamples: measured.Samples, tempoPercent: options.TempoPercent, progress: progress);
         var actual = await AudioGainMedia.MeasureLengthAsync(encoded, stream.SampleRateHz, token);
         if (measured.HasSignal == true && actual.HasSignal != true)
             throw new InvalidDataException("The tempo change produced silent audio from a track with a signal.");

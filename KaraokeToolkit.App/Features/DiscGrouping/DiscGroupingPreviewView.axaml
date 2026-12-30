@@ -39,20 +39,20 @@
     <previews:OperationPreviewLayout.IssuesContent>
       <shared:TableView>
         <shared:TableView.Header>
-          <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+          <previews:PreviewHeader ColumnDefinitions="*,2*" ColumnSpacing="12">
             <TextBlock Text="Item"/>
             <TextBlock Grid.Column="1" Text="Reason"/>
-          </Grid>
+          </previews:PreviewHeader>
         </shared:TableView.Header>
         <shared:TableView.Rows>
           <ListBox Classes="tableItems" ItemsSource="{Binding Issues}" AutomationProperties.Name="Skipped items and conflicts">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:DiscGroupingIssue">
                 <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+                  <previews:PreviewRowGrid ColumnDefinitions="*,2*" ColumnSpacing="12">
                     <TextBlock Text="{Binding SourceName}" ToolTip.Tip="{Binding Item.Source}" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Grid.Column="1" Text="{Binding Item.Issue}" ToolTip.Tip="{Binding Item.Destination}" TextWrapping="Wrap"/>
-                  </Grid>
+                  </previews:PreviewRowGrid>
                 </Border>
               </DataTemplate>
             </ListBox.ItemTemplate>

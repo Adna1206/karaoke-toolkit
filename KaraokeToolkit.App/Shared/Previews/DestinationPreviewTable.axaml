@@ -3,12 +3,13 @@
              x:Name="Preview" x:DataType="previews:DestinationPreviewTable">
   <shared:TableView Selection="{Binding #Preview.Selection}">
     <shared:TableView.Header>
-      <DockPanel>
-        <TextBlock DockPanel.Dock="Right" Text="Destination" IsVisible="{Binding #Preview.ShowSourceColumn}"
-                   Width="{Binding #Preview.Bounds.Width, Converter={x:Static previews:DestinationPreviewTable.DestinationWidth}}"/>
-        <TextBlock Text="Source" IsVisible="{Binding #Preview.ShowSourceColumn}"/>
+      <Panel>
+        <previews:PreviewHeader ColumnDefinitions="55*,45*" ColumnSpacing="12" IsVisible="{Binding #Preview.ShowSourceColumn}">
+          <TextBlock Text="Source"/>
+          <TextBlock Grid.Column="1" Text="Destination" SizeChanged="DestinationSizeChanged"/>
+        </previews:PreviewHeader>
         <TextBlock Text="Destination" IsVisible="{Binding !#Preview.ShowSourceColumn}"/>
-      </DockPanel>
+      </Panel>
     </shared:TableView.Header>
     <shared:TableView.Rows>
       <TreeView Classes="tableItems" ItemsSource="{Binding #Preview.Nodes}" AutomationProperties.Name="Destination preview">
@@ -26,7 +27,7 @@
                           AutomationProperties.Name="{Binding Label}"/>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Destination}" ToolTip.Tip="{Binding Destination}"
                            IsVisible="{Binding $parent[previews:DestinationPreviewTable].ShowSourceColumn}"
-                           Width="{Binding $parent[previews:DestinationPreviewTable].Bounds.Width, Converter={x:Static previews:DestinationPreviewTable.DestinationWidth}}"
+                           Width="{Binding $parent[previews:DestinationPreviewTable].DestinationWidth}"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Tooltip}" TextTrimming="CharacterEllipsis"/>

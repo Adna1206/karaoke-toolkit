@@ -58,6 +58,8 @@ public sealed record AudioGainRow(string Source, string? Output, string? Graphic
     public AudioTempoTiming? Timing { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public VideoTempoTiming? VideoTiming { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ExportVideo { get; init; }
     [JsonIgnore] public decimal? TempoPercent => Timing?.TempoPercent ?? VideoTiming?.TempoPercent;
     [JsonIgnore] public decimal? WorstEarlyMilliseconds => Timing?.WorstEarlyMilliseconds;
     [JsonIgnore] public decimal? WorstLateMilliseconds => Timing?.WorstLateMilliseconds;
@@ -65,7 +67,7 @@ public sealed record AudioGainRow(string Source, string? Output, string? Graphic
     [JsonIgnore] public decimal? WorstLateAtMilliseconds => Timing?.WorstLateAtMilliseconds;
     [JsonIgnore] public decimal? MinimumWorstShiftMilliseconds => Timing?.MinimumWorstShiftMilliseconds;
     [JsonIgnore] public decimal? MaximumSupportedTempoPercent => Timing?.MaximumSupportedTempoPercent;
-    [JsonIgnore] public bool UsedCatchUp => Timing?.UsedCatchUp == true;
+    [JsonIgnore] public bool UsedCatchUp => !ExportVideo && Timing?.UsedCatchUp == true;
     [JsonIgnore] public string? AudioFormat => Timing?.AudioFormat;
     [JsonIgnore] public TimeSpan? OutputDuration => Timing?.OutputDuration ?? VideoTiming?.OutputDuration;
     [JsonIgnore] public TimeSpan? WorstTimingPosition => Timing?.WorstTimingPosition;

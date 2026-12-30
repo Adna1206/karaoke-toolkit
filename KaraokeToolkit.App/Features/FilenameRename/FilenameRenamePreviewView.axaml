@@ -58,17 +58,17 @@
     <previews:OperationPreviewLayout.PreviewContent>
       <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding CanPreview}">
         <shared:TableView.Header>
-          <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+          <previews:PreviewHeader ColumnDefinitions="*,*" ColumnSpacing="12">
             <TextBlock Text="Current name"/>
             <TextBlock Grid.Column="1" Text="New name"/>
-          </Grid>
+          </previews:PreviewHeader>
         </shared:TableView.Header>
         <shared:TableView.Rows>
           <ListBox Classes="tableItems" ItemsSource="{Binding Changes}" AutomationProperties.Name="Current and proposed filenames">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:FilenameRenamePreviewRow">
                 <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="32,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                  <previews:PreviewRowGrid ColumnDefinitions="32,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
                     <CheckBox Classes="approval" IsChecked="{Binding Approval.Included, Mode=TwoWay}" AutomationProperties.Name="{Binding SourceName}"/>
                     <TextBlock Grid.Column="1" Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Source}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Destination}" VerticalAlignment="Center">
@@ -78,7 +78,7 @@
                                Classes="detail" TextWrapping="Wrap"/>
                     <TextBlock Grid.Row="1" Grid.Column="2" Margin="12,3,0,0" Text="{Binding NewZipNames}" IsVisible="{Binding HasZipChanges}"
                                Classes="detail" TextWrapping="Wrap"/>
-                  </Grid>
+                  </previews:PreviewRowGrid>
                 </Border>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -89,20 +89,20 @@
     <previews:OperationPreviewLayout.IssuesContent>
       <shared:TableView>
         <shared:TableView.Header>
-          <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+          <previews:PreviewHeader ColumnDefinitions="*,2*" ColumnSpacing="12">
             <TextBlock Text="Item"/>
             <TextBlock Grid.Column="1" Text="Reason"/>
-          </Grid>
+          </previews:PreviewHeader>
         </shared:TableView.Header>
         <shared:TableView.Rows>
           <ListBox Classes="tableItems" ItemsSource="{Binding Issues}" AutomationProperties.Name="Skipped items">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:FilenameRenamePreviewRow">
                 <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+                  <previews:PreviewRowGrid ColumnDefinitions="*,2*" ColumnSpacing="12">
                     <TextBlock Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Source}"/>
                     <TextBlock Grid.Column="1" Text="{Binding Item.Issue}" TextWrapping="Wrap"/>
-                  </Grid>
+                  </previews:PreviewRowGrid>
                 </Border>
               </DataTemplate>
             </ListBox.ItemTemplate>

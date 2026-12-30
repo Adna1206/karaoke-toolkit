@@ -346,6 +346,11 @@ provides the frame, header styling and row dividers. Header labels are
 vertically centred, including when another label wraps. Each view defines the
 column layout and keeps its own list or tree behavior.
 
+For resizable previews, pair a `PreviewHeader` with a `PreviewRowGrid` in
+the row template. Use the same column spacing and data columns in both.
+The row may start with a fixed approval column. Dragging a divider shares
+space between adjacent columns for the lifetime of the view.
+
 Bind `TableView.Selection` for tables that approve work. The shared header
 checkbox toggles all ready rows and shows a mixed state for partial selections.
 Bind each row to its `PreviewChoice`. Use the same choice for files that publish

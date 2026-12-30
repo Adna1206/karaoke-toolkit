@@ -19,7 +19,7 @@
    <TextBlock Text="Current Progress" Classes="strong" />
    <Grid ColumnDefinitions="110,*,45" ColumnSpacing="10">
     <TextBlock Text="Item Progress:"/>
-    <ProgressBar Grid.Column="1" Classes="processing runProgress" Value="{Binding ItemPercent}" AutomationProperties.Name="Item progress"/>
+    <processing:ItemProgressBar Grid.Column="1" Classes="processing runProgress" Percent="{Binding ItemPercent}" AutomationProperties.Name="Item progress"/>
     <TextBlock Grid.Column="2" Text="{Binding ItemPercent, StringFormat='{}{0}%'}"/>
    </Grid>
    <Grid ColumnDefinitions="110,*,45" ColumnSpacing="10">

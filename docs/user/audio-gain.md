@@ -2,8 +2,14 @@
 
 ## Normalize Audio Gain
 
-Select audio files, karaoke ZIPs or folders in **Audio Tools → Normalize Audio Gain** and
-choose an existing output folder outside the selected source folders. The preview
+Select audio files, karaoke ZIPs or folders in **Audio Tools → Normalize Audio Gain**.
+The desktop preview opens directly. By default, each copy goes beside its input
+with the planned gain in its name, such as `ABC-001 (Gain -3.25 dB).wav`.
+Matching loose CDG files get the same suffix. ZIP member names stay unchanged.
+Use **Browse** to keep original filenames in a separate output folder outside
+the selected source folders. **Use input folders** restores the default.
+
+The preview
 shows each file's measured level, estimated output level and gain change. Changing
 the settings reuses the measurements. **Refresh** reads the files again.
 
@@ -40,7 +46,7 @@ split or multi-track ZIPs are reported in the preview.
 Matching CDG files are copied byte for byte as part of the same publication.
 Some lossy containers can add encoder padding. Output whose decoded duration
 differs from the source by more than 80 ms is rejected.
-Files use their original names in a flat output folder. Conflicting names
+Conflicting names
 within the batch are reported. Gain uses the [general output policy](file-workflow-features.md#review-existing-conversion-outputs).
 Originals stay in their source folders.
 
@@ -103,6 +109,24 @@ The **Skipped items** panel shows timing estimates and reasons for tracks that
 cannot be applied. At 100%, the main preview still shows capacity estimates
 for tracks it can analyse.
 
+### Export when CDG timing limits are exceeded
+
+Enable **Export as video if needed** in **CDG timing** to render tracks
+that cannot meet the selected timing limits. This option starts off.
+If catch-up is enabled, the preview tries it first. A track that still
+cannot fit shows the video format in its status and the output path on
+hover. Clear its row checkbox to exclude it. Other tracks keep their usual
+output format. Invalid files and filename conflicts remain blocked.
+
+The renderer scales the original graphics timeline with the audio, preserving
+pitch. It uses the saved video conversion settings, including the container,
+resolution, frame rate, smoothing and bitrates. For example, a track at 150%
+can produce `ABC-001 (Tempo 150%).mp4`. The 50–200% tempo range still applies.
+These exports always keep the source pair or ZIP, even with **Delete originals**
+selected. Recovery uses the settings approved in the preview.
+
+### Audio+G output names
+
 A tempo of 102% adds ` (Tempo 102%)` to the ZIP name and its audio and CDG
 member names, or to both files in
 a loose pair. The percentage is relative to the input. The audio keeps its codec
@@ -126,7 +150,7 @@ and MP3 audio and accepts mono or stereo. Resume interrupted runs from the
 
 ## Output folders and originals
 
-On desktop, **Change Audio Key** and **Change Tempo** save each
+On desktop, all three Audio Tools save each
 adjusted copy beside its own input. Matching loose audio and CDG files stay
 together. Use **Browse** in the preview to send all adjusted files to one folder,
 or **Use input folders** to return to the default.
@@ -138,10 +162,10 @@ for existing outputs. If either file in a loose pair exists, the decision
 applies to both files. The preview blocks tracks that
 would write to the same path or replace a selected input.
 
-**Delete originals** starts unchecked and works with either destination. It
+For key and tempo changes, **Delete originals** starts unchecked and works with either destination, except for CDG-to-video exports. It
 removes originals after verification, including any matching loose CDG.
 Skipped tracks keep their originals. See [crash recovery](crash-recovery.md)
 for interruptions during publication or removal.
 
-CLI and MCP key requests specify an existing output folder and keep the
+CLI and MCP gain and key requests specify an existing output folder and keep the
 originals. Use the desktop app for tempo changes.

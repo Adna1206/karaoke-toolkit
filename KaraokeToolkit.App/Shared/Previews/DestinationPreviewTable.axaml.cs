@@ -1,13 +1,19 @@
 using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data.Converters;
 
 namespace KaraokeToolkit.App.Shared.Previews;
 
 public sealed partial class DestinationPreviewTable : UserControl
 {
-    public static FuncValueConverter<double, double> DestinationWidth { get; } = new(width => width * 0.42);
+    public static readonly StyledProperty<double> DestinationWidthProperty =
+        AvaloniaProperty.Register<DestinationPreviewTable, double>(nameof(DestinationWidth));
+    public double DestinationWidth => GetValue(DestinationWidthProperty);
+
+    // Tree indentation varies by depth. Anchor every destination to the right edge.
+    private void DestinationSizeChanged(object? sender, SizeChangedEventArgs args) =>
+        SetValue(DestinationWidthProperty, args.NewSize.Width);
+
     public static readonly StyledProperty<PreviewSelection?> SelectionProperty =
         AvaloniaProperty.Register<DestinationPreviewTable, PreviewSelection?>(nameof(Selection));
     public static readonly StyledProperty<IReadOnlyList<DestinationPreviewNode>?> NodesProperty =

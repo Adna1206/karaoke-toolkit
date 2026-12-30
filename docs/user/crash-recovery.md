@@ -47,6 +47,9 @@ recoverable backups until the change is recorded. When the destination is
 different, the workflow records and verifies the published outputs before
 retiring the originals. Recovery verifies those outputs again before resuming
 an interrupted removal.
+For CDG tracks approved for video export, recovery retains the chosen video
+settings and checks the timing limit again before rendering. These exports
+keep the original files.
 Resume a tempo change from the desktop to use its saved timing settings and approved tracks.
 
 If saving a completed recipe step fails, the previous checkpoint and its

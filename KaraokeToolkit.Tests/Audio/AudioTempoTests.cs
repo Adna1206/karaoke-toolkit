@@ -7,6 +7,7 @@ using KaraokeToolkit.Core.Audio.Adjustment;
 using KaraokeToolkit.Core.Conversion;
 using KaraokeToolkit.Core.Execution;
 using KaraokeToolkit.Core.Recovery;
+using KaraokeToolkit.Core.Video;
 using KaraokeToolkit.Tests.Benchmarks;
 
 namespace KaraokeToolkit.Tests.Audio;
@@ -434,6 +435,64 @@ public class AudioTempoTests
         Assert.Contains("Originals deleted", result.Message);
         Assert.False(File.Exists(audio));
         Assert.False(File.Exists(graphics));
+        Assert.Empty(store.Find());
+    }
+
+    [Theory]
+    [InlineData(false, VideoContainer.MP4)]
+    [InlineData(true, VideoContainer.MKV)]
+    [InlineData(false, VideoContainer.AVI)]
+    public async Task DenseGraphicsCanResumeAsVideoWithoutRemovingOriginals(bool zip, VideoContainer container)
+    {
+        string folder = TestMediaFixture.NewFolder();
+        string source = WritePair(folder, "ABC-001");
+        string graphics = Path.ChangeExtension(source, ".cdg");
+        byte[] packets = new byte[600 * 24];
+        for (int i = 0; i < packets.Length; i += 24)
+        {
+            packets[i] = 9;
+            packets[i + 1] = 1;
+        }
+        File.WriteAllBytes(graphics, packets);
+        if (zip)
+        {
+            string archive = Path.ChangeExtension(source, ".zip");
+            using var writer = ZipFile.Open(archive, ZipArchiveMode.Create);
+            writer.CreateEntryFromFile(source, "track.wav");
+            writer.CreateEntryFromFile(graphics, "track.cdg");
+            source = archive;
+        }
+        var store = new RecoveryStore(TestMediaFixture.NewFolder());
+        var service = new AudioGainService(store);
+        var scan = await service.ScanTempoAsync([source], false);
+        var options = new AudioTempoOptions { TempoPercent = 150 };
+        var blocked = await service.PlanTempoAsync(scan, options, null, OverwritePolicy.Fail);
+        Assert.Equal(AudioGainStatus.Blocked, Assert.Single(blocked.Rows).Status);
+        var video = new ConversionOptions { VideoContainer = container, VideoResolution = VideoResolution.SD, VideoFrameRate = 25 };
+        var plan = await service.PlanTempoAsync(scan, options with { VideoFallback = video }, null,
+            OverwritePolicy.Fail, deleteOriginals: true);
+        var row = Assert.Single(plan.Rows);
+        Assert.True(row.ExportVideo, row.Message);
+        Assert.Null(row.GraphicsOutput);
+        Assert.Equal(Path.Combine(folder, "ABC-001 (Tempo 150%)" + VideoOptions.Extension(container)), row.Output);
+        await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(plan, new SynchronousProgress<ConversionProgress>(p =>
+        {
+            if (p.ActivityLabel == "Processing") throw new IOException("Interrupted");
+        })));
+        var reports = new List<ConversionProgress>();
+        var result = Assert.Single((await service.ResumeAsync(Assert.Single(store.Find()),
+            new SynchronousProgress<ConversionProgress>(reports.Add))).Files);
+        Assert.True(result.Status == ConversionStatus.Succeeded, result.Message);
+        Assert.Equal(row.Output, Assert.Single(result.Outputs));
+        var info = await MediaProbe.AnalyseAsync(row.Output!, FFmpegRuntime.Options(folder), default);
+        Assert.Equal(640, info.PrimaryVideoStream!.Width);
+        Assert.Equal(25, info.PrimaryVideoStream.FrameRate);
+        Assert.Equal(reports.Select(p => p.FilePercent).Order(), reports.Select(p => p.FilePercent));
+        Assert.InRange(info.Duration.TotalSeconds, 1.24, 1.43);
+        Assert.True(File.Exists(source));
+        Assert.Equal(packets, File.ReadAllBytes(graphics));
+        Assert.Contains(reports, p => p.FilePercent is > 15 and <= 80 && !p.ShowInActivity);
+        Assert.Equal(100, reports.Last().FilePercent);
         Assert.Empty(store.Find());
     }
 

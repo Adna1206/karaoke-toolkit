@@ -14,7 +14,6 @@ namespace KaraokeToolkit.App.Features.Main;
 
 public partial class MainViewModel
 {
-    internal Func<Task<string?>>? PickAudioGainDestinationAsync { get; set; }
     internal Func<AudioGainViewModel, Task<AudioGainPlan?>>? ConfigureAudioGainAsync { get; set; }
     internal Func<AudioTempoViewModel, Task<AudioGainPlan?>>? ConfigureAudioTempoAsync { get; set; }
 
@@ -37,19 +36,11 @@ public partial class MainViewModel
             AudioGainPlan? plan = null;
             if (job == null)
             {
-                string? outputFolder = null;
-                if (operation.IsAudioGain)
-                {
-                    if (PickAudioGainDestinationAsync == null)
-                        throw new InvalidOperationException("The output folder picker is unavailable.");
-                    outputFolder = await PickAudioGainDestinationAsync();
-                    if (outputFolder == null) return;
-                }
                 bool tempo = operation.IsAudioTempo;
                 if (tempo && ConfigureAudioTempoAsync is { } reviewTempo)
-                    plan = await reviewTempo(new(CurrentInputs, Options.RecurseFolders, outputFolder, OverwritePolicy));
+                    plan = await reviewTempo(new(CurrentInputs, Options.RecurseFolders, null, OverwritePolicy, Options));
                 else if (!tempo && ConfigureAudioGainAsync is { } reviewGain)
-                    plan = await reviewGain(new(CurrentInputs, Options.RecurseFolders, outputFolder, operation.IsAudioKey, OverwritePolicy));
+                    plan = await reviewGain(new(CurrentInputs, Options.RecurseFolders, null, operation.IsAudioKey, OverwritePolicy));
                 else throw new InvalidOperationException("The audio preview is unavailable.");
                 if (plan == null) return;
                 if (plan.OutputFolder is { } destination && !await IncludeDestinationAsync(folders!, destination)) return;

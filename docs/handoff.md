@@ -1,21 +1,22 @@
 # Current handoff
 
-2026-12-30 · `feature/release-2026-12-3` · base `087b1ab` · version 2026.12.3.
-Home merged in #3. Release preparation updates the shared version and
-[changelog](changelogs/2026.12.3.md) since `v2026.12.2`.
+2026-12-30 · `fix/audio-gain-preview` · base `21bf9cb` · version 2026.12.3.
+This change targets `master` and keeps the release version unchanged.
 
-[Home](user/file-workflow-features.md) now includes grouped navigation,
-search, selection review and saved recipes in Quick access. Shared
-[desktop styles](development/ui-definitions.md) cover typography, selection,
-scroll insets, field icons and popup backgrounds. Window Acrylic preferences
-load as Automatic. The icon refresh remains deferred. The requested merge
-includes the existing copyright and backlog edits.
+[Desktop gain](user/audio-gain.md) defaults to copies beside inputs with
+planned dB changes in filenames. [Preview columns](development/ui-definitions.md#activity-and-preview-tables)
+resize by dragging. Change Tempo offers video export for tracks outside
+CDG timing limits. Exports use saved video preferences, keep originals and
+resume from the approved plan. [Item progress](development/activity-messages.md)
+uses encoder timestamps, conversion and verification steps, and a smoothed bar.
 
-- `.\scripts\Test.ps1 -NoRestore` passed all 1,183 tests with local registry
-  access. Release App build and `git diff --check` passed.
-- Headless checks covered keyboard focus, editing the selection, scrolling,
-  minimum sizes and theme changes. Native Windows probes checked popup
-  effects and the composited Home colours under Solid, Mica and Automatic.
-- Native high-DPI layouts, clean installation, installed updates and physical
-  disc reading remain unverified. Next, verify the Windows x64 installer
-  and in-app update on a clean machine.
+- `.\scripts\Test.ps1 -NoRestore` passed all 1,189 tests with local Windows
+  access, including interrupted MP4, MKV and AVI exports. An earlier run saw
+  incomplete FFprobe JSON and a tagging test that cancelled on the first
+  intermediate update. The test now cancels after one completed file.
+- `git diff --check` passed. Avalonia headless probes verified divider dragging,
+  row bindings, timing columns, destination sizing and progress interpolation
+  and reset. Temporary probes and failed-run fixtures were removed.
+- Next, verify native high-DPI previews and visually review lyric sync on
+  dense CDG material. Clean installation and physical disc reading remain
+  unverified.

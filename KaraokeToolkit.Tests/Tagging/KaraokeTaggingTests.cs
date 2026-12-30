@@ -307,8 +307,15 @@ public class KaraokeTaggingTests
         var firstPreview = Assert.Single(await service.PlanAsync([first], FilenameTagPattern.Default, false));
         var secondPreview = Assert.Single(await service.PlanAsync([second], FilenameTagPattern.Default, false));
         using var cancellation = new CancellationTokenSource();
+        var reports = new List<ConversionProgress>();
         var result = await service.ApplyAsync([firstPreview, secondPreview], new(), new(),
-            new SynchronousProgress<ConversionProgress>(_ => cancellation.Cancel()), cancellation.Token);
+            new SynchronousProgress<ConversionProgress>(report =>
+            {
+                reports.Add(report);
+                if (report.Completed == 1) cancellation.Cancel();
+            }), cancellation.Token);
+        Assert.Contains(reports, report => report.FilePercent is > 0 and < 100 && !report.ShowInActivity);
+        Assert.Single(reports, report => report.ShowInActivity);
         Assert.True(result.Cancelled); Assert.Equal(1, result.Succeeded);
         Assert.Equal("Title", KaraokeTaggingService.ReadTags(first).Title);
         Assert.Equal(secondHash, FileTransaction.Hash(second));

@@ -42,27 +42,27 @@
     <previews:OperationPreviewLayout.PreviewContent>
       <shared:TableView Selection="{Binding Selection}" IsEnabled="{Binding CanScan}">
         <shared:TableView.Header>
-          <Grid ColumnDefinitions="2*,93,93,73,2*" ColumnSpacing="12">
+          <previews:PreviewHeader ColumnDefinitions="2*,93,93,73,2*" ColumnSpacing="12">
             <TextBlock Text="File"/>
             <TextBlock Grid.Column="1" Text="{Binding CurrentLabel}"/>
             <TextBlock Grid.Column="2" Text="{Binding EstimatedLabel}"/>
             <TextBlock Grid.Column="3" Text="{Binding ChangeLabel}"/>
             <TextBlock Grid.Column="4" Text="Status"/>
-          </Grid>
+          </previews:PreviewHeader>
         </shared:TableView.Header>
         <shared:TableView.Rows>
           <ListBox Classes="tableItems" ItemsSource="{Binding Rows}" AutomationProperties.Name="Audio preview">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:GainPreviewRow">
                 <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="32,2*,93,93,73,2*" ColumnSpacing="12" ToolTip.Tip="{Binding Details}">
+                  <previews:PreviewRowGrid ColumnDefinitions="32,2*,93,93,73,2*" ColumnSpacing="12" ToolTip.Tip="{Binding Details}">
                     <CheckBox Classes="approval" IsVisible="{Binding IsReady}" IsChecked="{Binding Approval.Included, Mode=TwoWay, FallbackValue=False}" AutomationProperties.Name="{Binding FileName}"/>
                     <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="2" Text="{Binding Current}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="3" Text="{Binding Estimated}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="4" Text="{Binding Change}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="5" Text="{Binding Row.Message}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                  </Grid>
+                  </previews:PreviewRowGrid>
                 </Border>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -73,20 +73,20 @@
     <previews:OperationPreviewLayout.IssuesContent>
       <shared:TableView>
         <shared:TableView.Header>
-          <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+          <previews:PreviewHeader ColumnDefinitions="*,2*" ColumnSpacing="12">
             <TextBlock Text="File"/>
             <TextBlock Grid.Column="1" Text="Reason"/>
-          </Grid>
+          </previews:PreviewHeader>
         </shared:TableView.Header>
         <shared:TableView.Rows>
           <ListBox Classes="tableItems" ItemsSource="{Binding Issues}" AutomationProperties.Name="Skipped items">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:GainPreviewRow">
                 <Border Classes="tableRow">
-                  <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+                  <previews:PreviewRowGrid ColumnDefinitions="*,2*" ColumnSpacing="12">
                     <TextBlock Text="{Binding FileName}" ToolTip.Tip="{Binding Details}" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Grid.Column="1" Text="{Binding Row.Message}" TextWrapping="Wrap"/>
-                  </Grid>
+                  </previews:PreviewRowGrid>
                 </Border>
               </DataTemplate>
             </ListBox.ItemTemplate>

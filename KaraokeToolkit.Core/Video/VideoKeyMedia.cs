@@ -22,7 +22,7 @@ internal static class VideoKeyMedia
     }
 
     internal static async Task EncodeAsync(string input, string output, MediaInfo source, AudioGainMeasurement measured,
-        int semitones, CancellationToken token)
+        int semitones, CancellationToken token, Action<int>? progress = null)
     {
         string folder = Path.GetDirectoryName(output)!;
         var options = FFmpegRuntime.Options(folder);
@@ -44,7 +44,8 @@ internal static class VideoKeyMedia
         if (avi) arguments.AddRange(["-avoid_negative_ts", "disabled"]);
         else arguments.AddRange(["-movflags", "+faststart"]);
         arguments.Add(FFmpegRuntime.LocalPath(output));
-        await VideoEncoderService.RunAsync(executable, arguments, folder, token);
+        await VideoEncoderService.RunAsync(executable, arguments, folder, token,
+            progress: progress == null ? null : new(source.Duration, progress));
 
         var result = await ReadAsync(output, token);
         var writtenAudio = result.PrimaryAudioStream!;

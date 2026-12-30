@@ -212,14 +212,22 @@ public class AudioGainTests
         Assert.Empty(fixture.Recovery.Find());
     }
 
-    [Fact]
-    public async Task ResumeUsesTheSavedGainAndKeepsPublishedFiles()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResumeUsesTheSavedGainAndKeepsPublishedFiles(bool besideInputs)
     {
         var fixture = new Fixture();
-        string first = fixture.WriteWave("ABC-001");
-        string second = fixture.WriteWave("ABC-002");
+        // The scan sorts absolute paths. Keep the interrupted item second across runs.
+        Directory.CreateDirectory(Path.Combine(fixture.Source, "A"));
+        Directory.CreateDirectory(Path.Combine(fixture.Source, "B"));
+        string first = fixture.WriteWave(Path.Combine("A", "ABC-001"));
+        string second = fixture.WriteWave(Path.Combine("B", "ABC-002"));
+        File.WriteAllText(Path.ChangeExtension(second, ".cdg"), "graphics");
         var scan = await fixture.Service.ScanAsync([first, second], false);
-        var plan = fixture.Service.Plan(scan, Offset(-3), fixture.Output, OverwritePolicy.Fail);
+        var plan = fixture.Service.Plan(scan, Offset(-3), besideInputs ? null : fixture.Output, OverwritePolicy.Fail);
+        string firstOutput = besideInputs ? Path.Combine(fixture.Source, "A", "ABC-001 (Gain -3.00 dB).wav") : Path.Combine(fixture.Output, "ABC-001.wav");
+        string secondOutput = besideInputs ? Path.Combine(Path.GetDirectoryName(second)!, "ABC-002 (Gain -3.00 dB).wav") : Path.Combine(fixture.Output, "ABC-002.wav");
         var progress = new SynchronousProgress<ConversionProgress>(item =>
         {
             if (item.ActivitySource == second && item.ActivityLabel == "Processing") throw new IOException("Worker interrupted.");
@@ -229,13 +237,24 @@ public class AudioGainTests
         var job = Assert.Single(fixture.Recovery.Find());
         Assert.Equal(RecoveryKind.AudioGain, job.Kind);
         Assert.Equal(1, job.Completed);
-        byte[] firstCopy = File.ReadAllBytes(Path.Combine(fixture.Output, Path.GetFileName(first)));
+        byte[] firstCopy = File.ReadAllBytes(firstOutput);
         var result = await new OperationExecutionService(fixture.Recovery).ResumeAsync(job.JournalPath);
         Assert.False(result.HasIssues);
         Assert.Equal(2, result.Report.Entries.Count);
-        Assert.Equal(firstCopy, File.ReadAllBytes(Path.Combine(fixture.Output, Path.GetFileName(first))));
-        Assert.Equal(firstCopy, File.ReadAllBytes(Path.Combine(fixture.Output, Path.GetFileName(second))));
+        Assert.Equal(firstCopy, File.ReadAllBytes(firstOutput));
+        Assert.Equal(firstCopy, File.ReadAllBytes(secondOutput));
+        Assert.Equal("graphics", File.ReadAllText(Path.ChangeExtension(secondOutput, ".cdg")));
         Assert.Empty(fixture.Recovery.Find());
+    }
+
+    [Fact]
+    public void EncoderClockIgnoresUnknownRepeatedAndRegressingTimes()
+    {
+        var values = new List<int>();
+        var clock = new FFmpegProgress(TimeSpan.FromSeconds(10), values.Add);
+        foreach (string value in new[] { "N/A", "-500", "100000", "100001", "5000000", "2000000", "10001000" })
+            clock.Read("out_time_us=" + value);
+        Assert.Equal(new[] { 1, 50, 100 }, values);
     }
 
     private static AudioGainOptions Offset(double value) => new() { Mode = AudioGainMode.Offset, OffsetDb = value };

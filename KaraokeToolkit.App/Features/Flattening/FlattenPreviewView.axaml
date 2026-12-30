@@ -51,20 +51,20 @@
         </shared:TableView>
         <shared:TableView Grid.Column="1">
           <shared:TableView.Header>
-            <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+            <previews:PreviewHeader ColumnDefinitions="*,2*" ColumnSpacing="12">
               <TextBlock Text="Skipped item"/>
               <TextBlock Grid.Column="1" Text="Reason"/>
-            </Grid>
+            </previews:PreviewHeader>
           </shared:TableView.Header>
           <shared:TableView.Rows>
             <ListBox Classes="tableItems" ItemsSource="{Binding Issues}" AutomationProperties.Name="Skipped items">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="conversion:ConversionFileResult">
                   <Border Classes="tableRow">
-                    <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+                    <previews:PreviewRowGrid ColumnDefinitions="*,2*" ColumnSpacing="12">
                       <TextBlock Text="{Binding Source}" ToolTip.Tip="{Binding Source}" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap"/>
-                    </Grid>
+                    </previews:PreviewRowGrid>
                   </Border>
                 </DataTemplate>
               </ListBox.ItemTemplate>

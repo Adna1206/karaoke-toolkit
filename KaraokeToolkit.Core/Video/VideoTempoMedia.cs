@@ -33,7 +33,7 @@ internal static class VideoTempoMedia
         MediaProbe.AnalyseAsync(path, FFmpegRuntime.Options(Path.GetDirectoryName(path)!), token);
 
     internal static async Task EncodeAsync(string input, string output, MediaInfo source, TimeSpan expected,
-        decimal tempoPercent, CancellationToken token)
+        decimal tempoPercent, CancellationToken token, Action<int>? progress = null)
     {
         string folder = Path.GetDirectoryName(output)!;
         var options = FFmpegRuntime.Options(folder);
@@ -70,7 +70,8 @@ internal static class VideoTempoMedia
         else arguments.AddRange(["-fps_mode:v", "passthrough", "-enc_time_base:v", "1:60000",
             "-bsf:v", $"setts=duration=round(DURATION/{speed})", "-movflags", "+faststart"]);
         arguments.Add(FFmpegRuntime.LocalPath(output));
-        await VideoEncoderService.RunAsync(executable, arguments, folder, token);
+        await VideoEncoderService.RunAsync(executable, arguments, folder, token,
+            progress: progress == null ? null : new(expected, progress));
 
         var result = await ProbeAsync(output, token);
         if (Issue(result, output) is { } issue) throw new InvalidDataException("Invalid retimed video. " + issue);
