@@ -1,15 +1,13 @@
 # Current handoff
 
-2026-12-30 · `feature/github-pages` · base `3a55044` · version 2026.12.3.
-Direct publication to `master` approved. The [download page](distribution/publishing.md#download-page)
-uses GitHub Releases for Windows downloads, tagged sources and checksums.
-No app changes. On the next release, check that the download and source links
-advance together.
+2026-12-30 · `feature/disc-artwork` · base `75e7946` · version 2026.12.3.
+The [download page](distribution/publishing.md#download-page) has a new disc
+and microphone illustration with simplified header and tab icons. The desktop
+and package icons stay unchanged pending a separate decision.
 
-- `node --check docs/site/release.js` and `git diff --check` passed. A temporary
-  Chrome probe checked 21 viewport widths, keyboard access, release assets,
-  guide links and fallback behaviour with incomplete uploads, API errors and
-  JavaScript disabled. Desktop tests were outside the site change.
+- A temporary Chrome probe checked the artwork, favicon and GitHub Releases
+  fallback at 12 viewport widths. `git diff --check` passed.
+- On the next release, check that the download and source links advance together.
 
 ## Desktop baseline from #5
 
