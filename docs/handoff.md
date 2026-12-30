@@ -1,6 +1,17 @@
 # Current handoff
 
-2026-12-30 · `feature/fluent-desktop-icon` · base `caf35b1` · version 2026.12.3.
+2026-12-30 · `fix/title-bar-icon` · base `c524514` · version 2026.12.3.
+The main window and dialog title bars use high-quality icon scaling.
+A temporary Avalonia/Skia probe reproduced jagged edges
+and verified smoother rendering at seven sizes from 16 to 40px.
+
+- `dotnet build KaraokeToolkit.App/KaraokeToolkit.App.csproj --no-restore -c Release -p:UseSharedCompilation=false`
+  and `git diff --check` passed. `./scripts/Test.ps1 -NoRestore -Filter 'FullyQualifiedName~AppearanceTests'`
+  passed all 25 tests with local Windows access. Temporary probe removed.
+- Next, check both title bars on Windows at native and fractional scaling.
+
+## Icon baseline
+
 The desktop ICO, shared PNG, [download page](distribution/publishing.md#download-page)
 header and favicon use the Fluent microphone and disc with a transparent centre.
 The README and packaging share the desktop PNG. The hero illustration is unchanged.

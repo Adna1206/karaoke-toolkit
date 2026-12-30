@@ -39,7 +39,8 @@
   <Grid x:Name="MenuRow" ColumnDefinitions="Auto,Auto,*">
    <StackPanel x:Name="TitleBarIdentity" IsVisible="False" Orientation="Horizontal" Spacing="8"
                Margin="24,0,12,0" Background="Transparent">
-    <Image Source="/Assets/karaoke-toolkit.png" Width="20" Height="20" VerticalAlignment="Center"/>
+    <Image Source="/Assets/karaoke-toolkit.png" Width="20" Height="20" VerticalAlignment="Center"
+           RenderOptions.BitmapInterpolationMode="HighQuality"/>
     <TextBlock Text="{x:Static core:ApplicationInfo.Name}" Classes="windowCaption" VerticalAlignment="Center"/>
    </StackPanel>
    <Menu x:Name="MainMenu" Grid.ColumnSpan="3">

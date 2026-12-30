@@ -62,7 +62,12 @@
                 </Style>
                 <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleTextPanel">
                     <Setter Property="Background">
-                        <ImageBrush Source="/Assets/karaoke-toolkit.png" DestinationRect="12,7,16,16"/>
+                        <VisualBrush DestinationRect="12,7,16,16">
+                            <VisualBrush.Visual>
+                                <Image Source="/Assets/karaoke-toolkit.png" Width="16" Height="16"
+                                       RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                            </VisualBrush.Visual>
+                        </VisualBrush>
                     </Setter>
                 </Style>
                 <Style Selector="^:not(:fullscreen) /template/ Panel#PART_TitleTextPanel TextBlock">
