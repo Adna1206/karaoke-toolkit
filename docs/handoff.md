@@ -1,12 +1,16 @@
 # Current handoff
 
-2026-12-30 · `feature/disc-artwork` · base `75e7946` · version 2026.12.3.
-The [download page](distribution/publishing.md#download-page) has a new disc
-and microphone illustration with simplified header and tab icons. The desktop
-and package icons stay unchanged pending a separate decision.
+2026-12-30 · `feature/fluent-desktop-icon` · base `caf35b1` · version 2026.12.3.
+The desktop ICO, shared PNG, [download page](distribution/publishing.md#download-page)
+header and favicon use the Fluent microphone and disc with a transparent centre.
+The README and packaging share the desktop PNG. The hero illustration is unchanged.
 
-- A temporary Chrome probe checked the artwork, favicon and GitHub Releases
-  fallback at 12 viewport widths. `git diff --check` passed.
+- `dotnet build KaraokeToolkit.App/KaraokeToolkit.App.csproj --no-restore -c Release`
+  passed with SDK 11 targeting .NET 10. Verified all seven ICO images in the EXE
+  and the 1024px PNG in the app DLL. Removed temporary rendering files.
+- Verified the 128px header icon and 48px favicon against their ICO frames,
+  including centre transparency. `git diff --check` passed.
+- Next, check the installed shortcut and taskbar on Windows at different scales.
 - On the next release, check that the download and source links advance together.
 
 ## Desktop baseline from #5
